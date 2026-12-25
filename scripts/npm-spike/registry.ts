@@ -21,7 +21,7 @@ export interface PublishedVersion {
   distTags: Record<string, string>;
 }
 
-/** Arguments of the contract's `verify_npm_signature`. */
+/** Arguments of `verify_npm_signature`, in the contract deployed for the spike. */
 export interface ContractProof {
   publicKey: Buffer;
   message: Buffer;

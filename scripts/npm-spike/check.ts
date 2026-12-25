@@ -57,7 +57,7 @@ console.log(`
 published at: ${published.publishedAt}
 dist-tags: ${JSON.stringify(published.distTags)}
 
-Arguments for the contract's verify_npm_signature:
+Arguments for the spike contract's verify_npm_signature:
   --public_key ${proof.publicKey.toString("hex")}
   --message ${proof.message.toString("hex")}
   --signature ${proof.signature.toString("hex")}`);
