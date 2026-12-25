@@ -17,6 +17,9 @@ export const DAY = 86_400;
 /** The network's time in these tests, far from this computer's. */
 export const NOW = 1_800_000_000;
 
+/** Given as a result, refuses the request with a 429: the server did not look at it. */
+export const TURNED_AWAY = Symbol("429");
+
 /** Results by method: a value, or a function of the request. Undefined drops the connection. */
 export type Answers = Record<string, unknown>;
 
@@ -24,7 +27,7 @@ export type Answers = Record<string, unknown>;
  * Starts a server that gives these answers, and lists the methods it was asked
  * and the transactions it was sent.
  *
- * @param busy - methods to refuse with a 429, once for each time they are listed.
+ * @param busy - methods to turn away first, once for each time they are listed.
  */
 export async function startStellarServer(t: TestContext, answers: Answers, busy: string[] = []) {
   const asked: string[] = [];
@@ -39,16 +42,15 @@ export async function startStellarServer(t: TestContext, answers: Answers, busy:
     };
     asked.push(method);
     if (method === "sendTransaction") sent.push(params.transaction!);
+    const testnet: Answers = { getNetwork: { passphrase: NETWORK.passphrase } };
+    let given = { ...testnet, ...answers }[method];
     if (busy.includes(method)) {
       busy.splice(busy.indexOf(method), 1);
-      response.statusCode = 429;
-      response.end("Too Many Requests");
-      return;
+      given = TURNED_AWAY;
     }
-    const testnet: Answers = { getNetwork: { passphrase: NETWORK.passphrase } };
-    const given = { ...testnet, ...answers }[method];
     const result: unknown = typeof given === "function" ? given(params) : given;
     if (result === undefined) response.destroy();
+    else if (result === TURNED_AWAY) response.writeHead(429).end("Too Many Requests");
     else response.end(JSON.stringify({ jsonrpc: "2.0", id, result }));
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
