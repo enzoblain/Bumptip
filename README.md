@@ -19,18 +19,24 @@ Drop a `package.json`, split an amount across its dependencies, and the money wa
 
 ## How it works
 
-_Architecture overview and diagram to be added as the project is built._
+1. `fund` puts money aside in the escrow contract, under the package's name.
+2. The author publishes `0.0.0-stellar.<n>.<address>` on npm, which signs it like any version.
+3. Anyone brings that signature to `claim`. The contract checks it with npm's key and starts a public delay, during which payers can take their money back.
+4. After the delay, `release` sends the money to the address in the version. After the refund period, a payer can take back money nobody collected, by calling `refund`.
+
+[docs/contract.md](docs/contract.md) describes the contract and who has to be trusted. [docs/cli.md](docs/cli.md) describes the command line tool. The web app is not built yet.
 
 ## Built with Stellar
 
-- **Soroban**: [`soroban/`](soroban/src/lib.rs) verifies the npm registry's P-256 signature with the host function `secp256r1_verify`.
+- **Soroban**: [`soroban/`](soroban/src/lib.rs) holds the money, and verifies the npm registry's P-256 signature with the host function `secp256r1_verify` ([`npm.rs`](soroban/src/npm.rs)). It works with any Stellar asset through the token interface.
+- **Stellar SDK**: [`escrow.ts`](cli/src/core/escrow.ts) prepares, sends and follows the contract calls. The addresses are in [`deployments.json`](contracts/deployments.json).
 
 ## Getting started
 
 ### Prerequisites
 
 - Node.js 22.18 or later
-- Rust (stable), with the `wasm32v1-none` target
+- To build the contract: Rust (stable), with the `wasm32v1-none` target
 - [stellar CLI](https://developers.stellar.org/docs/tools/cli) 28.1
 
 ### Installation
@@ -41,13 +47,13 @@ npm ci
 
 ### Run
 
-There is no app to run yet. What works today is the check of an npm registry signature:
+Check the npm signature of any package. This needs neither Rust nor a Stellar account:
 
 ```bash
-npm run spike:check -- express@5.3.0
+npx --no bumptip verify express@5.3.0
 ```
 
-[docs/npm-spike.md](docs/npm-spike.md) explains the test on the real registry and its result.
+[docs/cli.md](docs/cli.md) shows how to claim a package's money, and how to rehearse a whole claim on testnet with test data. No claim signed by npm has run yet: [docs/npm-spike.md](docs/npm-spike.md) explains what remains to be tested.
 
 ### Build and test
 
@@ -59,11 +65,12 @@ npm test
 ## Project structure
 
 ```
-soroban/            Soroban contract; for now, the npm signature check
-contracts/          Example data that the contract and the scripts are both tested on
-scripts/npm-spike/  npm test package, and registry signature check
+soroban/            Soroban escrow contract
+cli/                The `bumptip` command, and a fake npm registry for test data
+contracts/          Testnet deployments, and example data shared by the contract and the CLI
+scripts/npm-spike/  npm test package
 web/                Hosting settings of the future web app
-docs/               Roadmap, npm spike and contributor rules
+docs/               Contract reference, roadmap, npm spike and contributor rules
 ```
 
 ## Roadmap

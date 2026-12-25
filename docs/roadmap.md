@@ -28,8 +28,8 @@ Features, each merged into `main` when finished: `feature/claim` (T2, T3); `feat
 
 | # | Task | When | Depends on | Branch | Files | Done when | Status |
 |---|------|------|------------|--------|-------|-----------|--------|
-| T2 | Escrow contract: fund, claim, delay, release, refund, npm key rotation (hard) | Dec 26 | T1 | `feat/claim-escrow` | soroban/ | Unit tests cover a real npm signature, wrong name, altered address, replayed and older sequence, high-S signature, competing claim, expiry refund, scoped names | ⬜ |
-| T3 | CLI `bumptip claim` and `bumptip verify` | Dec 27 | T2 | `feat/claim-cli` | cli/ | Claims the published test package on testnet from a clean clone | ⬜ |
+| T2 | Escrow contract: fund, claim, delay, release, refund, npm key rotation (hard) | Dec 26 | T1 | `feat/claim-escrow` | soroban/ | Unit tests cover a real npm signature, wrong name, altered address, replayed and older sequence, high-S signature, competing claim, expiry refund, scoped names | ✅ PR 4; interface in [contract.md](contract.md) |
+| T3 | CLI `bumptip claim` and `bumptip verify` | Dec 27 | T2 | `feat/claim-cli` | cli/ | Claims the published test package on testnet from a clean clone | 🔄 PR 5, in review. **The planned check is still open**: the npm publication is postponed, so no real claim has run. Done instead: `verify` on real npm versions, and a full claim on testnet with test data and a fake key. To replay the real one: steps 2 to 4 of [npm-spike.md](npm-spike.md). Reference in [cli.md](cli.md) |
 | T4 | **UI** Web app: fund from package.json, package status, claim timeline | Dec 27 | T2 | `feat/app-web` | web/ | A visitor funds a package.json on testnet with Freighter and follows a claim; unknown and private packages are skipped with a reason; UI skills from docs/agents/ui.md applied, ux-audit clean | ⬜ |
 | T5 | Testnet deployment and one-command end-to-end demo (hard) | Dec 28 | T3, T4 | `feat/app-e2e` | scripts/, docs/ | `npm run demo` replays funding, claim and three refusals on testnet and prints transaction links | ⬜ |
 

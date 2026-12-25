@@ -1,0 +1,116 @@
+{
+  "description": "TEST DATA, not signed by npm. Claims signed by a fake registry key that soroban/src/test.rs derives from a public label, and values that the contract, the CLI and the web app must all accept or refuse. `signature` is the low-S `r || s` over `package@version:integrity`, in hex. Nobody holds the keys of the payout addresses.",
+  "registryPublicKey": "041ef97f2b426e7648435b22534eef9ddacd54c7feb47c5d324628c6ef1cd325fa964b251c40b538aabbb936669cf3f74da3bc0f22c012efe7626e233bf7576988",
+  "claims": [
+    {
+      "package": "bumptip-example",
+      "version": "0.0.0-stellar.1.GBRWJBMGRFY6VRNMUM6EUDQYACUKCHMYBPHQ4N3WWMIAFYWF3OI3F3ZS",
+      "integrity": "sha512-qCqy1xSoaugxOD4IVHb1ZWdkvCF2W3aE2okKouWj8VwJ+ztskSiXoBnCSJqfKT+cVPJhuJqe9YLbY425+Zh00g==",
+      "sequence": 1,
+      "payout": "GBRWJBMGRFY6VRNMUM6EUDQYACUKCHMYBPHQ4N3WWMIAFYWF3OI3F3ZS",
+      "signature": "2c1cbbb73e04932ab3556372f5734d5dfbe678af6acbaabbf009b07308c7c188144d2b4fcc7599b24d869b85e64604f10a59d6485d20ec4d9259df0747e90640"
+    },
+    {
+      "package": "bumptip-example",
+      "version": "0.0.0-stellar.2.GDMSTCQQ2GYHGWBX3RF5QXNMMQNQ6PHPE6SH4XKTUVHS6P23F7H7V6TX",
+      "integrity": "sha512-qCqy1xSoaugxOD4IVHb1ZWdkvCF2W3aE2okKouWj8VwJ+ztskSiXoBnCSJqfKT+cVPJhuJqe9YLbY425+Zh00g==",
+      "sequence": 2,
+      "payout": "GDMSTCQQ2GYHGWBX3RF5QXNMMQNQ6PHPE6SH4XKTUVHS6P23F7H7V6TX",
+      "signature": "363f380b868da24c8e94880f6228ec46487e3aa22f0fd96bb346979fd887058d790c6e1e6113f226a9e296aa6c0918509835ddb0edf6509abe98425a151bd424"
+    },
+    {
+      "package": "@bumptip/example",
+      "version": "0.0.0-stellar.1.GBRWJBMGRFY6VRNMUM6EUDQYACUKCHMYBPHQ4N3WWMIAFYWF3OI3F3ZS",
+      "integrity": "sha512-qCqy1xSoaugxOD4IVHb1ZWdkvCF2W3aE2okKouWj8VwJ+ztskSiXoBnCSJqfKT+cVPJhuJqe9YLbY425+Zh00g==",
+      "sequence": 1,
+      "payout": "GBRWJBMGRFY6VRNMUM6EUDQYACUKCHMYBPHQ4N3WWMIAFYWF3OI3F3ZS",
+      "signature": "84981d8624a27c2b62ca2842c97f29bf0baba642c0647a4e0ffe52eb731472c2035967c0ac067c2c53d682b89df87d5c1a6e5da87fef4d7aa0b996bb5d18b4bf"
+    },
+    {
+      "package": "@bumptip/_example",
+      "version": "0.0.0-stellar.9007199254740991.GBRWJBMGRFY6VRNMUM6EUDQYACUKCHMYBPHQ4N3WWMIAFYWF3OI3F3ZS",
+      "integrity": "sha512-qCqy1xSoaugxOD4IVHb1ZWdkvCF2W3aE2okKouWj8VwJ+ztskSiXoBnCSJqfKT+cVPJhuJqe9YLbY425+Zh00g==",
+      "sequence": 9007199254740991,
+      "payout": "GBRWJBMGRFY6VRNMUM6EUDQYACUKCHMYBPHQ4N3WWMIAFYWF3OI3F3ZS",
+      "signature": "3878793baf86df125d5f4ddf75549c7b5aefc1d0448854eb95263cb1641944951ed56ea28d2cb9f8d0d01e5e1aeda365968c6c29222242fc7c3d3d5785f12c72"
+    }
+  ],
+  "acceptedPackages": [
+    "express",
+    "@babel/core",
+    "lodash.get",
+    "JSONStream",
+    "-",
+    "0",
+    "under_score",
+    "@scope/-",
+    "old~name!",
+    "@scope/_name",
+    "@_scope/name",
+    "@.scope/name",
+    "@!scope!/name"
+  ],
+  "refused": {
+    "packages": [
+      "",
+      "@",
+      "/",
+      "@/name",
+      "@scope",
+      "@scope/",
+      "@scope//name",
+      "@scope/a/b",
+      "@@scope/name",
+      "scope/name",
+      "na me",
+      "name@1.0.0",
+      "name@0.0.0-stellar.1.GBRWJBMGRFY6VRNMUM6EUDQYACUKCHMYBPHQ4N3WWMIAFYWF3OI3F3ZS",
+      "name:",
+      "name\n",
+      ".name",
+      "_name",
+      "@scope/.name",
+      "n\u00e4me",
+      "a%2Fb"
+    ],
+    "versions": [
+      "",
+      "5.3.0",
+      "1.0.0-stellar.1.GBRWJBMGRFY6VRNMUM6EUDQYACUKCHMYBPHQ4N3WWMIAFYWF3OI3F3ZS",
+      "v0.0.0-stellar.1.GBRWJBMGRFY6VRNMUM6EUDQYACUKCHMYBPHQ4N3WWMIAFYWF3OI3F3ZS",
+      " 0.0.0-stellar.1.GBRWJBMGRFY6VRNMUM6EUDQYACUKCHMYBPHQ4N3WWMIAFYWF3OI3F3ZS",
+      "0.0.0-stellar.1.GBRWJBMGRFY6VRNMUM6EUDQYACUKCHMYBPHQ4N3WWMIAFYWF3OI3F3ZS ",
+      "0.0.0-stellar.GBRWJBMGRFY6VRNMUM6EUDQYACUKCHMYBPHQ4N3WWMIAFYWF3OI3F3ZS",
+      "0.0.0-stellar..GBRWJBMGRFY6VRNMUM6EUDQYACUKCHMYBPHQ4N3WWMIAFYWF3OI3F3ZS",
+      "0.0.0-stellar.1GBRWJBMGRFY6VRNMUM6EUDQYACUKCHMYBPHQ4N3WWMIAFYWF3OI3F3ZS",
+      "0.0.0-stellar.01.GBRWJBMGRFY6VRNMUM6EUDQYACUKCHMYBPHQ4N3WWMIAFYWF3OI3F3ZS",
+      "0.0.0-stellar.00.GBRWJBMGRFY6VRNMUM6EUDQYACUKCHMYBPHQ4N3WWMIAFYWF3OI3F3ZS",
+      "0.0.0-stellar.-1.GBRWJBMGRFY6VRNMUM6EUDQYACUKCHMYBPHQ4N3WWMIAFYWF3OI3F3ZS",
+      "0.0.0-stellar.+1.GBRWJBMGRFY6VRNMUM6EUDQYACUKCHMYBPHQ4N3WWMIAFYWF3OI3F3ZS",
+      "0.0.0-stellar.1e3.GBRWJBMGRFY6VRNMUM6EUDQYACUKCHMYBPHQ4N3WWMIAFYWF3OI3F3ZS",
+      "0.0.0-stellar.1.2.GBRWJBMGRFY6VRNMUM6EUDQYACUKCHMYBPHQ4N3WWMIAFYWF3OI3F3ZS",
+      "0.0.0-stellar.9007199254740992.GBRWJBMGRFY6VRNMUM6EUDQYACUKCHMYBPHQ4N3WWMIAFYWF3OI3F3ZS",
+      "0.0.0-stellar.18446744073709551617.GBRWJBMGRFY6VRNMUM6EUDQYACUKCHMYBPHQ4N3WWMIAFYWF3OI3F3ZS",
+      "0.0.0-stellar.1.GBRWJBMGRFY6VRNMUM6EUDQYACUKCHMYBPHQ4N3WWMIAFYWF3OI3F3ZS.extra",
+      "0.0.0-stellar.1.GBRWJBMGRFY6VRNMUM6EUDQYACUKCHMYBPHQ4N3WWMIAFYWF3OI3F3ZS+build",
+      "0.0.0-stellar.1.GBRWJBMGRFY6VRNMUM6EUDQYACUKCHMYBPHQ4N3WWMIAFYWF3OI3F3Z",
+      "0.0.0-stellar.1.gbrwjbmgrfy6vrnmum6eudqyacukchmybphq4n3wwmiafywf3oi3f3zs",
+      "0.0.0-stellar.1.CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD2KM",
+      "0.0.0-STELLAR.1.GBRWJBMGRFY6VRNMUM6EUDQYACUKCHMYBPHQ4N3WWMIAFYWF3OI3F3ZS"
+    ],
+    "integrities": [
+      "",
+      "sha512-",
+      "sha512-qCqy1xSoaugxOD4IVHb1ZWdkvCF2W3aE2okKouWj8VwJ+ztskSiXoBnCSJqfKT+cVPJhuJqe9YLbY425+Zh00g=",
+      "sha512-qCqy1xSoaugxOD4IVHb1ZWdkvCF2W3aE2okKouWj8VwJ+ztskSiXoBnCSJqfKT+cVPJhuJqe9YLbY425+Zh00g===",
+      "sha512-qCqy1xSoaugxOD4IVHb1ZWdkvCF2W3aE2okKouWj8VwJ+ztskSiXoBnCSJqfKT+cVPJhuJqe9YLbY425+Zh00g== ",
+      "sha256-qCqy1xSoaugxOD4IVHb1ZWdkvCF2W3aE2okKouWj8VwJ+ztskSiXoBnCSJqfKT+cVPJhuJqe9YLbY425+Zh00g==",
+      "SHA512-qCqy1xSoaugxOD4IVHb1ZWdkvCF2W3aE2okKouWj8VwJ+ztskSiXoBnCSJqfKT+cVPJhuJqe9YLbY425+Zh00g==",
+      "sha512-qCqy1xSoaugxOD4IVHb1ZWdkvCF2W3aE2okKouWj8VwJ-ztskSiXoBnCSJqfKT-cVPJhuJqe9YLbY425-Zh00g==",
+      "sha512-qC:y1xSoaugxOD4IVHb1ZWdkvCF2W3aE2okKouWj8VwJ+ztskSiXoBnCSJqfKT+cVPJhuJqe9YLbY425+Zh00g==",
+      "sha512-qC@y1xSoaugxOD4IVHb1ZWdkvCF2W3aE2okKouWj8VwJ+ztskSiXoBnCSJqfKT+cVPJhuJqe9YLbY425+Zh00g==",
+      "sha512-qCqy1xSoaugxOD4IVHb1ZWdkvCF2W3aE2okKouWj8VwJ+ztskSiXoBnCSJqfKT+cVPJhuJqe9YLbY425+Zh00gAA",
+      "sha512-qCqy1xSoaugxOD4IVHb1ZWdkvCF2W3aE2okKouWj8VwJ+ztskSiXoBnCSJqfKT+cVPJhuJqe9YLbY425+Zh00g== sha512-qCqy1xSoaugxOD4IVHb1ZWdkvCF2W3aE2okKouWj8VwJ+ztskSiXoBnCSJqfKT+cVPJhuJqe9YLbY425+Zh00g=="
+    ]
+  }
+}
