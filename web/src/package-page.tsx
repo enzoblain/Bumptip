@@ -70,7 +70,7 @@ export function PackagePage({ mode, name }: { mode: Mode; name: string }) {
   const waiting = balances.filter(({ amount }) => amount > 0n);
   const releaseAt = claim?.releaseAt ?? 0;
   const running = state.data !== undefined && state.data.now < releaseAt;
-  const now = useLedgerClock(state.data?.now, running);
+  const now = useLedgerClock(state.data?.now);
   const reload = () => {
     state.reload();
     history.reload();
