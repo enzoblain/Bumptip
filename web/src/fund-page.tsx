@@ -83,7 +83,7 @@ export function FundPage({ mode, name }: { mode: Mode; name?: string }) {
         deployment={deployment}
         onLeaveOut={(claimed) => {
           list.setIncluded(claimed, false);
-          payment.closeReview();
+          payment.edit();
         }}
       />
     );

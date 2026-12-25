@@ -46,6 +46,8 @@ export function usePayment(
   const [stopped, setStopped] = useState<string | null>(null);
   const [paid, setPaid] = useState<PendingPayment | null>(() => payments.get());
   const request = useRef(new LatestRequest()).current;
+  /** Known at once, when the page has not shown yet that "Pay" was pressed. */
+  const beingPaid = useRef<Review | null>(null);
   const transaction = useTransaction(escrow, undefined, paid);
   const { state } = transaction;
   const busy = state.status === "signing" || state.status === "sending";
@@ -139,13 +141,16 @@ export function usePayment(
   };
 
   const pay = async (reviewed: Review) => {
-    if (busy || confirming) return;
+    if (beingPaid.current === reviewed) return;
+    beingPaid.current = reviewed;
     setStopped(null);
     try {
       await payments.exclusively(() => confirmAndSend(reviewed));
     } catch (error) {
       // The other tab may have sent its payment since: show it rather than a refusal.
       if (!followOther()) setStopped(explain(error));
+    } finally {
+      if (beingPaid.current === reviewed) beingPaid.current = null;
     }
   };
 
@@ -195,7 +200,6 @@ export function usePayment(
     openReview,
     reviewing,
     review,
-    closeReview: () => setReview(null),
     /** Goes back from the review to the form, and forgets what became of the last try. */
     edit() {
       transaction.reset();

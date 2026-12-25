@@ -216,6 +216,7 @@ test("a refused signature sends nothing and can be asked again", async () => {
   await openReview();
   fireEvent.click(button("Pay 10 XLM"));
   assert.match((await screen.findByRole("alert")).textContent!, /The signature was declined in Varial/);
+  await settle();
   assert.equal(localStorage.getItem(PENDING_KEY), null);
 
   fireEvent.click(button("Pay 10 XLM"));
@@ -301,6 +302,22 @@ test("a claimed package can be left out of the review", async () => {
   assert.equal((screen.getByRole("checkbox", { name: "react" }) as HTMLInputElement).checked, false);
 });
 
+test("leaving out a package after a failed send leads back to the form", async () => {
+  openPage({
+    getClaim: async (name) => (name === "react" ? CLAIM : null),
+    fund: async (signer) => {
+      signer.beforeSend?.(SIGNED);
+      throw new ConnectionError("Testnet is busy (429). Nothing changed.");
+    },
+  });
+  await openReview();
+  fireEvent.click(button("Pay 10 XLM"));
+  await screen.findByText(/Testnet is busy/);
+  fireEvent.click(button("Leave out react"));
+  assert.ok(await screen.findByRole("heading", { name: "1 package to pay" }));
+  assert.ok(button("Review payment"));
+});
+
 test("claims that cannot be read again stop the payment", async () => {
   let fails = false;
   openPage({
@@ -329,6 +346,132 @@ test("a second press on \"Pay\" sends nothing more", async () => {
   reading.resolve(null);
   await heading("10 XLM set aside for 2 packages");
   assert.equal(sent.length, 1);
+});
+
+test("two presses on \"Pay\" at once send one payment, without a false alarm", async () => {
+  const reading = deferred<null>();
+  let getClaim = async (): Promise<StandingClaim | null> => null;
+  openPage({ getClaim: () => getClaim() });
+  await openReview();
+  getClaim = () => reading.promise;
+  // Nothing is awaited: the page has not rendered again between them.
+  const pay = button("Pay 10 XLM");
+  fireEvent.click(pay);
+  fireEvent.click(pay);
+  await settle();
+  assert.ok(!screen.queryByRole("alert"));
+  reading.resolve(null);
+  await heading("10 XLM set aside for 2 packages");
+  assert.equal(sent.length, 1);
+});
+
+test("the review stays while its own payment is sent", async () => {
+  const answer = deferred<Receipt<null>>();
+  openPage({
+    fund: (signer) => {
+      signer.beforeSend?.(SIGNED);
+      return answer.promise;
+    },
+  });
+  await openReview();
+  fireEvent.click(button("Pay 10 XLM"));
+  await screen.findByText(/^Sent to testnet/);
+  await settle();
+  assert.ok(screen.getByRole("heading", { name: "Review your payment" }));
+  answer.resolve({ hash: HASH, value: null });
+  await heading("10 XLM set aside for 2 packages");
+});
+
+test("a payment stops if the account changes while the claims are read again", async () => {
+  const reading = deferred<null>();
+  let getClaim = async (): Promise<StandingClaim | null> => null;
+  const { connect } = openPage({ getClaim: () => getClaim() });
+  await openReview();
+  getClaim = () => reading.promise;
+  fireEvent.click(button("Pay 10 XLM"));
+  await screen.findByRole("button", { name: "Checking the claims again…" });
+  act(() => connect(stubWallet(BOB)));
+  reading.resolve(null);
+  await settle();
+  assert.ok(button("Review payment"));
+  assert.deepEqual(sent, []);
+});
+
+test("\"Review payment\" pressed twice reads once", async () => {
+  const fee = deferred<bigint>();
+  let readings = 0;
+  openPage({
+    fundFee: () => {
+      readings++;
+      return fee.promise;
+    },
+  });
+  await listPackages();
+  fireEvent.click(button("Review payment"));
+  fireEvent.click(await screen.findByRole("button", { name: "Looking for existing claims…" }));
+  await settle();
+  fee.resolve(100_000n);
+  await heading("Review your payment");
+  assert.equal(readings, 1);
+});
+
+test("\"Review payment\" shows a payment that another tab just stored", async () => {
+  openPage();
+  await listPackages();
+  // The browser has not told this tab yet.
+  localStorage.setItem(PENDING_KEY, JSON.stringify(PENDING));
+  fireEvent.click(button("Review payment"));
+  await heading("Your last payment");
+});
+
+test("late npm answers do not mix with those of the next file", async () => {
+  const late = deferred<boolean>();
+  const next = deferred<boolean>();
+  const asked: string[] = [];
+  openPage({}, {
+    isPublic: (name) => {
+      asked.push(name);
+      return name === "express" ? next.promise : late.promise;
+    },
+  });
+  // One more than npm is asked about at once.
+  const old = Array.from({ length: 9 }, (_, index) => `old-${index}`);
+  type("Your package.json", JSON.stringify({ dependencies: Object.fromEntries(old.map((name) => [name, "1"])) }));
+  fireEvent.click(button("List packages"));
+  await settle();
+  fireEvent.click(button("Change package.json"));
+  type("Your package.json", JSON.stringify({ dependencies: { express: "1" } }));
+  fireEvent.click(button("List packages"));
+
+  late.resolve(true);
+  await settle();
+  assert.ok(screen.getByRole("heading", { name: "Looking up the packages on npm" }));
+  assert.ok(!asked.includes("old-8"), "nobody needs this answer any more");
+  next.resolve(true);
+  await screen.findByRole("heading", { name: "1 package to pay" });
+});
+
+test("npm answers for a closed file do not empty the list of the next one", async () => {
+  const late = deferred<boolean>();
+  openPage({}, { isPublic: (name) => (name === "old" ? late.promise : Promise.resolve(true)) });
+  type("Your package.json", JSON.stringify({ dependencies: { old: "1" } }));
+  fireEvent.click(button("List packages"));
+  await settle();
+  fireEvent.click(button("Change package.json"));
+  await listPackages();
+  late.resolve(true);
+  await settle();
+  assert.ok(screen.getByRole("heading", { name: "2 packages to pay" }));
+});
+
+test("a package left out of one file is back in the next", async () => {
+  openPage();
+  await listPackages();
+  fireEvent.click(screen.getByRole("checkbox", { name: "react" }));
+  await screen.findByRole("heading", { name: "1 package to pay" });
+  fireEvent.click(button("Change package.json"));
+  await listPackages();
+  assert.ok(screen.getByRole("heading", { name: "2 packages to pay" }));
 });
 
 test("a payment from another tab replaces the review that is open here", async () => {
