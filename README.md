@@ -44,7 +44,7 @@ A refused transaction shows as "Failed" in the explorer, without the reason. The
 
 ## The problem
 
-Many ways to pay an open-source author need the author to act first: GitHub Sponsors, for example, asks for [bank and tax information and an approval](https://docs.github.com/en/sponsors/receiving-sponsorships-through-github-sponsors/setting-up-github-sponsors-for-your-personal-account). Some tools already hold money for people who have not signed up: [Drips](https://docs.drips.network/get-support/claim-your-repository/) for a GitHub repository, [dotkeys](https://github.com/a252937166/dotkeys#readme) for a GitHub username. Bumptip does it for an **npm package name**, the thing a `package.json` lists, and takes npm's own signature as the proof of who collects. In Tidelift's 2024 survey of more than 400 maintainers, [60% described themselves as unpaid hobbyists](https://dev.to/tidelift/60-of-maintainers-are-still-not-paid-for-their-work-35jo).
+Many ways to pay an open-source author need the author to act first: GitHub Sponsors, for example, asks for [bank and tax information and an approval](https://docs.github.com/en/sponsors/receiving-sponsorships-through-github-sponsors/setting-up-github-sponsors-for-your-personal-account). Some tools already hold money for people who have not signed up: [Drips](https://docs.drips.network/get-support/claim-your-repository/) for a GitHub repository, [dotkeys](https://github.com/a252937166/dotkeys#readme) for a GitHub account that publishes a plain ed25519 SSH key. Bumptip does it for an **npm package name**, the thing a `package.json` lists, and takes npm's own signature as the proof of who collects. In Tidelift's 2024 survey of more than 400 maintainers, [60% described themselves as unpaid hobbyists](https://dev.to/tidelift/60-of-maintainers-are-still-not-paid-for-their-work-35jo).
 
 Bumptip is for:
 
@@ -124,7 +124,7 @@ The signature check is a build of commit 962be9b (hash `36d36d5d…14c2`). Both 
 
 | Project | What it already does | What Bumptip does differently |
 |---|---|---|
-| [dotkeys](https://github.com/a252937166/dotkeys#readme), same hackathon | Holds money on Stellar for a GitHub username that has not signed up; the recipient collects by signing with their SSH key | Pays an npm package name; the proof is a version signed by npm, so no SSH key is involved |
+| [dotkeys](https://github.com/a252937166/dotkeys#readme), same hackathon | Holds money on Stellar for a GitHub account that has not signed up but publishes a plain ed25519 SSH key; the recipient collects by signing with that key | Pays an npm package name; the proof is a version signed by npm, so no SSH key is involved |
 | [Drips](https://docs.drips.network/get-support/claim-your-repository/) | Can fund a GitHub repository before its maintainers claim it; they claim with a `FUNDING.json` holding an Ethereum address | Pays an npm package name, without a repository file |
 | [tea](https://docs.tea.xyz/tea/i-want-to.../begin-earning-tea-and-interact-with-the-protocol/registering-an-oss-project) | The maintainer registers the project and commits a `tea.yaml` | Money can wait before the author registers anywhere |
 | [GitHub Sponsors](https://docs.github.com/en/sponsors/receiving-sponsorships-through-github-sponsors/setting-up-github-sponsors-for-your-personal-account) | The developer signs up, gives bank and tax information and is approved | Money can wait before the author does anything |

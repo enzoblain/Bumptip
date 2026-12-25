@@ -8,7 +8,7 @@ Pay a public npm package, even if its author never signed up: they collect by pu
 
 ## Problem
 
-Many ways to pay an open-source author need the author to act first. Some tools already hold money for people who have not signed up: Drips for a GitHub repository (https://docs.drips.network/get-support/claim-your-repository/), dotkeys for a GitHub username (https://github.com/a252937166/dotkeys). A package.json lists npm packages, so Bumptip holds money for an npm package name and takes npm's own signature as the proof of who collects. In Tidelift's 2024 survey of more than 400 maintainers, 60% described themselves as unpaid hobbyists (https://dev.to/tidelift/60-of-maintainers-are-still-not-paid-for-their-work-35jo).
+Many ways to pay an open-source author need the author to act first. Some tools already hold money for people who have not signed up: Drips for a GitHub repository (https://docs.drips.network/get-support/claim-your-repository/), dotkeys for a GitHub account that publishes a plain ed25519 SSH key (https://github.com/a252937166/dotkeys). A package.json lists npm packages, so Bumptip holds money for an npm package name and takes npm's own signature as the proof of who collects. In Tidelift's 2024 survey of more than 400 maintainers, 60% described themselves as unpaid hobbyists (https://dev.to/tidelift/60-of-maintainers-are-still-not-paid-for-their-work-35jo).
 
 ## Solution
 

@@ -18,7 +18,7 @@
     "test": "npm run test:cli && npm run test:scripts && npm run test:web && npm run test:contracts",
     "test:cli": "node --test \"cli/**/*.test.ts\"",
     "test:scripts": "node --test \"scripts/**/*.test.ts\"",
-    "test:web": "node --test \"web/src/**/*.test.ts\"",
+    "test:web": "node --import ./web/test/register.ts --test \"web/src/**/*.test.{ts,tsx}\"",
     "test:contracts": "cd soroban && cargo test",
     "test-registry": "node cli/test-registry/run.ts",
     "demo": "node scripts/demo/run.ts",

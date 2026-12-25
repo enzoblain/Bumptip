@@ -133,18 +133,27 @@ export function useTransaction(escrow: Escrow, onDone?: () => void, sent?: Signe
   return { state, run, check, follow, busy, reset: () => setState({ status: "idle" }) };
 }
 
-/** Follows the network's time from one reading of it, once a second while `active`. */
-export function useLedgerClock(ledgerTime: number | undefined, active: boolean): number {
-  const [elapsed, setElapsed] = useState(0);
+/**
+ * Follows the network's time, once a second, from the latest reading of it.
+ * Never goes back: the last ledger closed a few seconds before it is read, and
+ * what a date just allowed would disappear.
+ *
+ * @param ledgerTime - undefined until it is read; the clock then says 0.
+ */
+export function useLedgerClock(ledgerTime: number | undefined): number {
+  const [, tick] = useState(0);
+  const start = useRef({ time: 0, at: performance.now() }).current;
+  const isRead = ledgerTime !== undefined;
   useEffect(() => {
-    setElapsed(0);
-    if (!active) return;
-    const start = performance.now();
-    const timer = setInterval(
-      () => setElapsed(Math.floor((performance.now() - start) / 1000)),
-      1000,
-    );
+    if (!isRead) return;
+    const timer = setInterval(() => tick((count) => count + 1), 1000);
     return () => clearInterval(timer);
-  }, [ledgerTime, active]);
-  return (ledgerTime ?? 0) + elapsed;
+  }, [isRead]);
+  if (!isRead) return 0;
+  const passed = Math.floor((performance.now() - start.at) / 1000);
+  if (ledgerTime > start.time + passed) {
+    Object.assign(start, { time: ledgerTime, at: performance.now() });
+    return ledgerTime;
+  }
+  return start.time + passed;
 }

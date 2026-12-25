@@ -24,7 +24,7 @@ Last updated: 2026-12-25. All times are Europe/Paris (UTC+1). Days are targets: 
 | T1 | Repository skeleton, CI, npm test package ready to publish and signature fetch script (hard) | Dec 25 | — | `feat/skeleton` | /, scripts/ | CI is green; `scripts/npm-spike` builds the test package and, once the user has published it, fetches and checks its registry signature. The go/no-go result is written in docs/npm-spike.md | 🔄 built; go/no-go waits for the npm publication |
 
 ## Track A — build · enzoblain, single account
-Features, each merged into `main` when finished: `feature/claim` (T2, T3); `feature/app` (T4, T5). T1 and T6 go straight to `main`.
+Features, each merged into `main` when finished: `feature/claim` (T2, T3); `feature/app` (T4, T5). T1, T6 and T7 go straight to `main`.
 
 | # | Task | When | Depends on | Branch | Files | Done when | Status |
 |---|------|------|------------|--------|-------|-----------|--------|
@@ -36,7 +36,8 @@ Features, each merged into `main` when finished: `feature/claim` (T2, T3); `feat
 ## Assembly and submission
 | # | Task | When | Depends on | Branch | Files | Done when | Status |
 |---|------|------|------------|--------|-------|-----------|--------|
-| T6 | README, limits, evidence table, live link | Dec 28 | T5 | `docs/submission` | README.md, docs/ | Every claim in the README links to a file or a transaction; a clean clone runs with one command; a final `vectorlab-ux-skills:ux-audit` of every screen has no open finding | 🔄 in review: README, [submission.md](submission.md), live site checked. **Still open**: the DoraHacks submission and the optional video |
+| T6 | README, limits, evidence table, live link | Dec 28 | T5 | `docs/submission` | README.md, docs/ | Every claim in the README links to a file or a transaction; a clean clone runs with one command; a final `vectorlab-ux-skills:ux-audit` of every screen has no open finding | ✅ PR 10: README, [submission.md](submission.md), live site checked. **Still open**: the DoraHacks submission and the optional video |
+| T7 | **UI** Split the payment page and cover it with component tests; refund button that appears by itself; review leftovers | Dec 25 | T6 | `refactor/web-fund-page` | web/, scripts/npm-spike/, README.md, docs/ | Component tests written before the split pass after it; refund and release buttons appear without "Refresh"; `npm run spike:build` works before and after the publication | 🔄 in review: PR 11 |
 
 ## Crunch mode (from Dec 29, 09:00)
 - Only demo-path fixes on `hotfix/...` branches; merge freeze at 20:30; submission at 21:00.
