@@ -7,7 +7,7 @@ npm ci
 npm run demo
 ```
 
-It needs Node 22.18 or later and a connection, nothing else: no key, account, Rust or stellar CLI. It takes about 1 min 40 s, 1 minute of which is the claim delay of the test contract. It creates two throwaway accounts funded by friendbot, whose keys stay in memory and are never printed, and exits with 1 as soon as something does not happen as expected.
+It needs Node 22.18 or later and a connection, nothing else: no key, account, Rust or stellar CLI. It takes about 2 minutes, 1 minute of which is the claim delay of the test contract. It creates two throwaway accounts funded by friendbot, whose keys stay in memory and are never printed, and exits with 1 as soon as something does not happen as expected.
 
 | Step | Data | What it checks |
 |---|---|---|

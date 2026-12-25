@@ -25,7 +25,7 @@ One step has not been tried: whether npm accepts and signs that version. Claims 
 
 In the browser: open the live app, choose "Use a sample", "Create a throwaway account", "Review payment", then pay. Open "See how it ends: a complete claim, made with test data".
 
-From a terminal, with Node 22.18 or later (about 1 min 40 s, no key or account):
+From a terminal, with Node 22.18 or later (about 2 minutes, no key or account):
 
     git clone https://github.com/enzoblain/Bumptip.git && cd Bumptip
     npm ci && npm run demo

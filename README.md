@@ -17,7 +17,7 @@ git clone https://github.com/enzoblain/Bumptip.git && cd Bumptip
 npm ci && npm run demo
 ```
 
-It needs Node 22.18 or later and a network connection: no key, account, Rust or wallet. The demo takes about 1 min 40 s, 1 minute of which is the public delay of the test contract. [docs/testnet.md](docs/testnet.md) details each step.
+It needs Node 22.18 or later and a network connection: no key, account, Rust or wallet. The demo takes about 2 minutes, 1 minute of which is the public delay of the test contract. [docs/testnet.md](docs/testnet.md) details each step.
 
 ![Pay page of the web app](docs/images/pay.jpg)
 ![A complete claim, made with test data](docs/images/claim.jpg)
