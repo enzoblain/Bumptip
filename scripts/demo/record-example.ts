@@ -15,7 +15,7 @@ import { TEST_DEPLOYMENT, TOKENS } from "../../cli/src/core/deployments.ts";
 import { Escrow } from "../../cli/src/core/escrow.ts";
 import { retry } from "../../cli/src/core/retry.ts";
 import { createAccount } from "../testnet/accounts.ts";
-import { sendOnce, waitForLedger } from "../testnet/follow.ts";
+import { DELAYS, sendOnce, waitForLedger } from "../testnet/follow.ts";
 import { runScript } from "../testnet/script.ts";
 import { publishTestClaim } from "./claims.ts";
 
@@ -24,7 +24,7 @@ const FILE = join(import.meta.dirname, "../../contracts/recorded-claim.json");
 const XLM = TOKENS.find(({ symbol }) => symbol === "XLM")!.contractId;
 
 await runScript(async (rpcUrl, sent) => {
-  const escrow = new Escrow(TEST_DEPLOYMENT.contractId, rpcUrl);
+  const escrow = new Escrow(TEST_DEPLOYMENT.contractId, rpcUrl, DELAYS);
   if (await retry(() => escrow.getClaim(NAME))) {
     throw new Error(`${NAME} is already claimed on this contract, for good`);
   }

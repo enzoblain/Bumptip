@@ -12,7 +12,8 @@ import { Api, assembleTransaction, Server } from "@stellar/stellar-sdk/rpc";
 import { toHex, type Bytes } from "./bytes.ts";
 import { NETWORK, TEST_DEPLOYMENT, transactionUrl } from "./deployments.ts";
 import { explainEscrowError } from "./escrow-errors.ts";
-import { readAccount, readLedgerTime } from "./ledger.ts";
+import { readAccount, readLedgerTime, wasTurnedAway } from "./ledger.ts";
+import { retry } from "./retry.ts";
 import { ConnectionError, UnconfirmedError, UserError } from "./user-error.ts";
 
 /** In stroops: 0.01 XLM, so that a busy testnet does not delay the transaction. */
@@ -103,9 +104,19 @@ export class Escrow {
   readonly #server: Server;
   readonly #host: string;
   readonly #testData: boolean;
+  readonly #resendDelays: readonly number[];
   #checkedNetwork: Promise<void> | undefined;
 
-  constructor(contractId: string, rpcUrl: string = NETWORK.rpcUrl) {
+  /**
+   * @param resendDelays - waits, in milliseconds, before the same signed
+   * transaction is sent again when the server refuses it because it is busy.
+   */
+  constructor(
+    contractId: string,
+    rpcUrl: string = NETWORK.rpcUrl,
+    resendDelays: readonly number[] = [],
+  ) {
+    this.#resendDelays = resendDelays;
     this.#contract = new Contract(contractId);
     this.#testData = contractId === TEST_DEPLOYMENT.contractId;
     const { host, protocol } = new URL(rpcUrl);
@@ -302,12 +313,31 @@ export class Escrow {
     const lost = unconfirmed(
       `The connection to ${this.#host} dropped after transaction ${hash} was sent, so it may have passed. Look at ${transactionUrl(hash)} before you try again.`,
     );
-    const { status } = await this.#reach(() => this.#server.sendTransaction(signed), lost);
-    if (status === "ERROR" || status === "TRY_AGAIN_LATER") {
-      const message = `Testnet did not take transaction ${hash} (${status}). Nothing changed: try again in a minute.`;
-      // A busy server is worth asking again; a transaction it refuses is not.
-      throw status === "ERROR" ? new UserError(message) : new ConnectionError(message);
-    }
+    // Only a busy server throws a ConnectionError here, and it took nothing. The
+    // same envelope goes again: whatever happens, it can only pass once.
+    const send = async () => {
+      let status: Api.SendTransactionStatus | "429";
+      try {
+        ({ status } = await this.#server.sendTransaction(signed));
+      } catch (error) {
+        if (!wasTurnedAway(error)) throw lost;
+        status = "429";
+      }
+      if (status === "429" || status === "TRY_AGAIN_LATER") {
+        throw new ConnectionError(
+          `Testnet is busy and did not take transaction ${hash} (${status}). Nothing changed: try again in a minute.`,
+        );
+      }
+      if (status === "ERROR") {
+        throw new UserError(
+          `Testnet refused transaction ${hash} (${status}). Nothing changed: try again in a minute.`,
+        );
+      }
+    };
+    await retry(send, this.#resendDelays).catch((error: UserError) => {
+      // It was sent again enough: callers must not start over with a new transaction.
+      throw error instanceof ConnectionError ? new UserError(error.message) : error;
+    });
     const outcome = await this.#reach(
       () => this.#server.pollTransaction(hash, { attempts: 40 }),
       lost,

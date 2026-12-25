@@ -23,7 +23,7 @@ const transaction = new TransactionBuilder(new Account(signer.address, "1"), {
   .setTimeout(60)
   .build();
 
-/** Starts a server that gives these statuses in turn, null being a lost connection, and lists what it was sent. */
+/** Starts a server that gives these statuses in turn, null being a lost connection and "429" a refusal, and lists what it was sent. */
 async function serve(t: TestContext, statuses: (string | null)[]) {
   const sent: string[] = [];
   const server = createServer(async (request, response) => {
@@ -32,7 +32,8 @@ async function serve(t: TestContext, statuses: (string | null)[]) {
     const { id, params } = JSON.parse(body) as { id: number; params: { transaction: string } };
     sent.push(params.transaction);
     const status = statuses[sent.length - 1];
-    if (status) response.end(JSON.stringify({ jsonrpc: "2.0", id, result: { status, hash: "" } }));
+    if (status === "429") response.writeHead(429).end();
+    else if (status) response.end(JSON.stringify({ jsonrpc: "2.0", id, result: { status, hash: "" } }));
     else response.destroy();
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -49,6 +50,15 @@ test("sends the very same transaction again when the server is busy or lost", as
   assert.equal((await testnet.submit(signer, transaction)).passed, true);
   assert.equal(sent.length, 3);
   assert.equal(new Set(sent).size, 1);
+});
+
+test("never calls a transaction sent when the server turned it away", async (t) => {
+  const { sent, testnet } = await serve(t, ["429", "429", "429"]);
+  await assert.rejects(testnet.submit(signer, transaction), /did not take transaction/);
+  assert.equal(sent.length, 3);
+  const busyOnce = await serve(t, ["429", "PENDING"]);
+  assert.equal((await busyOnce.testnet.submit(signer, transaction)).passed, true);
+  assert.equal(new Set(busyOnce.sent).size, 1);
 });
 
 test("asks for the result whatever follows a lost answer", async (t) => {

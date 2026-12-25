@@ -5,7 +5,7 @@ import { test, type TestContext } from "node:test";
 import { SorobanDataBuilder, xdr } from "@stellar/stellar-sdk/base";
 import { NETWORK, TEST_DEPLOYMENT, TOKENS } from "./deployments.ts";
 import { Escrow, type SignedTransaction } from "./escrow.ts";
-import { ConnectionError, UnconfirmedError } from "./user-error.ts";
+import { ConnectionError, UnconfirmedError, UserError } from "./user-error.ts";
 
 /** An existing account, as testnet described it on 2026-12-25. */
 const ACCOUNT = "GCNFCPPYG6AGS2XZTKUXC2LHQN2TV2AXGD6ZIWIK7NG7Z63SZ6Z6PXJ6";
@@ -24,13 +24,24 @@ const NOW = 1_800_000_000;
  *
  * @param busy - methods to refuse with a 429, once for each time they are listed.
  */
-async function serve(t: TestContext, answers: Record<string, unknown>, busy: string[] = []) {
+async function serve(
+  t: TestContext,
+  answers: Record<string, unknown>,
+  busy: string[] = [],
+  resendDelays: number[] = [],
+) {
   const asked: string[] = [];
+  const sent: string[] = [];
   const server = createServer(async (request, response) => {
     let body = "";
     for await (const chunk of request) body += chunk;
-    const { id, method } = JSON.parse(body) as { id: number; method: string };
+    const { id, method, params } = JSON.parse(body) as {
+      id: number;
+      method: string;
+      params?: { transaction: string };
+    };
     asked.push(method);
+    if (method === "sendTransaction") sent.push(params!.transaction);
     if (busy.includes(method)) {
       busy.splice(busy.indexOf(method), 1);
       response.statusCode = 429;
@@ -44,7 +55,8 @@ async function serve(t: TestContext, answers: Record<string, unknown>, busy: str
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   t.after(() => server.close());
   const { port } = server.address() as AddressInfo;
-  return { asked, escrow: new Escrow(TEST_DEPLOYMENT.contractId, `http://127.0.0.1:${port}`) };
+  const url = `http://127.0.0.1:${port}`;
+  return { asked, sent, escrow: new Escrow(TEST_DEPLOYMENT.contractId, url, resendDelays) };
 }
 
 const READY = {
@@ -122,13 +134,31 @@ test("sends nothing when the caller stops it after the signature", async (t) => 
   assert.equal(asked.includes("sendTransaction"), false);
 });
 
-test("tells a busy server, worth asking again, from a refusal", async (t) => {
-  const send = async (status: string) => {
-    const { escrow } = await serve(t, { ...READY, sendTransaction: { status, hash: HASH } });
-    return fund(escrow, () => {});
-  };
-  await assert.rejects(send("TRY_AGAIN_LATER"), ConnectionError);
-  await assert.rejects(send("ERROR"), (error) => !(error instanceof ConnectionError));
+test("sends the same transaction again only when the server turned it away", async (t) => {
+  const turnedAway = (error: unknown) =>
+    error instanceof UserError &&
+    !(error instanceof UnconfirmedError) &&
+    /did not take transaction [0-9a-f]{64} \(429\)/.test(error.message);
+  const once = await serve(t, READY, ["sendTransaction"]);
+  await assert.rejects(fund(once.escrow, () => {}), turnedAway);
+  assert.equal(once.sent.length, 1);
+
+  // Two refusals, then an answer that is lost: it may have passed, so nothing more is sent.
+  const lost = await serve(t, READY, ["sendTransaction", "sendTransaction"], [0, 0, 0, 0]);
+  await assert.rejects(fund(lost.escrow, () => {}), UnconfirmedError);
+  assert.equal(lost.sent.length, 3);
+  assert.equal(new Set(lost.sent).size, 1);
+
+  // Never a ConnectionError, on which callers start over with another transaction.
+  for (const [status, attempts] of [["TRY_AGAIN_LATER", 3], ["ERROR", 1]] as const) {
+    const answers = { ...READY, sendTransaction: { status, hash: HASH } };
+    const { escrow, sent } = await serve(t, answers, [], [0, 0]);
+    await assert.rejects(
+      fund(escrow, () => {}),
+      (error) => error instanceof UserError && !(error instanceof ConnectionError || error instanceof UnconfirmedError),
+    );
+    assert.equal(sent.length, attempts);
+  }
 });
 
 test("only calls a missing transaction expired while the server would know it", async (t) => {

@@ -33,7 +33,7 @@ The explorer shows "Failed" and the arguments, **not the reason**: it is only in
 
 ### When testnet is busy
 
-Requests to friendbot, npm and the Stellar server are tried again a few times, with longer and longer pauses, and a busy server is never taken for a missing account. Once a transaction was sent, it is followed to its end and never replaced by another one. If the demo stops, it lists the transactions already sent. Times come from the network, so a wrong clock on your computer does not matter. `STELLAR_RPC_URL` selects another testnet server.
+Requests to friendbot, npm and the Stellar server are tried again a few times, with longer and longer pauses, and a busy server is never taken for a missing account. A transaction that a busy server turns away is sent again, the very same one. Once it was sent, or may have been, it is followed to its end and never replaced by another one. If the demo stops, it lists the transactions already sent. Times come from the network, so a wrong clock on your computer does not matter. `STELLAR_RPC_URL` selects another testnet server.
 
 Every run uses new package names: anyone could claim a known one with the fake key. The money of the second package stays in the test contract.
 

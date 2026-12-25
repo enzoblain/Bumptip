@@ -3,7 +3,8 @@ import type { Escrow, Receipt } from "../../cli/src/core/escrow.ts";
 import { retry } from "../../cli/src/core/retry.ts";
 import { UnconfirmedError, UserError } from "../../cli/src/core/user-error.ts";
 
-const DELAYS = [1000, 2000, 4000, 8000, 16_000];
+/** In milliseconds. Waits before a busy server is asked again. */
+export const DELAYS = [1000, 2000, 4000, 8000, 16_000];
 /** In milliseconds. */
 const INTERVAL = 3000;
 /** In milliseconds. Testnet closes a ledger every 5 seconds: far beyond, it is stuck. */

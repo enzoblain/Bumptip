@@ -8,7 +8,7 @@ import { Api, assembleTransaction, Server } from "@stellar/stellar-sdk/rpc";
 import { toHex } from "../../cli/src/core/bytes.ts";
 import { NETWORK } from "../../cli/src/core/deployments.ts";
 import type { Signer } from "../../cli/src/core/escrow.ts";
-import { readAccount, readLedgerTime } from "../../cli/src/core/ledger.ts";
+import { readAccount, readLedgerTime, wasTurnedAway } from "../../cli/src/core/ledger.ts";
 import { retry } from "../../cli/src/core/retry.ts";
 import { ConnectionError, UserError } from "../../cli/src/core/user-error.ts";
 import { unknownResult } from "./follow.ts";
@@ -110,14 +110,17 @@ export class Testnet {
     let maybeSent = false;
     try {
       await retry(async () => {
-        let status: Api.SendTransactionStatus;
+        let status: Api.SendTransactionStatus | "429";
         try {
           ({ status } = await this.server.sendTransaction(signed));
-        } catch {
-          maybeSent = true;
-          throw new ConnectionError("No answer");
+        } catch (error) {
+          if (!wasTurnedAway(error)) {
+            maybeSent = true;
+            throw new ConnectionError("No answer");
+          }
+          status = "429";
         }
-        if (status === "TRY_AGAIN_LATER") {
+        if (status === "429" || status === "TRY_AGAIN_LATER") {
           throw new ConnectionError(
             `Testnet is too busy and did not take transaction ${hash}: it changed nothing. Try again in a minute.`,
           );

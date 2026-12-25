@@ -30,7 +30,7 @@ import { proveVersion } from "../../cli/src/core/signature.ts";
 import { UserError } from "../../cli/src/core/user-error.ts";
 import { createAccount } from "../testnet/accounts.ts";
 import { Testnet, type Resources } from "../testnet/client.ts";
-import { sendOnce, waitForLedger } from "../testnet/follow.ts";
+import { DELAYS, sendOnce, waitForLedger } from "../testnet/follow.ts";
 import { runScript } from "../testnet/script.ts";
 import { claimOperation, failsWith, formatTable, newPackageName, publishTestClaim } from "./claims.ts";
 
@@ -93,7 +93,7 @@ async function checkRealSignature(
 
 await runScript(async (rpcUrl, sent) => {
   const testnet = new Testnet(rpcUrl);
-  const escrow = new Escrow(TEST_DEPLOYMENT.contractId, rpcUrl);
+  const escrow = new Escrow(TEST_DEPLOYMENT.contractId, rpcUrl, DELAYS);
   const balance = (name: string) => retry(() => escrow.balance(name, XLM.contractId));
   const send = async (call: () => Promise<Receipt<unknown>>) => {
     const hash = await sendOnce(escrow, call);
