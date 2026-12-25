@@ -28,38 +28,39 @@ const MAX_REFUND_PERIOD: u64 = 366 * DAY;
 
 /// Reasons for which the contract refuses a call.
 ///
-/// Codes start at 101 because a failure inside a token comes back with the
-/// token's own code, and Stellar asset contracts use the first ones.
+/// A failure inside a token comes back with the token's own code. This range
+/// is used neither by Stellar asset contracts (under 100) nor by the
+/// OpenZeppelin contracts (up to 7007).
 #[contracterror]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[repr(u32)]
 pub enum Error {
     /// A delay given at deployment is out of bounds.
-    InvalidConfig = 101,
-    /// The registry key is not an uncompressed SEC1 point.
-    InvalidKey = 102,
+    InvalidConfig = 8801,
+    /// The registry key is not in the uncompressed SEC1 form.
+    InvalidKey = 8802,
     /// The package name is not one npm accepts.
-    InvalidPackage = 103,
+    InvalidPackage = 8803,
     /// The version is not `0.0.0-stellar.<n>.<G address>`.
-    InvalidVersion = 104,
+    InvalidVersion = 8804,
     /// The integrity is not a SHA-512 one.
-    InvalidIntegrity = 105,
+    InvalidIntegrity = 8805,
     /// `fund` was called without any payment.
-    NoPayment = 106,
+    NoPayment = 8806,
     /// A payment is zero or negative.
-    InvalidAmount = 107,
+    InvalidAmount = 8807,
     /// The package already has a claim with this sequence number or a larger one.
-    StaleClaim = 108,
+    StaleClaim = 8808,
     /// The package has no claim.
-    NoClaim = 109,
+    NoClaim = 8809,
     /// The claim's public delay is not over.
-    ClaimPending = 110,
+    ClaimPending = 8810,
     /// Nothing waits for this package in this token.
-    NothingToRelease = 111,
+    NothingToRelease = 8811,
     /// This payer has nothing waiting for this package in this token.
-    NothingToRefund = 112,
+    NothingToRefund = 8812,
     /// The payer cannot take the money back at this time.
-    RefundLocked = 113,
+    RefundLocked = 8813,
 }
 
 /// Values fixed at deployment. Durations are in seconds.
@@ -184,7 +185,8 @@ impl Escrow {
     /// - `refund_period`: seconds, from `claim_delay` to 366 days.
     /// - `rotation_delay`: seconds, from 1 minute to 90 days.
     ///
-    /// Fails with `InvalidConfig` or `InvalidKey`.
+    /// Fails with `InvalidConfig` or `InvalidKey`. The host itself stops the
+    /// call when the key is not a point of the curve.
     pub fn __constructor(
         env: Env,
         admin: Address,
@@ -199,7 +201,7 @@ impl Escrow {
         {
             panic_with_error!(&env, Error::InvalidConfig);
         }
-        if let Err(error) = npm::check_key(&npm_key) {
+        if let Err(error) = npm::check_key(&env, &npm_key) {
             panic_with_error!(&env, error);
         }
         storage::set_config(
@@ -384,12 +386,13 @@ impl Escrow {
     /// A new announcement replaces one that is not effective yet; announcing
     /// the current key again cancels it. Standing claims are not affected.
     ///
-    /// Returns the time the key takes effect. Fails with `InvalidKey`.
+    /// Returns the time the key takes effect. Fails with `InvalidKey`. The host
+    /// itself stops the call when the key is not a point of the curve.
     pub fn announce_key(env: Env, key: BytesN<65>) -> Result<u64, Error> {
         let config = storage::config(&env);
         config.admin.require_auth();
         storage::keep_instance_alive(&env);
-        npm::check_key(&key)?;
+        npm::check_key(&env, &key)?;
 
         let effective_at = env.ledger().timestamp() + config.rotation_delay;
         // An earlier announcement may already be in effect: keep its key.

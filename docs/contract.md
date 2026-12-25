@@ -21,7 +21,7 @@ stateDiagram-v2
 - **Money funded during or after a claim follows that claim.** If the delay is over, it can be released at once. Payers are protected by the delay only for claims that come after their payment, so an interface must show the standing claim before asking for money.
 - **A release takes everything** that waits for one package in one token, from all payers. Each token is released on its own.
 - **A refund takes everything** one payer has waiting for one package in one token.
-- **A payout address that cannot receive the token** (no trustline, for example) makes `release` fail and changes nothing. The author can fix the account, or publish a larger `n` with another address. Otherwise payers can take the money back one refund period after the end of the delay.
+- **A payout address that cannot receive the token** (no trustline, for example) makes `release` fail and changes nothing. The author can fix the account, or publish a larger `n` with another address. Otherwise payers can take the money back one refund period after the end of the delay, or after their latest payment if it is later.
 
 A refund is possible when one of these is true, with `release_at = 0` if there is no claim:
 
@@ -36,14 +36,14 @@ Amounts are in the token's smallest unit, times are ledger times in seconds, key
 
 | Function | Authorization | Returns | Errors |
 |---|---|---|---|
-| `fund(payer: Address, token: Address, payments: Vec<Payment>)` | `payer` | nothing | 103, 106, 107, token |
-| `claim(package: String, version: String, integrity: String, signature: BytesN<64>)` | none | `Claim` | 103, 104, 105, 108, host |
-| `release(package: String, token: Address)` | none | `i128`, amount sent | 103, 109, 110, 111, token |
-| `refund(payer: Address, package: String, token: Address)` | `payer` | `i128`, amount sent | 103, 112, 113, token |
-| `announce_key(key: BytesN<65>)` | admin | `u64`, effective time | 102 |
-| `get_claim(package: String)` | none | `Option<Claim>` | 103 |
-| `balance(package: String, token: Address)` | none | `i128`, from all payers | 103 |
-| `get_deposit(payer: Address, package: String, token: Address)` | none | `Option<Deposit>` | 103 |
+| `fund(payer: Address, token: Address, payments: Vec<Payment>)` | `payer` | nothing | 8803, 8806, 8807, token |
+| `claim(package: String, version: String, integrity: String, signature: BytesN<64>)` | none | `Claim` | 8803, 8804, 8805, 8808, host |
+| `release(package: String, token: Address)` | none | `i128`, amount sent | 8803, 8809, 8810, 8811, token |
+| `refund(payer: Address, package: String, token: Address)` | `payer` | `i128`, amount sent | 8803, 8812, 8813, token |
+| `announce_key(key: BytesN<65>)` | admin | `u64`, effective time | 8802 |
+| `get_claim(package: String)` | none | `Option<Claim>` | 8803 |
+| `balance(package: String, token: Address)` | none | `i128`, from all payers | 8803 |
+| `get_deposit(payer: Address, package: String, token: Address)` | none | `Option<Deposit>` | 8803 |
 | `npm_key()` | none | `BytesN<65>` | |
 | `next_npm_key()` | none | `Option<NextKey>` | |
 | `config()` | none | `Config` | |
@@ -68,33 +68,35 @@ The contract rebuilds the text npm signs, `<package>@<version>:<integrity>`, and
 
 | Argument | Accepted |
 |---|---|
-| `package` | `name` or `@scope/name`, 214 characters at most. Each part has letters, digits and `-_.!~*'()`, and does not start with `.` or `_`. Capitals and punctuation exist in old npm names |
+| `package` | `name` or `@scope/name`, 214 characters at most. Each part has letters, digits and `-_.!~*'()`. An unscoped name does not start with `.` or `_`, the part after a scope does not start with `.` |
 | `version` | `0.0.0-stellar.<n>.<address>`: `n` from 0 to 2^53 - 1 without leading zeros, then a `G...` address |
 | `integrity` | `sha512-` and 88 base64 characters |
 | `signature` | `r` then `s`, 32 bytes each, with `s` in the lower half. npm publishes DER and does not guarantee a low `s`: convert it first |
+
+The name rules are those of npm's [`validate-npm-package-name`](https://github.com/npm/validate-npm-package-name) for existing packages, old names included. They accept all 4,848,980 names of the [`all-the-package-names`](https://www.npmjs.com/package/all-the-package-names) list, version 2.0.2665. They are looser in two cases, where the money can only be refunded: a leading `-`, because the package [`-`](https://www.npmjs.com/package/-) exists, and the reserved names `node_modules` and `favicon.ico`.
 
 ## Errors
 
 | Code | Name | Meaning |
 |---|---|---|
-| 101 | `InvalidConfig` | A duration given at deployment is out of bounds |
-| 102 | `InvalidKey` | The npm key does not start with `04` |
-| 103 | `InvalidPackage` | Not a package name |
-| 104 | `InvalidVersion` | Not a claim version |
-| 105 | `InvalidIntegrity` | Not a SHA-512 integrity |
-| 106 | `NoPayment` | The list of payments is empty |
-| 107 | `InvalidAmount` | An amount is zero or negative |
-| 108 | `StaleClaim` | A claim with this `n` or a larger one exists: replayed or older |
-| 109 | `NoClaim` | Nobody claimed the package |
-| 110 | `ClaimPending` | The delay is not over |
-| 111 | `NothingToRelease` | Nothing waits for this package in this token |
-| 112 | `NothingToRefund` | This payer has nothing there: never paid, refunded or released |
-| 113 | `RefundLocked` | Not refundable at this time |
+| 8801 | `InvalidConfig` | A duration given at deployment is out of bounds |
+| 8802 | `InvalidKey` | The npm key does not start with `04`. A key that is not a point of the curve stops the call in the host instead, with `Error(Crypto, InvalidInput)` |
+| 8803 | `InvalidPackage` | Not a package name |
+| 8804 | `InvalidVersion` | Not a claim version |
+| 8805 | `InvalidIntegrity` | Not a SHA-512 integrity |
+| 8806 | `NoPayment` | The list of payments is empty |
+| 8807 | `InvalidAmount` | An amount is zero or negative |
+| 8808 | `StaleClaim` | A claim with this `n` or a larger one exists: replayed or older |
+| 8809 | `NoClaim` | Nobody claimed the package |
+| 8810 | `ClaimPending` | The delay is not over |
+| 8811 | `NothingToRelease` | Nothing waits for this package in this token |
+| 8812 | `NothingToRefund` | This payer has nothing there: never paid, refunded or released |
+| 8813 | `RefundLocked` | Not refundable at this time |
 
 Two failures do not come from this list:
 
-- `Error(Crypto, InvalidInput)`: the signature is not npm's for these values, or its `s` is high. An address with a wrong checksum also stops the call in the host, with another error.
-- `Error(Contract, #n)` with `n` under 100: the token's own error. For Stellar assets, 10 is an insufficient balance and 13 a missing trustline.
+- `Error(Crypto, InvalidInput)`, from `claim`: the signature is not npm's for these values, or its `s` is high. An address with a wrong checksum also stops the call in the host, with another error.
+- `Error(Contract, #n)` with another `n`: the token's own error. For Stellar assets, 10 is an insufficient balance and 13 a missing trustline. The range 8801 to 8813 is used neither by Stellar assets (under 100) nor by the [OpenZeppelin contracts](https://github.com/OpenZeppelin/stellar-contracts) (up to 7007 on 2026-12-25). Another token could still use it: before trusting a code from `fund`, `release` or `refund`, know the token.
 
 ## Events
 
@@ -144,9 +146,10 @@ An entry nobody touched for longer is archived, not deleted. The money and the l
 
 ## Who is trusted
 
-- **The admin** chooses npm's key at deployment and is the only one who can announce another. A dishonest admin could announce their own key and sign false claims. The announcement is public and waits for the rotation delay, then each false claim waits for the claim delay, during which payers can leave. The admin cannot touch the money, change the durations, replace the code or name another admin.
-- **npm** signs what is published. Whoever controls a package's npm account can claim its money, and can block later claims by publishing the largest `n`.
-- **The token**: a token contract that misreports transfers only affects the money held in that token.
+- **The admin** chooses npm's key at deployment and is the only one who can announce another. A dishonest admin could announce their own key and sign false claims. The announcement is public and waits for the rotation delay, then each false claim waits for the claim delay, during which payers can leave. A false claim nobody can replace has the lasting effect described below. The admin cannot touch the money, change the durations, replace the code or name another admin.
+- **npm** signs what is published. Whoever controls a package's npm account can claim its money.
+- **A hijacked claim can be permanent.** If the hijacker publishes the largest `n`, no claim can replace theirs. Since a claim stands, every later payment to that package goes to them, without delay, even after the owner recovers the npm account. Nobody can reset it. Interfaces must show the address and the date of the standing claim, and warn payers, before any payment.
+- **The token and its issuer.** The issuer of a Stellar asset can freeze the escrow's balance, or take it back when the asset allows clawback. Releases and refunds then fail; after a partial clawback, the first ones pass and the last ones fail, because the recorded amounts exceed what is held. A token contract that misreports transfers has the same effect. Only the money held in that token is affected.
 
 After a rotation, versions signed with the old key are refused; the author publishes a larger `n`. Standing claims are not affected.
 

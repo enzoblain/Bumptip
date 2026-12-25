@@ -720,6 +720,24 @@ fn money_funded_during_or_after_a_claim_follows_it() {
 }
 
 #[test]
+fn money_funded_after_the_delay_has_its_own_refund_period() {
+    let setup = Setup::new();
+    let payer = setup.payer();
+    setup
+        .claim(PACKAGE, 1, &author_address(&setup.env, "author"))
+        .unwrap();
+    setup.wait(CLAIM_DELAY + DAY);
+    setup.fund(&payer, PACKAGE, 10);
+    setup.wait(REFUND_PERIOD - 1);
+    assert_eq!(
+        setup.refund(&payer, PACKAGE),
+        Err(Some(Error::RefundLocked))
+    );
+    setup.wait(1);
+    assert_eq!(setup.refund(&payer, PACKAGE), Ok(10));
+}
+
+#[test]
 fn keeps_payers_tokens_and_packages_apart() {
     let setup = Setup::new();
     let (first, second, author) = (setup.payer(), setup.payer(), setup.author("author"));
@@ -901,6 +919,25 @@ fn storage_outlives_the_refund_period() {
     assert_eq!(setup.refund(&payer, PACKAGE), Ok(10));
 }
 
+#[test]
+fn a_release_extends_the_claim() {
+    let setup = Setup::new();
+    let author = setup.author("author");
+    setup.fund(&setup.payer(), PACKAGE, 10);
+    setup.claim(PACKAGE, 1, &author).unwrap();
+    setup.wait(CLAIM_DELAY);
+    setup.release(PACKAGE).unwrap();
+
+    let env = &setup.env;
+    env.as_contract(&setup.escrow.address, || {
+        let claim = DataKey::Claim(npm::package_id(env, &setup.string(PACKAGE)).unwrap());
+        assert_eq!(
+            env.storage().persistent().get_ttl(&claim),
+            env.storage().max_ttl()
+        );
+    });
+}
+
 // npm key rotation
 
 #[test]
@@ -983,12 +1020,27 @@ fn only_the_admin_can_announce_a_valid_key() {
         setup.escrow.try_announce_key(&compressed_prefix),
         Err(Ok(Error::InvalidKey))
     );
+    let off_curve = BytesN::from_array(&setup.env, &[4; 65]);
+    assert!(matches!(
+        setup.escrow.try_announce_key(&off_curve),
+        Err(Err(_))
+    ));
     let key = setup.escrow.npm_key();
     setup.env.set_auths(&[]);
     assert!(setup.escrow.try_announce_key(&key).is_err());
 }
 
 // Deployment
+
+/// Half of the keys need the other form of the signature `check_key` writes.
+#[test]
+fn accepts_any_key_on_the_curve() {
+    let setup = Setup::with_key(&hex(&express()["contract"], "publicKey"));
+    for label in ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j"] {
+        let key = BytesN::from_array(&setup.env, &public_key(&fake_key(label)));
+        setup.escrow.announce_key(&key);
+    }
+}
 
 #[test]
 fn checks_the_values_given_at_deployment() {
@@ -1020,6 +1072,10 @@ fn checks_the_values_given_at_deployment() {
     assert_eq!(deploy(key, 30 * DAY, 366 * DAY, 90 * DAY), Some(true));
 
     assert_eq!(deploy([2; 65], 60, 60, 60), None);
+    // On the curve, then not: one bit of the second coordinate changes.
+    let mut off_curve = key;
+    off_curve[64] ^= 1;
+    assert_eq!(deploy(off_curve, 60, 60, 60), None);
     for (claim, refund, rotation) in [
         (59, 60, 60),
         (30 * DAY + 1, 366 * DAY, 60),

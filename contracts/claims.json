@@ -25,6 +25,14 @@
       "sequence": 1,
       "payout": "GBRWJBMGRFY6VRNMUM6EUDQYACUKCHMYBPHQ4N3WWMIAFYWF3OI3F3ZS",
       "signature": "84981d8624a27c2b62ca2842c97f29bf0baba642c0647a4e0ffe52eb731472c2035967c0ac067c2c53d682b89df87d5c1a6e5da87fef4d7aa0b996bb5d18b4bf"
+    },
+    {
+      "package": "@bumptip/_example",
+      "version": "0.0.0-stellar.9007199254740991.GBRWJBMGRFY6VRNMUM6EUDQYACUKCHMYBPHQ4N3WWMIAFYWF3OI3F3ZS",
+      "integrity": "sha512-qCqy1xSoaugxOD4IVHb1ZWdkvCF2W3aE2okKouWj8VwJ+ztskSiXoBnCSJqfKT+cVPJhuJqe9YLbY425+Zh00g==",
+      "sequence": 9007199254740991,
+      "payout": "GBRWJBMGRFY6VRNMUM6EUDQYACUKCHMYBPHQ4N3WWMIAFYWF3OI3F3ZS",
+      "signature": "3878793baf86df125d5f4ddf75549c7b5aefc1d0448854eb95263cb1641944951ed56ea28d2cb9f8d0d01e5e1aeda365968c6c29222242fc7c3d3d5785f12c72"
     }
   ],
   "acceptedPackages": [
@@ -36,7 +44,11 @@
     "0",
     "under_score",
     "@scope/-",
-    "old~name!"
+    "old~name!",
+    "@scope/_name",
+    "@_scope/name",
+    "@.scope/name",
+    "@!scope!/name"
   ],
   "refused": {
     "packages": [
@@ -57,7 +69,6 @@
       "name\n",
       ".name",
       "_name",
-      "@.scope/name",
       "@scope/.name",
       "n\u00e4me",
       "a%2Fb"

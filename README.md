@@ -22,7 +22,7 @@ Drop a `package.json`, split an amount across its dependencies, and the money wa
 1. `fund` puts money aside in the escrow contract, under the package's name.
 2. The author publishes `0.0.0-stellar.<n>.<address>` on npm, which signs it like any version.
 3. Anyone brings that signature to `claim`. The contract checks it with npm's key and starts a public delay, during which payers can take their money back.
-4. After the delay, `release` sends the money to the address in the version. Money nobody collects goes back to its payer after the refund period.
+4. After the delay, `release` sends the money to the address in the version. After the refund period, a payer can take back money nobody collected, by calling `refund`.
 
 [docs/contract.md](docs/contract.md) describes the contract and who has to be trusted. The command line tool and the web app are not built yet.
 

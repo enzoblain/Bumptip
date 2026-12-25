@@ -1,6 +1,6 @@
 //! What the contract knows about npm: names, claim versions and signatures.
 
-use soroban_sdk::{Address, Bytes, BytesN, Env, String};
+use soroban_sdk::{Address, Bytes, BytesN, Env, String, U256};
 
 use crate::{storage, Error};
 
@@ -11,18 +11,38 @@ const ADDRESS_LEN: usize = 56;
 const MAX_SEQUENCE: u64 = (1 << 53) - 1;
 const MAX_SEQUENCE_DIGITS: usize = 16;
 const MAX_VERSION_LEN: usize = VERSION_PREFIX.len() + MAX_SEQUENCE_DIGITS + 1 + ADDRESS_LEN;
+/// The order `n` of the P-256 curve.
+const P256_ORDER: [u8; 32] = [
+    0xff, 0xff, 0xff, 0xff, 0x00, 0x00, 0x00, 0x00, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
+    0xbc, 0xe6, 0xfa, 0xad, 0xa7, 0x17, 0x9e, 0x84, 0xf3, 0xb9, 0xca, 0xc2, 0xfc, 0x63, 0x25, 0x51,
+];
 const INTEGRITY_PREFIX: &[u8] = b"sha512-";
 /// The prefix, then 64 bytes in base64.
 const INTEGRITY_LEN: usize = INTEGRITY_PREFIX.len() + 88;
 
-/// Refuses a key that is not an uncompressed SEC1 point. The host checks that
-/// the point is on the curve when the key is used.
-pub fn check_key(key: &BytesN<65>) -> Result<(), Error> {
-    if key.get_unchecked(0) == 4 {
-        Ok(())
-    } else {
-        Err(Error::InvalidKey)
+/// Refuses a key that is not in the uncompressed SEC1 form, and traps if it is
+/// not a point of the curve: no claim could be checked with it.
+///
+/// The host only checks a point while verifying a signature, so this gives it
+/// one. For any key, `r = s = x` signs the digest zero, `x` being the key's
+/// first coordinate: anyone can write that signature, it proves nothing else.
+pub fn check_key(env: &Env, key: &BytesN<65>) -> Result<(), Error> {
+    if key.get_unchecked(0) != 4 {
+        return Err(Error::InvalidKey);
     }
+    let order = U256::from_be_bytes(env, &Bytes::from_array(env, &P256_ORDER));
+    let x = U256::from_be_bytes(env, &Bytes::from(key.clone()).slice(1..33));
+    let r = x.rem_euclid(&order);
+    // `n - s` is as valid as `s`, and the host only takes the smaller one.
+    let s = r.clone().min(order.sub(&r));
+    let mut signature = r.to_be_bytes();
+    signature.append(&s.to_be_bytes());
+    env.crypto_hazmat().secp256r1_verify(
+        key,
+        &BytesN::from_array(env, &[0; 32]),
+        &signature.try_into().unwrap(),
+    );
+    Ok(())
 }
 
 /// Checks a package name and returns the hash it is stored under: a name can
@@ -83,19 +103,23 @@ fn read<'a>(string: &String, buffer: &'a mut [u8]) -> Option<&'a [u8]> {
     Some(bytes)
 }
 
-/// `name` or `@scope/name`. Accepts the capitals and punctuation that npm only
-/// allows in old names, since those packages can be paid too.
+/// `name` or `@scope/name`, by the rules of npm's `validate-npm-package-name`
+/// for existing packages: capitals and some punctuation are refused in new
+/// names only, and a leading `_` in unscoped names only.
 fn is_package_name(name: &[u8]) -> bool {
     let Some(scoped) = name.strip_prefix(b"@") else {
-        return is_name_part(name);
+        return is_url_friendly(name) && !matches!(name[0], b'.' | b'_');
     };
     let mut parts = scoped.splitn(2, |&byte| byte == b'/');
-    parts.next().is_some_and(is_name_part) && parts.next().is_some_and(is_name_part)
+    parts.next().is_some_and(is_url_friendly)
+        && parts
+            .next()
+            .is_some_and(|package| is_url_friendly(package) && package[0] != b'.')
 }
 
-fn is_name_part(part: &[u8]) -> bool {
+/// Not empty, and only bytes that a URL can hold unescaped.
+fn is_url_friendly(part: &[u8]) -> bool {
     !part.is_empty()
-        && !matches!(part[0], b'.' | b'_')
         && part
             .iter()
             .all(|byte| byte.is_ascii_alphanumeric() || b"-_.!~*'()".contains(byte))
