@@ -1,10 +1,10 @@
 # Bumptip
 
-> Pay any npm package, even if its author never signed up: they collect by publishing a version whose number is their Stellar address.
+> Pay a public npm package, even if its author never signed up: they collect by publishing a version whose number holds their Stellar address.
 
 Built for **Stellar Hacks: Full Orbit**. Stellar testnet only.
 
-> **Not tried yet:** publishing such a version on npm. We do not know whether npm accepts and signs it ([docs/npm-spike.md](docs/npm-spike.md)). Every claim on testnet so far uses test data signed with a fake key.
+> **Not tried yet:** publishing such a version on npm. We do not know whether npm accepts and signs it ([docs/npm-spike.md](docs/npm-spike.md)). The claims we have made on testnet use test data signed with a fake key.
 
 ## Demo
 
@@ -28,22 +28,23 @@ It needs Node 22.18 or later and a network connection: no key, account, Rust or 
 
 | Claim | Data | Proof |
 |---|---|---|
-| A Soroban contract accepts npm's real P-256 signature, on `express@5.3.0` (on a separate contract without money) | Real | [transaction](https://stellar.expert/explorer/testnet/tx/759f6793a32e0499a086f95d07829ac04fb598cceaea861c53bb8ad838ceab3a), [`npm.rs`](soroban/src/npm.rs) |
+| A Soroban contract accepts npm's real P-256 signature, on `express@5.3.0` (on a separate contract without money, with the same host function as the escrow) | Real | [transaction](https://stellar.expert/explorer/testnet/tx/759f6793a32e0499a086f95d07829ac04fb598cceaea861c53bb8ad838ceab3a), [that contract's source](https://github.com/enzoblain/Bumptip/blob/962be9bdfc9c53b458492ae8cba4d4935774cede/soroban/src/lib.rs), [`npm.rs`](soroban/src/npm.rs) in the escrow |
 | One transaction pays four packages from the live app | Real names, play money | [transaction](https://stellar.expert/explorer/testnet/tx/5ef969058bfcfd81df083af04749bad83fe8240905a12a721dbf292f5308fae5), [`fund`](soroban/src/lib.rs) |
 | A claim records the author's address | Test data | [transaction](https://stellar.expert/explorer/testnet/tx/3a78538ceb60284ccc30e92342174b10e9d16f69b37e2369f676728318098337) |
 | After the delay the money reaches an address that had no account before | Test data | [transaction](https://stellar.expert/explorer/testnet/tx/407801d10a9820da600386a4649ff9019be47f84c021118684291f4b3281fe31), [the check](scripts/demo/run.ts) |
+| A claimed address receives testnet USDC | Test data | [transaction](https://stellar.expert/explorer/testnet/tx/8796294421aff4727e23f37a75a9eb7c7a286a0513bdbf6b12c5274c47ce2f9d) |
 | Refused: the address in the version was replaced | Test data | [failed transaction](https://stellar.expert/explorer/testnet/tx/16822f3de44d929da47f15d814afcae6e3d299e7855f5ed4ccf2462bf6cc8ede) |
 | Refused: the signature is for another package | Test data | [failed transaction](https://stellar.expert/explorer/testnet/tx/1e3826a8a9f508f5b2e83bb7838e5e09193bb99c2460dc5ccdb638f4940637d3) |
 | Refused: the same claim sent again | Test data | [failed transaction](https://stellar.expert/explorer/testnet/tx/8e0584ba2af03ed92e86bcca49d57488851ceb35fc40c6fcc7baba5c96a94c2e) |
-| A payer takes unclaimed money back (after 5 minutes on the test contract) | Test data | [transaction](https://stellar.expert/explorer/testnet/tx/3f35b8ce6ce30d19734441058c806858bcc84069d1df2d6bee7e33d2c4ffcbbe), [`refund`](soroban/src/lib.rs) |
+| A payer takes back money paid to a package nobody claimed, after the refund period (5 minutes on the test contract) | Test data | [payment](https://stellar.expert/explorer/testnet/tx/d424a2f167f6dc45ae43be45916003b75f48f1bcfe56b225518285f26a463e9d), [refund](https://stellar.expert/explorer/testnet/tx/b66af87be297485c7a22529712c3ed71ce3b103abb2d28c5ee48043db5046921), [`refund`](soroban/src/lib.rs) |
 | The contract's rules are unit tested, with a real npm signature among the cases | Both | [`test.rs`](soroban/src/test.rs), run by [CI](.github/workflows/ci.yml) |
 | The web app and the CLI check signatures with the same code | | [`signature.ts`](cli/src/core/signature.ts) |
 
-A refused transaction shows as "Failed" in the explorer, without the reason: [docs/testnet.md](docs/testnet.md#how-refusals-are-proven) explains how the demo reads it.
+A refused transaction shows as "Failed" in the explorer, without the reason. The reason is in the Stellar server's logs, kept about 7 days: the failed transactions above stay, and `npm run demo` makes fresh ones with their reasons ([how refusals are proven](docs/testnet.md#how-refusals-are-proven)).
 
 ## The problem
 
-Paying an open-source author today usually starts with the author: GitHub Sponsors, for example, asks for [bank and tax information and an approval](https://docs.github.com/en/sponsors/receiving-sponsorships-through-github-sponsors/setting-up-github-sponsors-for-your-personal-account) first. Until someone does that, there is nowhere to send the money. In Tidelift's 2024 survey of more than 400 maintainers, [60% described themselves as unpaid hobbyists](https://dev.to/tidelift/60-of-maintainers-are-still-not-paid-for-their-work-35jo).
+Many ways to pay an open-source author need the author to act first: GitHub Sponsors, for example, asks for [bank and tax information and an approval](https://docs.github.com/en/sponsors/receiving-sponsorships-through-github-sponsors/setting-up-github-sponsors-for-your-personal-account). Some tools already hold money for people who have not signed up: [Drips](https://docs.drips.network/get-support/claim-your-repository/) for a GitHub repository, [dotkeys](https://github.com/a252937166/dotkeys#readme) for a GitHub username. Bumptip does it for an **npm package name**, the thing a `package.json` lists, and takes npm's own signature as the proof of who collects. In Tidelift's 2024 survey of more than 400 maintainers, [60% described themselves as unpaid hobbyists](https://dev.to/tidelift/60-of-maintainers-are-still-not-paid-for-their-work-35jo).
 
 Bumptip is for:
 
@@ -52,10 +53,10 @@ Bumptip is for:
 
 ## The solution
 
-1. Drop a `package.json` in the web app and choose an amount. It is split between the public npm packages and sent in one transaction. The others are listed with the reason.
+1. Drop a `package.json` in the web app and choose an amount. It is split between the public npm packages and sent in one transaction, for up to 35 packages. The others are listed with the reason.
 2. The money waits in a Soroban contract, under each package's name.
 3. The author publishes a small version, `0.0.0-stellar.<n>.<address>`, under a separate tag.
-4. Anyone brings npm's signature on it to the contract. After a public delay, the money goes to that address. Unclaimed money goes back to its payer.
+4. Anyone brings npm's signature on it to the contract. After a public delay, the money goes to that address. If nobody claims the package, its payer can take the money back after 180 days.
 
 ## How it works
 
@@ -75,9 +76,9 @@ sequenceDiagram
     Escrow->>Author: release, after the delay
 ```
 
-A claim stands until a larger `n` replaces it: the author publishes once, and later payments follow. [docs/contract.md](docs/contract.md) gives every function, error and rule.
+A claim stands until a larger `n` replaces it: one publication is enough for later payments. [docs/contract.md](docs/contract.md) gives every function, error and rule.
 
-There is no server. The [web app](web/src/main.tsx) is a static site that reads npm and Stellar from the browser. The [`bumptip` command](cli/src/main.ts) verifies, claims and releases ([docs/cli.md](docs/cli.md)).
+Bumptip runs no server of its own. The [web app](web/src/main.tsx) is a static site that reads npm and Stellar from the browser. The [`bumptip` command](cli/src/main.ts) verifies, claims and releases ([docs/cli.md](docs/cli.md)).
 
 ## Built with Stellar
 
@@ -94,9 +95,9 @@ Network: Stellar **testnet** (`Test SDF Network ; September 2015`). Recorded in 
 |---|---|---|
 | Escrow, the default: [`CDFDQKIWYDRFBX3B5D2YFRJHPG5MS2WIN6WHCKJIULIV2DOXQLV4MO6P`](https://stellar.expert/explorer/testnet/contract/CDFDQKIWYDRFBX3B5D2YFRJHPG5MS2WIN6WHCKJIULIV2DOXQLV4MO6P) ([deployment](https://stellar.expert/explorer/testnet/tx/ca328a745f14eb829c26c70335c708c78e833800b4822e6d48d41893dd6673f6)) | npm's real key | 1 day / 180 days |
 | Escrow for test data: [`CABQ6BHEOGPIJZXLWDWC3AXHXBESAMHJB375REUT62PCIYWNZXEBT5KR`](https://stellar.expert/explorer/testnet/contract/CABQ6BHEOGPIJZXLWDWC3AXHXBESAMHJB375REUT62PCIYWNZXEBT5KR) ([deployment](https://stellar.expert/explorer/testnet/tx/0f761f5fbaafc60956f8916131c7f618c1c3de494c324131b4075c78e3ec15e9)) | a fake key | 1 minute / 5 minutes |
-| Signature check, holds no money: [`CAQJKLUPBB4PMKMALARDLO4EX2FXLNYTL4PIHLL7L7HA7IQW6PT256YQ`](https://stellar.expert/explorer/testnet/contract/CAQJKLUPBB4PMKMALARDLO4EX2FXLNYTL4PIHLL7L7HA7IQW6PT256YQ) | | |
+| Signature check, holds no money ([source](https://github.com/enzoblain/Bumptip/blob/962be9bdfc9c53b458492ae8cba4d4935774cede/soroban/src/lib.rs)): [`CAQJKLUPBB4PMKMALARDLO4EX2FXLNYTL4PIHLL7L7HA7IQW6PT256YQ`](https://stellar.expert/explorer/testnet/contract/CAQJKLUPBB4PMKMALARDLO4EX2FXLNYTL4PIHLL7L7HA7IQW6PT256YQ) | | |
 
-Both escrows run the code of this repository: `npm run build` (stellar CLI 28.1.0, Rust 1.97.1) gives the Wasm hash `f93170b5…1c49` recorded in [`deployments.json`](contracts/deployments.json), and `stellar contract fetch --network testnet --id <contract>` returns a file with that SHA-256 (checked on 2026-12-25). The contracts are [kept by testnet until 2027-06-23](docs/testnet.md#until-when-the-contracts-last), unless testnet is reset.
+The signature check is a build of commit 962be9b (hash `36d36d5d…14c2`). Both escrows run the code of this repository: `npm run build` (stellar CLI 28.1.0, Rust 1.97.1) gives the Wasm hash `f93170b5…1c49` recorded in [`deployments.json`](contracts/deployments.json), and `stellar contract fetch --network testnet --id <contract>` returns a file with that SHA-256 (checked on 2026-12-25). The contracts are [kept by testnet until 2027-06-23](docs/testnet.md#until-when-the-contracts-last), unless testnet is reset.
 
 ## What is simulated, and what has not been tried
 
@@ -107,11 +108,11 @@ Both escrows run the code of this repository: `npm run build` (stellar CLI 28.1.
 
 ## Limits
 
-- **Nobody tells the author.** Someone has to.
+- **Bumptip does not notify authors.** Someone has to tell them.
 - **A stolen npm account can claim.** Payers can leave during the delay, only for claims that arrive after their payment. If the thief uses the largest number, the claim is permanent: every later payment goes to them, even after the owner recovers the account. The app shows a standing claim before asking for money.
 - **The testnet delay of 1 day is short.** A mainnet deployment should use 7 days or more.
 - **npm controls the registry.** It [may remove content](https://docs.npmjs.com/policies/open-source-terms), and could refuse or stop signing such versions.
-- **Whoever sets npm's key is trusted.** The contract's admin can announce a new key, which takes effect after a public delay, and could then sign false claims. The admin cannot touch the money or change the code.
+- **Whoever sets npm's key is trusted.** The contract's admin can announce a new key, which takes effect after a public delay, and could then sign false claims and, after the claim delay, collect what waits. The contract gives the admin no other way to move money, and none to change the code.
 - **A token's issuer can freeze or claw back** what the contract holds in that token.
 - **An address that cannot receive a token** (no USDC trustline, for example) blocks its release until fixed.
 - **One payment covers 35 packages at most**, a network limit.
@@ -121,12 +122,12 @@ Both escrows run the code of this repository: `npm run build` (stellar CLI 28.1.
 
 ## Similar projects
 
-| Project | How a recipient gets paid | Difference |
+| Project | What it already does | What Bumptip does differently |
 |---|---|---|
-| [dotkeys](https://github.com/a252937166/dotkeys#readme), same hackathon | Pays a GitHub username; the recipient signs with their SSH key | Bumptip pays an npm package name; the proof is a published version signed by npm |
-| [Drips](https://docs.drips.network/get-support/claim-your-repository/) | The maintainer commits a `FUNDING.json` with an Ethereum address to the GitHub repository | No repository file: the proof comes from npm |
-| [tea](https://docs.tea.xyz/tea/i-want-to.../begin-earning-tea-and-interact-with-the-protocol/registering-an-oss-project) | The maintainer registers the project and commits a `tea.yaml` | No registration |
-| [GitHub Sponsors](https://docs.github.com/en/sponsors/receiving-sponsorships-through-github-sponsors/setting-up-github-sponsors-for-your-personal-account) | The developer signs up, gives bank and tax information and is approved | Money can be set aside before the author does anything |
+| [dotkeys](https://github.com/a252937166/dotkeys#readme), same hackathon | Holds money on Stellar for a GitHub username that has not signed up; the recipient collects by signing with their SSH key | Pays an npm package name; the proof is a version signed by npm, so no SSH key is involved |
+| [Drips](https://docs.drips.network/get-support/claim-your-repository/) | Can fund a GitHub repository before its maintainers claim it; they claim with a `FUNDING.json` holding an Ethereum address | Pays an npm package name, without a repository file |
+| [tea](https://docs.tea.xyz/tea/i-want-to.../begin-earning-tea-and-interact-with-the-protocol/registering-an-oss-project) | The maintainer registers the project and commits a `tea.yaml` | Money can wait before the author registers anywhere |
+| [GitHub Sponsors](https://docs.github.com/en/sponsors/receiving-sponsorships-through-github-sponsors/setting-up-github-sponsors-for-your-personal-account) | The developer signs up, gives bank and tax information and is approved | Money can wait before the author does anything |
 
 We found no other project that verifies an npm registry signature in a smart contract. That is the result of a search, not proof.
 
