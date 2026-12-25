@@ -5,8 +5,10 @@ import { cleanup, fireEvent, screen } from "@testing-library/preact";
 import { TOKENS } from "../../cli/src/core/deployments.ts";
 import {
   BOB,
+  HASH,
   LEDGER_TIME,
   renderPage,
+  SIGNED,
   stubEscrow,
   stubMode,
   stubWallet,
@@ -19,12 +21,22 @@ const AMOUNT = 5_0000000n;
 /** The page must not need a press on "Refresh", only the time that passes: longer than its clock's step. */
 const SOON = { timeout: 4000 };
 
+/** When the page first asked for the network's time, on this computer's clock. */
+let askedAt: number;
+
+/** Fails if the page says that 2 seconds passed before they did. */
+const assertNotEarly = () => {
+  const passed = performance.now() - askedAt;
+  assert.ok(passed >= 2000, `the button appeared after ${Math.round(passed)} ms`);
+};
+
 /** Opens the page of a package that 5 XLM wait for. */
 function openPage(replaced: Partial<EscrowStub>) {
   const escrow = stubEscrow({
     balance: async (_name, token) => (token === XLM.contractId ? AMOUNT : 0n),
     ...replaced,
   });
+  askedAt = performance.now();
   renderPage(<PackagePage mode={stubMode(escrow)} name="express" />, stubWallet());
 }
 
@@ -38,7 +50,9 @@ test("the refund button appears by itself when its date passes", async () => {
   openPage({ getDeposit: paidAt(LEDGER_TIME + 2 - refundPeriod) });
   await screen.findByText(/You can take it back from/);
   assert.ok(!screen.queryByRole("button", { name: "Take back 5 XLM" }));
-  fireEvent.click(await screen.findByRole("button", { name: "Take back 5 XLM" }, SOON));
+  const refund = await screen.findByRole("button", { name: "Take back 5 XLM" }, SOON);
+  assertNotEarly();
+  fireEvent.click(refund);
   await screen.findByText("The money is back in your account");
 });
 
@@ -52,7 +66,25 @@ test("the release button appears by itself when the delay ends, and stays", asyn
   await screen.findByText(/left, until/);
   assert.ok(!screen.queryByRole("button", { name: "Send 5 XLM" }));
   await screen.findByRole("button", { name: "Send 5 XLM" }, SOON);
+  assertNotEarly();
   await new Promise((resolve) => setTimeout(resolve, 100));
   assert.equal(readings, 2);
   assert.ok(screen.queryByRole("button", { name: "Send 5 XLM" }));
+});
+
+test("two presses on a refund at once ask for one", async () => {
+  let refunds = 0;
+  openPage({
+    getDeposit: paidAt(1),
+    refund: async (signer) => {
+      refunds++;
+      signer.beforeSend?.(SIGNED);
+      return { hash: HASH, value: AMOUNT };
+    },
+  });
+  const refund = await screen.findByRole("button", { name: "Take back 5 XLM" });
+  fireEvent.click(refund);
+  fireEvent.click(refund);
+  await screen.findByText("The money is back in your account");
+  assert.equal(refunds, 1);
 });
