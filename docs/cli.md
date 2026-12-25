@@ -11,6 +11,8 @@ Run it from a clone, after `npm ci`. The `--no` option makes npx use this copy o
 | `npx --no bumptip claim <package[@version]>` | Checks the published claim, submits it and shows the delay. If the contract already has it, only shows its state | yes |
 | `npx --no bumptip release <package>` | Sends the waiting money to the author once the delay is over, or shows the time left. Looks for XLM and USDC only | yes |
 
+`npx --no -- bumptip --help` shows the help. Without this `--`, npx shows its own.
+
 Put `--` before a package name that starts with a dash: `npx --no bumptip verify -- --hiljson`.
 
 It exits with 0 when the command did what was asked, 1 when a check failed or the delay is not over, 2 when an argument is missing or malformed. A version that is authentic but not a claim exits with 0.
@@ -83,7 +85,7 @@ The 1-day claim delay is a testnet value, chosen so that a real claim can be fol
 | `escrow.ts` | calls the contract, with any signer |
 | `contract-values.ts`, `escrow-errors.ts` | write what the contract takes and read what it returns; explain its refusals |
 | `connection.ts` | asks a Stellar server, once it proved to be on testnet |
-| `transactions.ts` | builds, sends and follows a transaction: the only place that decides whether one may have passed |
+| `transactions.ts` | builds, sends and follows a transaction: the only place that reads a server's answer to a sent transaction |
 | `history.ts` | reads past events |
 | `signer.ts` | what signs, and a signer for a key held in memory |
 | `deployments.ts`, `format.ts` | give the addresses and links; write amounts, durations and commands |
