@@ -1,6 +1,6 @@
 import { createContext } from "preact";
 import { useCallback, useContext, useEffect, useRef, useState } from "preact/hooks";
-import type { Escrow, Receipt, Signer } from "../../cli/src/core/escrow.ts";
+import type { Escrow, Receipt, SignedTransaction, Signer } from "../../cli/src/core/escrow.ts";
 import { UnconfirmedError, UserError } from "../../cli/src/core/user-error.ts";
 import type { Wallet } from "./wallet.ts";
 
@@ -57,30 +57,42 @@ export function useLoad<T>(read: () => Promise<T>, dependencies: unknown[]): Loa
 export type TransactionState =
   | { status: "idle" | "signing" | "sending" }
   | { status: "failed"; message: string }
-  | { status: "unconfirmed"; hash: string; validUntil: number }
+  | ({ status: "unconfirmed" } & SignedTransaction)
+  /** Too old for the server: nobody can tell from here whether it passed. */
+  | { status: "forgotten"; hash: string }
   | { status: "done"; hash: string };
 
-/** Sends one transaction at a time and follows it to its result. */
-export function useTransaction(escrow: Escrow, onDone: () => void, initial?: TransactionState) {
-  const { wallet } = useWallet();
-  const [state, setState] = useState<TransactionState>(initial ?? { status: "idle" });
+/**
+ * Sends one transaction at a time and follows it to its result.
+ *
+ * @param sent - a transaction sent earlier, to follow from the start.
+ */
+export function useTransaction(escrow: Escrow, onDone?: () => void, sent?: SignedTransaction | null) {
+  const [state, setState] = useState<TransactionState>(
+    sent ? { status: "unconfirmed", ...sent } : { status: "idle" },
+  );
   const busy = useRef(false);
 
-  const run = async (send: (signer: Signer) => Promise<Receipt<unknown>>) => {
-    if (busy.current || !wallet) return;
+  /** Has `wallet` sign and sends. `beforeSend` is told what is about to be sent, and stops it by throwing. */
+  const run = async (
+    wallet: Wallet,
+    send: (signer: Signer) => Promise<Receipt<unknown>>,
+    beforeSend?: (transaction: SignedTransaction) => void,
+  ) => {
+    if (busy.current) return;
     busy.current = true;
     setState({ status: "signing" });
     try {
       const { hash } = await send({
         address: wallet.address,
-        async sign(transaction) {
-          const signed = await wallet.sign(transaction);
+        sign: (transaction) => wallet.sign(transaction),
+        beforeSend(transaction) {
+          beforeSend?.(transaction);
           setState({ status: "sending" });
-          return signed;
         },
       });
       setState({ status: "done", hash });
-      onDone();
+      onDone?.();
     } catch (error) {
       setState(
         error instanceof UnconfirmedError
@@ -100,7 +112,11 @@ export function useTransaction(escrow: Escrow, onDone: () => void, initial?: Tra
     if (outcome === "unknown") return;
     if (outcome === "passed") {
       setState({ status: "done", hash });
-      onDone();
+      onDone?.();
+      return;
+    }
+    if (outcome === "forgotten") {
+      setState({ status: "forgotten", hash });
       return;
     }
     setState({
@@ -109,7 +125,12 @@ export function useTransaction(escrow: Escrow, onDone: () => void, initial?: Tra
     });
   };
 
-  return { state, run, check, reset: () => setState({ status: "idle" }) };
+  /** Follows a transaction sent elsewhere, unless one is under way here. */
+  const follow = ({ hash, validUntil }: SignedTransaction) => {
+    if (!busy.current) setState({ status: "unconfirmed", hash, validUntil });
+  };
+
+  return { state, run, check, follow, busy, reset: () => setState({ status: "idle" }) };
 }
 
 /** Follows the network's time from one reading of it, once a second while `active`. */

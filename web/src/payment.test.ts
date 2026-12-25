@@ -59,7 +59,7 @@ test("says why each package is skipped", () => {
         { name: "secret", reason: "not-public" },
         { name: "slow", reason: "unchecked" },
         { name: "express", reason: "left-out" },
-        { name: "unasked", reason: "unchecked" },
+        { name: "unasked", reason: "not-asked" },
       ],
     },
   );

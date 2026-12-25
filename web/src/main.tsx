@@ -1,7 +1,7 @@
 import { render } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { NETWORK } from "../../cli/src/core/deployments.ts";
-import { ExternalLink, shortAddress } from "./components.tsx";
+import { CompleteClaimLink, ExternalLink, shortAddress } from "./components.tsx";
 import { FindPage } from "./find-page.tsx";
 import { FundPage } from "./fund-page.tsx";
 import { WalletContext } from "./hooks.ts";
@@ -102,13 +102,8 @@ function App() {
           </ExternalLink>{" "}
           or <ExternalLink href="https://github.com/enzoblain/Bumptip">see the code</ExternalLink>.
         </p>
-        {!testData && (
-          <p>
-            <a href={formatRoute({ testData: true, page: "package", name: "bumptip-example" })}>
-              See a complete claim made with test data
-            </a>
-          </p>
-        )}
+        {/* The pay page shows it higher, next to what it explains. */}
+        {!testData && route.page !== "fund" && <CompleteClaimLink />}
       </footer>
     </WalletContext.Provider>
   );

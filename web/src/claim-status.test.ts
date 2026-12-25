@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { History } from "../../cli/src/core/escrow.ts";
-import { describeClaim, describeRefund, findUnsubmitted, type ClaimFacts } from "./claim-status.ts";
+import { describeClaim, describeRefund, isUnsubmitted, type ClaimFacts } from "./claim-status.ts";
 
 const DELAY = 100;
 const claim = { sequence: 2, payout: "G", releaseAt: 1100 };
@@ -51,13 +51,10 @@ test("applies the refund rule of the contract", () => {
   assert.deepEqual(describeRefund({ amount: 1n, fundedAt: 1250 }, claim, 1300, 200), { open: false, from: 1450 });
 });
 
-test("finds a published claim the contract does not have", () => {
-  const published = [
-    { version: "3", sequence: 3, address: "G" },
-    { version: "2", sequence: 2, address: "G" },
-  ];
-  assert.equal(findUnsubmitted(published, claim)?.sequence, 3);
-  assert.equal(findUnsubmitted(published.slice(1), claim), null);
-  assert.equal(findUnsubmitted([{ version: "0", sequence: 0, address: "G" }], null)?.sequence, 0);
-  assert.equal(findUnsubmitted([], null), null);
+test("finds a published claim that nobody submitted", () => {
+  const published = (sequence: number) => ({ version: "", sequence, address: "G" });
+  assert.equal(isUnsubmitted(published(3), claim), true);
+  assert.equal(isUnsubmitted(published(2), claim), false);
+  assert.equal(isUnsubmitted(published(1), claim), false);
+  assert.equal(isUnsubmitted(published(0), null), true);
 });

@@ -85,11 +85,7 @@ export function describeRefund(
   return now >= from ? { open: true, until: null } : { open: false, from };
 }
 
-/** Finds a published claim that nobody brought to the contract yet. `claims` starts with the largest number. */
-export function findUnsubmitted(
-  claims: PublishedClaim[],
-  claim: StandingClaim | null,
-): PublishedClaim | null {
-  const [latest] = claims;
-  return latest && latest.sequence > (claim?.sequence ?? -1) ? latest : null;
+/** Tells whether a published claim would replace the one that stands: nobody brought it to the contract yet. */
+export function isUnsubmitted(published: PublishedClaim, claim: StandingClaim | null): boolean {
+  return published.sequence > (claim?.sequence ?? -1);
 }

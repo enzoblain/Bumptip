@@ -1,5 +1,6 @@
 import { toHex } from "./core/bytes.ts";
 import {
+  CLAIM_TAG,
   formatClaimVersion,
   isAccountAddress,
   looksLikeClaim,
@@ -19,7 +20,7 @@ import {
 } from "./core/registry.ts";
 import { proveVersion } from "./core/signature.ts";
 import { UsageError, UserError } from "./core/user-error.ts";
-import { CLAIM_TAG, writeClaimFolder } from "./claim-folder.ts";
+import { writeClaimFolder } from "./claim-folder.ts";
 import { formatAmount, formatDuration, formatTime } from "./core/format.ts";
 import type { Mode } from "./mode.ts";
 

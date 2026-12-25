@@ -40,7 +40,7 @@ export function selectPackages(
     else if (selection.paid.length === MAX_PAYMENTS) {
       selection.skipped.push({ name, reason: answer === "not-public" ? answer : "over-limit" });
     } else if (answer === "public") selection.paid.push(name);
-    else selection.skipped.push({ name, reason: answer ?? "unchecked" });
+    else selection.skipped.push({ name, reason: answer ?? "not-asked" });
   }
   return selection;
 }

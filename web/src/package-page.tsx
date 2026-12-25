@@ -3,12 +3,11 @@ import { useEffect } from "preact/hooks";
 import { TOKENS, type Token } from "../../cli/src/core/deployments.ts";
 import type { Deposit, History, PackageEvent, StandingClaim } from "../../cli/src/core/escrow.ts";
 import { bumptipCommand, formatAmount, formatDuration } from "../../cli/src/core/format.ts";
-import { listClaims, readVersion } from "../../cli/src/core/registry.ts";
 import { isSignedWith } from "../../cli/src/core/signature.ts";
 import {
   describeClaim,
   describeRefund,
-  findUnsubmitted,
+  isUnsubmitted,
   type StepState,
   type Timeline,
 } from "./claim-status.ts";
@@ -57,19 +56,13 @@ export function PackagePage({ mode, name }: { mode: Mode; name: string }) {
     return { claim, now, balances: TOKENS.map((token, index) => ({ token, amount: amounts[index]! })) };
   }, []);
   const history = useLoad(() => retry(() => escrow.history(name)), []);
-  const published = useLoad(async () => {
-    const found = await retry(() => mode.findPackage(name));
-    if (!found) return { exists: found === undefined ? undefined : false, claims: [] };
-    const claims = listClaims(found);
-    const [latest] = claims;
+  const published = useLoad(() => retry(() => mode.isPublic(name)), []);
+  const publishedClaim = useLoad(async () => {
+    const found = await retry(() => mode.findClaim(name));
+    if (!found) return null;
     // Checked with the contract's key: npm's own list cannot be read from a browser.
-    const signed =
-      latest !== undefined &&
-      (await isSignedWith(
-        readVersion(found, latest.version)!,
-        new Uint8Array(await retry(() => escrow.npmKey())),
-      ));
-    return { exists: true, claims, signed };
+    const key = new Uint8Array(await retry(() => escrow.npmKey()));
+    return { ...found.claim, signed: await isSignedWith(found.manifest, key) };
   }, []);
 
   const { claim, balances = [] } = state.data ?? {};
@@ -81,6 +74,7 @@ export function PackagePage({ mode, name }: { mode: Mode; name: string }) {
     state.reload();
     history.reload();
     published.reload();
+    publishedClaim.reload();
   };
   useEffect(() => {
     // The delay just ended: the money may be sent from now on.
@@ -88,7 +82,9 @@ export function PackagePage({ mode, name }: { mode: Mode; name: string }) {
   }, [running && now >= releaseAt]);
 
   const unsubmitted =
-    state.data && published.data ? findUnsubmitted(published.data.claims, state.data.claim) : null;
+    state.data && publishedClaim.data && isUnsubmitted(publishedClaim.data, state.data.claim)
+      ? publishedClaim.data
+      : null;
   return (
     <>
       <div class="title-row">
@@ -100,12 +96,12 @@ export function PackagePage({ mode, name }: { mode: Mode; name: string }) {
           {state.loading && state.data ? "Refreshing…" : "Refresh"}
         </button>
       </div>
-      {published.data?.exists === true && (
+      {!testData && published.data && (
         <p>
           <ExternalLink href={`https://www.npmjs.com/package/${name}`}>View on npm</ExternalLink>
         </p>
       )}
-      {published.data?.exists === false && (
+      {published.data === false && (
         <Notice tone="warning" title="npm has no public package with this name">
           <p>
             It may be private, removed or misspelled. Do not pay it: nobody could claim the money.{" "}
@@ -114,6 +110,9 @@ export function PackagePage({ mode, name }: { mode: Mode; name: string }) {
         </Notice>
       )}
       {published.error && <LoadError title="npm could not be read" source={published} />}
+      {!published.error && publishedClaim.error && (
+        <LoadError title="The claims published on npm could not be read" source={publishedClaim} />
+      )}
 
       <section aria-labelledby="money-title">
         <h2 id="money-title">Money waiting</h2>
@@ -128,7 +127,7 @@ export function PackagePage({ mode, name }: { mode: Mode; name: string }) {
                 ))}
               </p>
             )}
-            {published.data && published.data.exists !== false && (
+            {published.data && (
               <p>
                 <a class="button primary" href={formatRoute({ testData, page: "fund", name })}>
                   Pay this package
@@ -153,9 +152,9 @@ export function PackagePage({ mode, name }: { mode: Mode; name: string }) {
             )}
             {unsubmitted && (
               <Notice
-                tone={published.data?.signed ? "info" : "warning"}
+                tone={unsubmitted.signed ? "info" : "warning"}
                 title={
-                  published.data?.signed
+                  unsubmitted.signed
                     ? "A newer claim is published and not submitted yet"
                     : "A newer claim is published, but the contract would refuse it"
                 }
@@ -163,7 +162,7 @@ export function PackagePage({ mode, name }: { mode: Mode; name: string }) {
                 <p>
                   Claim {unsubmitted.sequence} pays <FullAddress address={unsubmitted.address} />.
                 </p>
-                {published.data?.signed ? (
+                {unsubmitted.signed ? (
                   <>
                     <p>Its npm signature matches the contract's key. Anyone can submit it:</p>
                     <Command text={bumptipCommand("claim", name)} />
@@ -245,7 +244,9 @@ function ClaimTimeline({
     <ol class="timeline">
       <Step state={published.state} title="Published">
         {published.state === "done"
-          ? `The author published a version whose number holds this address${testData ? ", in a fake registry" : ""}.`
+          ? testData
+            ? "A version whose number holds this address was published, in a fake registry."
+            : "Whoever controls the npm account published a version whose number holds this address."
           : `Waiting for the author of ${name} to publish a version whose number is their address.`}
       </Step>
       <Step state={submitted.state} title="Submitted">
@@ -278,9 +279,9 @@ function ClaimTimeline({
         )}
       </Step>
       <Step state={paid.state} title="Paid">
-        {paid.outcome === undefined && "After the delay, anyone can send the money to the author."}
-        {paid.outcome === "ready" && "The money is ready: anyone can send it to the author, below. "}
-        {paid.outcome === "paid" && "The money was sent to the author. "}
+        {paid.outcome === undefined && "After the delay, anyone can send the money to the claimed address."}
+        {paid.outcome === "ready" && "The money is ready: anyone can send it to the claimed address, below."}
+        {paid.outcome === "paid" && "The money was sent to the claimed address."}
         {paid.outcome === "nothing" && "Nothing to send: no money has been paid out since this claim."}
         {paid.outcome === "forgotten" && (
           <>
@@ -290,11 +291,16 @@ function ClaimTimeline({
         )}
         {paid.outcome === "unread" &&
           (history.loading ? "Looking for payments…" : "Nothing waits now. Past payments could not be read.")}
+        {paid.outcome === "ready" && paid.hashes.length > 0 && " Already sent before, for this claim:"}
         {paid.hashes.map((hash, index) => (
           <>
             {" "}
             <TransactionLink hash={hash}>
-              {paid.hashes.length === 1 ? "View transaction" : `View payment ${paid.hashes.length - index}`}
+              {paid.hashes.length > 1
+                ? `View payment ${paid.hashes.length - index}`
+                : paid.outcome === "ready"
+                  ? "View past payment"
+                  : "View transaction"}
             </TransactionLink>
           </>
         ))}
@@ -342,7 +348,7 @@ function Release({
   if (waiting.length === 0 && state.status === "idle") return null;
   return (
     <section aria-labelledby="release-title">
-      <h2 id="release-title">Send the money to the author</h2>
+      <h2 id="release-title">Send the money to the claimed address</h2>
       <p>
         Any account can do it and only pays the network fee. The money goes to{" "}
         <FullAddress address={claim.payout} />.
@@ -354,7 +360,7 @@ function Release({
               type="button"
               class="primary"
               aria-busy={busy}
-              onClick={() => run((signer) => escrow.release(signer, name, token.contractId))}
+              onClick={() => run(wallet, (signer) => escrow.release(signer, name, token.contractId))}
             >
               Send {formatAmount(amount, token)}
             </button>
@@ -365,7 +371,7 @@ function Release({
       )}
       <TransactionProgress state={state} check={check} />
       {state.status === "done" && (
-        <Notice tone="success" title="The money was sent to the author">
+        <Notice tone="success" title="The money was sent to the claimed address">
           <p>
             <TransactionLink hash={state.hash} />
           </p>
@@ -441,7 +447,7 @@ function Refunds({
                   <>
                     You can take it back from <Time seconds={refund.from} />, or earlier if a new
                     claim starts a delay.
-                    {claim && " Until then, anyone can send it to the author."}
+                    {claim && " Until then, anyone can send it to the claimed address."}
                   </>
                 )}
               </p>
@@ -449,7 +455,7 @@ function Refunds({
                 <button
                   type="button"
                   aria-busy={busy}
-                  onClick={() => run((signer) => escrow.refund(signer, name, token.contractId))}
+                  onClick={() => run(wallet, (signer) => escrow.refund(signer, name, token.contractId))}
                 >
                   Take back {formatAmount(deposit.amount, token)}
                 </button>
@@ -562,6 +568,6 @@ function describeEvent(event: PackageEvent): string {
     case "refunded":
       return `${amount} taken back by ${shortAddress(event.payer)}`;
     case "released":
-      return `${amount} sent to the author, ${shortAddress(event.payout)}`;
+      return `${amount} sent to the claimed address, ${shortAddress(event.payout)}`;
   }
 }

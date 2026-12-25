@@ -1,5 +1,5 @@
 import { fromBase64, fromHex, toHex, utf8, type Bytes } from "./bytes.ts";
-import type { PublishedVersion, RegistryKey } from "./registry.ts";
+import type { PublishedVersion, RegistryKey, VersionManifest } from "./registry.ts";
 
 const P256_ORDER = 0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551n;
 const P256 = { name: "ECDSA", namedCurve: "P-256" };
@@ -51,7 +51,7 @@ export async function proveVersion(
  *
  * @param publicKey - an uncompressed SEC1 point.
  */
-export async function isSignedWith(published: PublishedVersion, publicKey: Bytes): Promise<boolean> {
+export async function isSignedWith(published: VersionManifest, publicKey: Bytes): Promise<boolean> {
   const message = utf8(signedMessage(published.name, published.version, published.integrity));
   for (const { sig } of published.signatures) {
     try {

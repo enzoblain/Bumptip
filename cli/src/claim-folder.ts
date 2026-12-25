@@ -1,12 +1,9 @@
 import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { formatClaimVersion, type Claim } from "./core/claim-version.ts";
+import { CLAIM_TAG, formatClaimVersion, type Claim } from "./core/claim-version.ts";
 import { NPM_REGISTRY } from "./core/registry.ts";
 import { quote } from "./core/format.ts";
-
-/** Tag of claim versions: `npm install <name>` keeps following `latest`. */
-export const CLAIM_TAG = "stellar";
 
 /**
  * Writes the package that states a claim to a new temporary folder, away from

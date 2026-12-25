@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { TOKENS, type Token } from "../../cli/src/core/deployments.ts";
-import { MAX_PAYMENTS, type StandingClaim } from "../../cli/src/core/escrow.ts";
+import { MAX_PAYMENTS } from "../../cli/src/core/escrow.ts";
 import { formatAmount } from "../../cli/src/core/format.ts";
-import { UserError } from "../../cli/src/core/user-error.ts";
 import {
+  CompleteClaimLink,
   FocusedHeading,
   FullAddress,
   inWords,
@@ -24,8 +24,17 @@ import {
   type Availability,
   type Split,
 } from "./payment.ts";
+import { PendingPayments, type PendingPayment } from "./pending.ts";
+import {
+  findChangedClaims,
+  InsufficientBalance,
+  LatestRequest,
+  prepareReview,
+  readClaims,
+  type Review,
+} from "./review.ts";
 import { formatRoute } from "./route.ts";
-import { load, save, type Draft, type PendingPayment } from "./storage.ts";
+import { loadDraft, saveDraft, type Draft } from "./storage.ts";
 
 const DEFAULT_AMOUNT = "10";
 /** The default token, and the one network fees are paid in. */
@@ -33,38 +42,27 @@ const XLM = TOKENS.find(({ symbol }) => symbol === "XLM")!;
 /** Enough to fill a payment, without asking npm about thousands of names. */
 const MAX_CHECKED = 300;
 const NPM_REQUESTS = 8;
-const STELLAR_REQUESTS = 4;
+/** One payment under way for each contract, whatever the page that sent it. */
+const PENDING = { real: new PendingPayments("pending"), test: new PendingPayments("test-pending") };
 
 const REASONS: Record<Exclude<SkipReason, "left-out">, string> = {
   "invalid-name": "Not a name npm allows",
   "not-registry": "Not installed from npm: a workspace, a folder, a repository or a web address",
   "not-public": "Not public on npm: private, or this name does not exist",
   unchecked: "npm did not answer, so nobody can tell whether it exists",
+  "not-asked": `Not looked up: this page asks npm about ${MAX_CHECKED} packages at most`,
   "over-limit": `One payment covers ${MAX_PAYMENTS} packages at most. Pay the others in a second one`,
 };
-
-/** A payment as the visitor is about to sign it. */
-interface Review {
-  token: Token;
-  amount: bigint;
-  split: Split;
-  balance: bigint;
-  /** The most the network can take, in stroops. */
-  fee: bigint;
-  now: number;
-  claims: { name: string; claim: StandingClaim }[];
-}
 
 /** Pays the dependencies of a `package.json`, or one package when `name` is given. */
 export function FundPage({ mode, name }: { mode: Mode; name?: string }) {
   const { testData, escrow, deployment } = mode;
   const { wallet } = useWallet();
   const draftKey = `${testData ? "test-" : ""}draft`;
-  const pendingKey = `${testData ? "test-" : ""}pending`;
+  const payments = testData ? PENDING.test : PENDING.real;
   const [draft, setDraft] = useState<Draft>(
-    () => load<Draft>(draftKey) ?? { text: "", amount: DEFAULT_AMOUNT, symbol: XLM.symbol },
+    () => loadDraft(draftKey) ?? { text: "", amount: DEFAULT_AMOUNT, symbol: XLM.symbol },
   );
-  const [pending] = useState(() => load<PendingPayment>(pendingKey));
   const [dependencies, setDependencies] = useState<Dependencies | null>(null);
   const [availability, setAvailability] = useState<ReadonlyMap<string, Availability>>(new Map());
   const [checking, setChecking] = useState(false);
@@ -72,16 +70,16 @@ export function FundPage({ mode, name }: { mode: Mode; name?: string }) {
   const [errors, setErrors] = useState<{ file?: string; amount?: string; review?: string }>({});
   const [review, setReview] = useState<Review | null>(null);
   const [reviewing, setReviewing] = useState(false);
-  const [paid, setPaid] = useState<Pick<PendingPayment, "total" | "packages"> | null>(pending);
+  const [confirming, setConfirming] = useState(false);
+  /** Why the last press on "Pay" sent nothing. */
+  const [stopped, setStopped] = useState<string | null>(null);
+  const [paid, setPaid] = useState<PendingPayment | null>(() => payments.get());
+  const request = useRef(new LatestRequest()).current;
   const checkRun = useRef(0);
   const fileInput = useRef<HTMLInputElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
 
-  const transaction = useTransaction(
-    escrow,
-    () => save(pendingKey, null),
-    pending ? { status: "unconfirmed", ...pending } : undefined,
-  );
+  const transaction = useTransaction(escrow, undefined, paid);
   const { state } = transaction;
   const token = TOKENS.find(({ symbol }) => symbol === draft.symbol) ?? XLM;
   const selection = useMemo(
@@ -94,22 +92,40 @@ export function FundPage({ mode, name }: { mode: Mode; name?: string }) {
   );
   const busy = state.status === "signing" || state.status === "sending";
 
+  /** Shows the payment that another page or tab sent, if its result is not known yet. */
+  const followOther = (): boolean => {
+    const other = payments.get();
+    if (!other || transaction.busy.current) return false;
+    onEdit();
+    setReview(null);
+    setPaid(other);
+    transaction.follow(other);
+    return true;
+  };
+  const latestFollow = useRef(followOther);
+  latestFollow.current = () => state.status !== "done" && followOther();
+  useEffect(() => payments.watch(() => latestFollow.current()), []);
+
   useEffect(() => {
-    if (name === undefined) save(draftKey, draft);
+    if (name === undefined) saveDraft(draftKey, draft);
   }, [draft]);
   useEffect(() => {
     if (name !== undefined) void check({ names: [name], skipped: [] });
   }, []);
-  useEffect(() => setErrors((current) => ({ ...current, review: undefined })), [wallet]);
+  // Before anything can be pressed again: later, it would drop a review of the new account.
+  useLayoutEffect(() => {
+    onEdit();
+    setReview(null);
+  }, [wallet]);
   useEffect(() => {
-    if (state.status === "unconfirmed" && paid) {
-      save(pendingKey, { ...paid, hash: state.hash, validUntil: state.validUntil });
-    } else if (state.status === "failed") save(pendingKey, null);
+    // Not before: a page that closed meanwhile showed nothing, and the next one must.
+    if (paid && (state.status === "done" || state.status === "failed")) payments.settle(paid.hash);
   }, [state]);
 
   /** Asks npm about each package. `known` answers are kept. */
   const check = async (found: Dependencies, known = new Map<string, Availability>()) => {
     const run = ++checkRun.current;
+    onEdit();
     setDependencies(found);
     setAvailability(known);
     setChecking(true);
@@ -135,7 +151,6 @@ export function FundPage({ mode, name }: { mode: Mode; name?: string }) {
     setDraft((current) => ({ ...current, text }));
     try {
       const found = readDependencies(text);
-      setErrors({});
       setLeftOut(new Set());
       void check(found);
     } catch (error) {
@@ -156,7 +171,7 @@ export function FundPage({ mode, name }: { mode: Mode; name?: string }) {
     checkRun.current++;
     setChecking(false);
     setDependencies(null);
-    setErrors({});
+    onEdit();
   };
 
   const readSplit = () => {
@@ -182,9 +197,16 @@ export function FundPage({ mode, name }: { mode: Mode; name?: string }) {
     }
   };
 
-  /** Reads everything the visitor must know before paying. Fails rather than hide a claim. */
+  /** Drops the review under way: it would describe another payment than the form does now. */
+  const onEdit = () => {
+    request.cancel();
+    setReviewing(false);
+    setConfirming(false);
+    setErrors({});
+  };
+
   const openReview = async () => {
-    if (reviewing) return;
+    if (reviewing || followOther()) return;
     if (!validateAmount()) {
       document.getElementById("amount")?.focus();
       return;
@@ -193,59 +215,74 @@ export function FundPage({ mode, name }: { mode: Mode; name?: string }) {
       setErrors({ review: "Connect an account above first: it pays and signs." });
       return;
     }
+    const isWanted = request.start();
     setErrors({});
     setReviewing(true);
     try {
-      const { amount, split } = readSplit();
-      const [balance, now, claims] = await Promise.all([
-        retry(() => escrow.tokenBalance(wallet.address, token.contractId)).catch(
-          (error: unknown): never => {
-            throw isMissingTrustline(error) ? new UserError(explainNoTrustline(token, wallet.kind)) : error;
-          },
-        ),
-        retry(() => escrow.ledgerTime()),
-        mapLimited(selection.paid, STELLAR_REQUESTS, async (paidName) => ({
-          name: paidName,
-          claim: await retry(() => escrow.getClaim(paidName)),
-        })),
-      ]);
-      if (amount > balance) {
-        setErrors({
-          amount: `This account has ${formatAmount(balance, token)}. Enter a smaller amount or connect another account.`,
-        });
-        document.getElementById("amount")?.focus();
-        return;
-      }
-      const fee = await retry(() => escrow.fundFee(wallet.address, token.contractId, split.payments));
+      const order = { wallet, token, amount: readSplit().amount, packages: selection.paid };
+      const prepared = await prepareReview(escrow, order);
+      if (!isWanted()) return;
       transaction.reset();
-      setReview({
-        token,
-        amount,
-        split,
-        balance,
-        fee,
-        now,
-        claims: claims.flatMap(({ name: claimed, claim }) => (claim ? [{ name: claimed, claim }] : [])),
-      });
+      setStopped(null);
+      setReview(prepared);
       scrollTo(0, 0);
     } catch (error) {
-      setErrors({ review: explain(error) });
+      if (!isWanted()) return;
+      if (error instanceof InsufficientBalance) {
+        setErrors({ amount: error.message });
+        document.getElementById("amount")?.focus();
+      } else setErrors({ review: explain(error) });
     } finally {
-      setReviewing(false);
+      if (isWanted()) setReviewing(false);
     }
   };
 
-  const pay = ({ split, amount }: Review) => {
-    setPaid({
-      total: formatAmount(amount, token),
-      packages: split.payments.map((payment) => payment.package),
-    });
-    void transaction.run((signer) => escrow.fund(signer, token.contractId, split.payments));
+  const pay = async (reviewed: Review) => {
+    if (busy || confirming || followOther()) return;
+    const { wallet: payer, token: paidToken, amount, split } = reviewed;
+    const packages = split.payments.map((payment) => payment.package);
+    const isWanted = request.start();
+    setStopped(null);
+    setConfirming(true);
+    try {
+      // The review may have been open for hours, and money follows the claim that stands when it arrives.
+      const reading = await readClaims(escrow, packages);
+      if (!isWanted()) return;
+      const changed = findChangedClaims(reviewed, reading);
+      if (changed.length > 0) {
+        transaction.reset();
+        setReview(Object.freeze({ ...reviewed, ...reading }));
+        setStopped(
+          `What happens to the money changed since you opened this review, for ${changed.join(", ")}. Read it again below, then pay if you still want to.`,
+        );
+        scrollTo(0, 0);
+        return;
+      }
+    } catch (error) {
+      if (isWanted()) setStopped(explain(error));
+      return;
+    } finally {
+      if (isWanted()) setConfirming(false);
+    }
+    await transaction.run(
+      payer,
+      (signer) => escrow.fund(signer, paidToken.contractId, split.payments),
+      (signed) => {
+        const payment = { ...signed, total: formatAmount(amount, paidToken), packages };
+        payments.add(payment);
+        setPaid(payment);
+      },
+    );
   };
-  const startAgain = () => {
+  const closeResult = () => {
+    if (paid) payments.settle(paid.hash);
     transaction.reset();
     setReview(null);
     setPaid(null);
+    followOther();
+  };
+  const startAgain = () => {
+    closeResult();
     changeFile();
     setDraft((current) => ({ ...current, text: "" }));
     if (name !== undefined) location.hash = formatRoute({ testData, page: "fund" });
@@ -261,6 +298,7 @@ export function FundPage({ mode, name }: { mode: Mode; name?: string }) {
         <p>
           The payment is confirmed on testnet. <TransactionLink hash={state.hash} />
         </p>
+        <CompleteClaimLink />
         <h2>Follow what happens</h2>
         <p>
           Nobody warns the authors: tell them. Each package has a page to share, with its money and
@@ -282,25 +320,35 @@ export function FundPage({ mode, name }: { mode: Mode; name?: string }) {
     );
   }
 
-  if (state.status === "unconfirmed" && !review) {
+  if (paid && !review && state.status !== "idle") {
     return (
       <>
         <FocusedHeading>Your last payment</FocusedHeading>
-        {paid && (
-          <p>
-            {paid.total} for {countPackages(paid.packages.length)}.
-          </p>
-        )}
+        <p>
+          {paid.total} for{" "}
+          {paid.packages.length === 1 ? paid.packages[0] : countPackages(paid.packages.length)}.
+        </p>
         <TransactionProgress state={state} check={transaction.check} />
+        {(state.status === "failed" || state.status === "forgotten") && (
+          <button type="button" class="primary" onClick={closeResult}>
+            Prepare a payment
+          </button>
+        )}
       </>
     );
   }
 
   if (review) {
-    const { split, amount, balance, fee, claims, now } = review;
+    // Named after the form's own values, to hide them: only the review counts here.
+    const { wallet, token, split, amount, balance, fee, claims, now } = review;
     return (
       <>
         <FocusedHeading>Review your payment</FocusedHeading>
+        {stopped && (
+          <Notice tone="error" title="Nothing was sent">
+            <p>{stopped}</p>
+          </Notice>
+        )}
         <dl class="summary">
           <dt>You pay</dt>
           <dd>
@@ -310,7 +358,7 @@ export function FundPage({ mode, name }: { mode: Mode; name?: string }) {
           <dd>{countPackages(split.payments.length)}, in one transaction</dd>
           <dt>From</dt>
           <dd>
-            {wallet ? <FullAddress address={wallet.address} /> : "No account"}
+            <FullAddress address={wallet.address} />
             <br />
             It has {formatAmount(balance, token)}
           </dd>
@@ -356,7 +404,7 @@ export function FundPage({ mode, name }: { mode: Mode; name?: string }) {
                 </p>
                 <button
                   type="button"
-                  disabled={busy || state.status === "unconfirmed"}
+                  disabled={busy || confirming || state.status === "unconfirmed"}
                   onClick={() => {
                     setLeftOut(new Set([...leftOut, claimed]));
                     setReview(null);
@@ -396,7 +444,7 @@ export function FundPage({ mode, name }: { mode: Mode; name?: string }) {
           <div class="actions">
             <button
               type="button"
-              disabled={busy}
+              disabled={busy || confirming}
               onClick={() => {
                 transaction.reset();
                 setReview(null);
@@ -404,8 +452,8 @@ export function FundPage({ mode, name }: { mode: Mode; name?: string }) {
             >
               Edit payment
             </button>
-            <button type="button" class="primary" aria-busy={busy} onClick={() => pay(review)}>
-              {busy ? "Paying…" : `Pay ${formatAmount(amount, token)}`}
+            <button type="button" class="primary" aria-busy={busy || confirming} onClick={() => pay(review)}>
+              {confirming ? "Checking the claims again…" : busy ? "Paying…" : `Pay ${formatAmount(amount, token)}`}
             </button>
           </div>
         )}
@@ -497,7 +545,7 @@ export function FundPage({ mode, name }: { mode: Mode; name?: string }) {
                     aria-describedby="amount-help"
                     onInput={({ currentTarget }) => {
                       setDraft({ ...draft, amount: currentTarget.value });
-                      setErrors({});
+                      onEdit();
                     }}
                     onBlur={validateAmount}
                   />
@@ -509,7 +557,7 @@ export function FundPage({ mode, name }: { mode: Mode; name?: string }) {
                     value={token.symbol}
                     onChange={({ currentTarget }) => {
                       setDraft({ ...draft, symbol: currentTarget.value });
-                      setErrors({});
+                      onEdit();
                     }}
                   >
                     {TOKENS.map(({ symbol }) => (
@@ -577,7 +625,7 @@ export function FundPage({ mode, name }: { mode: Mode; name?: string }) {
                                   if (currentTarget.checked) next.delete(listed);
                                   else next.add(listed);
                                   setLeftOut(next);
-                                  setErrors({});
+                                  onEdit();
                                 }}
                               />
                               <code>{listed}</code>
@@ -678,6 +726,7 @@ function HowItWorks({ mode: { testData, deployment } }: { mode: Mode }) {
           Payments and refunds work on testnet today.
         </p>
       )}
+      <CompleteClaimLink />
     </>
   );
 }
@@ -694,15 +743,4 @@ function Rounding({ split: { roundedUp }, token }: { split: Split; token: Token 
 
 function countPackages(count: number): string {
   return `${count} package${count === 1 ? "" : "s"}`;
-}
-
-/** The token contract's error 13, see docs/contract.md. */
-function isMissingTrustline(error: unknown): boolean {
-  return error instanceof UserError && /Error\(Contract, #13\)/.test(String(error.cause));
-}
-
-function explainNoTrustline({ symbol }: Token, kind: "varial" | "throwaway"): string {
-  return kind === "throwaway"
-    ? `The throwaway account only has XLM. Choose XLM, or connect a Varial account that holds testnet ${symbol}.`
-    : `This account has no trustline for testnet ${symbol}, so it holds none. Choose XLM, or add ${symbol} in Varial and get some first.`;
 }

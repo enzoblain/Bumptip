@@ -83,3 +83,10 @@ test("explains files it cannot use", () => {
   assert.throws(() => readDependencies(" ".repeat(2 ** 20) + "{}"), /over 1 MB/);
   assert.deepEqual(readDependencies('\uFEFF{"dependencies":{"react":"*"}}').names, ["react"]);
 });
+
+test("refuses a file with more dependencies than a browser can show", () => {
+  const list = (count: number) =>
+    Object.fromEntries(Array.from({ length: count }, (_, index) => [`p${index}`, "*"]));
+  assert.equal(read({ dependencies: list(600), devDependencies: list(400) }).names.length, 600);
+  assert.throws(() => read({ dependencies: list(601), devDependencies: list(400) }), /lists 1,001 dependencies/);
+});

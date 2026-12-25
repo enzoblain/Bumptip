@@ -2,6 +2,8 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { NETWORK, transactionUrl } from "../../cli/src/core/deployments.ts";
 import { explain, useWallet, type Loaded, type TransactionState } from "./hooks.ts";
+import { COMPLETE_CLAIM } from "./mode.ts";
+import { formatRoute } from "./route.ts";
 import { connectVarial, createThrowaway, type Wallet } from "./wallet.ts";
 
 const CHECK_INTERVAL = 5000;
@@ -277,6 +279,14 @@ export function TransactionProgress({
         </Notice>
       )}
       {state.status === "unconfirmed" && <Unconfirmed hash={state.hash} check={check} />}
+      {state.status === "forgotten" && (
+        <Notice tone="warning" title="Nobody can tell from here whether it passed">
+          <p>
+            Testnet servers only keep transactions for a few days, and this one is older. Look at it
+            before you pay again: <TransactionLink hash={state.hash} />
+          </p>
+        </Notice>
+      )}
     </>
   );
 }
@@ -294,6 +304,7 @@ function Unconfirmed({ hash, check }: { hash: string; check(): Promise<void> }) 
     }
   };
   useEffect(() => {
+    void ask();
     const timer = setInterval(ask, CHECK_INTERVAL);
     return () => clearInterval(timer);
   }, []);
@@ -311,5 +322,15 @@ function Unconfirmed({ hash, check }: { hash: string; check(): Promise<void> }) 
         Check again
       </button>
     </Notice>
+  );
+}
+
+/** Shows a visitor how a payment ends, long before a real claim gets there. */
+export function CompleteClaimLink() {
+  const href = formatRoute({ testData: true, page: "package", name: COMPLETE_CLAIM });
+  return (
+    <p>
+      <a href={href}>See how it ends: a complete claim, made with test data</a>
+    </p>
   );
 }

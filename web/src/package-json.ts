@@ -3,6 +3,8 @@ import { UserError } from "../../cli/src/core/user-error.ts";
 
 const MAX_LENGTH = 1024 * 1024;
 const MAX_SHOWN_NAME = 80;
+/** Far more than a project lists, and few enough for a browser to show at once. */
+const MAX_DEPENDENCIES = 1000;
 /** What a project runs on comes first: only the first packages fit in one payment. */
 const SECTIONS = [
   "dependencies",
@@ -17,6 +19,7 @@ export type SkipReason =
   | "not-registry"
   | "not-public"
   | "unchecked"
+  | "not-asked"
   | "left-out"
   | "over-limit";
 
@@ -52,6 +55,15 @@ export function readDependencies(text: string): Dependencies {
   }
   if (!isRecord(content)) {
     throw new UserError("This JSON is not a package.json. It should start with { and list dependencies.");
+  }
+
+  const count = SECTIONS.map((section) => content[section])
+    .filter(isRecord)
+    .reduce((total, entries) => total + Object.keys(entries).length, 0);
+  if (count > MAX_DEPENDENCIES) {
+    throw new UserError(
+      `This package.json lists ${count.toLocaleString("en")} dependencies, and this page reads ${MAX_DEPENDENCIES.toLocaleString("en")} at most. Remove the ones you will not pay.`,
+    );
   }
 
   const names = new Set<string>();

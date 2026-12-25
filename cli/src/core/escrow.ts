@@ -18,6 +18,8 @@ import { ConnectionError, UnconfirmedError, UserError } from "./user-error.ts";
 const MAX_INCLUSION_FEE = "100000";
 /** In seconds. Someone has to read and approve it in a wallet meanwhile. */
 const TRANSACTION_TIMEOUT = 180;
+/** In seconds. How wrong the clock that dated a transaction may be. */
+const CLOCK_MARGIN = 3600;
 /** The network refuses larger transactions once submitted: see docs/contract.md. */
 export const MAX_PAYMENTS = 35;
 /** Servers read about 10,000 ledgers per request and keep about 121,000. */
@@ -30,6 +32,18 @@ export interface Signer {
   address: string;
   /** Takes and returns a transaction envelope in base64 XDR. */
   sign(transaction: string): Promise<string>;
+  /**
+   * Called once the transaction is signed and before it is sent, so that it
+   * can be found again whatever happens next. Throwing stops it: nothing is sent.
+   */
+  beforeSend?(transaction: SignedTransaction): void;
+}
+
+/** What is needed to look for a transaction later: see {@link Escrow.findOutcome}. */
+export interface SignedTransaction {
+  hash: string;
+  /** Unix time in seconds after which the network no longer takes it. */
+  validUntil: number;
 }
 
 /** A package's standing claim. */
@@ -174,17 +188,20 @@ export class Escrow {
    * Looks for a transaction whose result was not received.
    *
    * @param validUntil - from {@link UnconfirmedError}.
-   * @returns `expired` when it did not pass and never will.
+   * @returns `expired` when it did not pass and never will, `forgotten` when
+   * the server no longer keeps that period, so that nobody can tell from it.
    */
   async findOutcome(
     hash: string,
     validUntil: number,
-  ): Promise<"passed" | "failed" | "expired" | "unknown"> {
+  ): Promise<"passed" | "failed" | "expired" | "forgotten" | "unknown"> {
     await this.#requireTestnet();
     const found = await this.#reach(() => this.#server.getTransaction(hash));
     if (found.status === Api.GetTransactionStatus.SUCCESS) return "passed";
     if (found.status === Api.GetTransactionStatus.FAILED) return "failed";
-    return Number(found.latestLedgerCloseTime) > validUntil ? "expired" : "unknown";
+    if (Number(found.latestLedgerCloseTime) <= validUntil) return "unknown";
+    const signedAfter = validUntil - TRANSACTION_TIMEOUT - CLOCK_MARGIN;
+    return Number(found.oldestLedgerCloseTime) <= signedAfter ? "expired" : "forgotten";
   }
 
   /** Puts money aside for several packages, {@link MAX_PAYMENTS} at most, in one transaction. */
@@ -273,8 +290,9 @@ export class Escrow {
     if (hash !== toHex(prepared.hash())) {
       throw new UserError("The wallet signed another transaction than this one. Nothing was sent.");
     }
-    const unconfirmed = (message: string) =>
-      new UnconfirmedError(message, hash, Number(prepared.timeBounds!.maxTime));
+    const validUntil = Number(prepared.timeBounds!.maxTime);
+    signer.beforeSend?.({ hash, validUntil });
+    const unconfirmed = (message: string) => new UnconfirmedError(message, hash, validUntil);
     const lost = unconfirmed(
       `The connection to ${this.#host} dropped after transaction ${hash} was sent, so it may have passed. Look at ${transactionUrl(hash)} before you try again.`,
     );
