@@ -8,8 +8,9 @@
     "noUnusedLocals": true,
     "erasableSyntaxOnly": true,
     "allowImportingTsExtensions": true,
+    "resolveJsonModule": true,
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["scripts"]
+  "include": ["cli", "scripts"]
 }

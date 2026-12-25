@@ -1,4 +1,4 @@
-import { StrKey } from "@stellar/stellar-sdk";
+import { StrKey } from "@stellar/stellar-sdk/base";
 
 const CLAIM_VERSION = /^0\.0\.0-stellar\.(0|[1-9]\d*)\.(G[A-Z2-7]{55})$/;
 
@@ -6,6 +6,11 @@ const CLAIM_VERSION = /^0\.0\.0-stellar\.(0|[1-9]\d*)\.(G[A-Z2-7]{55})$/;
 export interface Claim {
   sequence: number;
   address: string;
+}
+
+/** Tells whether a text is the address of a Stellar account, checksum included. */
+export function isAccountAddress(address: string): boolean {
+  return StrKey.isValidEd25519PublicKey(address);
 }
 
 /**
@@ -17,7 +22,7 @@ export function formatClaimVersion({ sequence, address }: Claim): string {
   if (!Number.isSafeInteger(sequence) || sequence < 0) {
     throw new Error(`Invalid claim sequence: ${sequence}`);
   }
-  if (!StrKey.isValidEd25519PublicKey(address)) {
+  if (!isAccountAddress(address)) {
     throw new Error(`Invalid Stellar address: ${address}`);
   }
   return `0.0.0-stellar.${sequence}.${address}`;
@@ -29,6 +34,11 @@ export function parseClaimVersion(version: string): Claim | null {
   if (!match) return null;
   const sequence = Number(match[1]);
   const address = match[2]!;
-  if (!Number.isSafeInteger(sequence) || !StrKey.isValidEd25519PublicKey(address)) return null;
+  if (!Number.isSafeInteger(sequence) || !isAccountAddress(address)) return null;
   return { sequence, address };
+}
+
+/** Tells whether a version was probably meant as a claim, valid or not. */
+export function looksLikeClaim(version: string): boolean {
+  return /^0\.0\.0-stellar\b/i.test(version);
 }

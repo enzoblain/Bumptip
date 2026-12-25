@@ -75,10 +75,11 @@ jobs:
       pull-requests: read
     outputs:
       soroban: ${{ steps.filter.outputs.soroban }}
+      cli: ${{ steps.filter.outputs.cli }}
       scripts: ${{ steps.filter.outputs.scripts }}
     steps:
       - uses: actions/checkout@v4
-      - uses: dorny/paths-filter@v3
+      - uses: dorny/paths-filter@0e4a8c6effa4802afeda77dc8d303f8176d7dfad # v3.0.4
         id: filter
         with:
           # A change to the workflow itself, or to the example data both sides
@@ -88,8 +89,19 @@ jobs:
               - 'soroban/**'
               - 'contracts/**'
               - '.github/workflows/ci.yml'
+            cli:
+              - 'cli/**'
+              - 'contracts/**'
+              # Its tests check that every contract error has a message.
+              - 'soroban/src/lib.rs'
+              - 'package.json'
+              - 'package-lock.json'
+              - 'tsconfig.json'
+              - '.github/workflows/ci.yml'
+            # The scripts import modules of the CLI.
             scripts:
               - 'scripts/**'
+              - 'cli/**'
               - 'contracts/**'
               - 'package.json'
               - 'package-lock.json'
@@ -117,6 +129,27 @@ jobs:
       - run: cargo test --locked
       - run: stellar contract build --locked
 
+  cli:
+    needs: changes
+    if: needs.changes.outputs.cli == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run test:cli
+      - run: npx --no bumptip --help
+      # Test data only: no network, neither npm nor Stellar.
+      - name: Check a claim of the fake registry
+        run: |
+          npm run test-registry
+          npx --no bumptip verify bumptip-example --test-data
+
   scripts:
     needs: changes
     if: needs.changes.outputs.scripts == 'true'
@@ -130,7 +163,6 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run typecheck
-      - run: npm run test:scripts
       # A rehearsal only: this script never publishes.
       - run: npm run spike:build
 
@@ -138,7 +170,7 @@ jobs:
   # cancelled; skipped jobs (unchanged components, pr-title on push) pass.
   ci:
     if: always()
-    needs: [pr-title, secrets, changes, soroban, scripts]  # add every component job
+    needs: [pr-title, secrets, changes, soroban, cli, scripts]  # add every component job
     runs-on: ubuntu-latest
     steps:
       - name: Check every job passed or was skipped

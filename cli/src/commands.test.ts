@@ -1,0 +1,189 @@
+import assert from "node:assert/strict";
+import { existsSync, readFileSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { test } from "node:test";
+import examples from "../../contracts/claims.json" with { type: "json" };
+import { answer, emptyRegistry, publish, type Answers } from "../test-registry/registry.ts";
+import { writeClaimFolder } from "./claim-folder.ts";
+import { claim, release, verify, type Context } from "./commands.ts";
+import { fromHex } from "./core/bytes.ts";
+import { TEST_DEPLOYMENT, TOKENS } from "./core/deployments.ts";
+import type { ClaimProof, StandingClaim } from "./core/escrow.ts";
+import { UserError } from "./core/user-error.ts";
+import { TEST } from "./mode.ts";
+
+const NAME = "@bumptip/example";
+const [ALICE, BOB] = [examples.claims[0]!.payout, examples.claims[1]!.payout];
+const tarball = Buffer.from("contents");
+
+/** A registry where the package has a normal version and the given claims. */
+function registryWith(...claims: string[]): Answers {
+  const first = publish(emptyRegistry(), { name: NAME, version: "1.0.0", tag: "latest", tarball });
+  return claims.reduce(
+    (answers, version) => publish(answers, { name: NAME, version, tag: "stellar", tarball }),
+    first,
+  );
+}
+
+function setUp(answers: Answers, standing: StandingClaim | null = null, waiting = 0n) {
+  const lines: string[] = [];
+  const submitted: ClaimProof[] = [];
+  const released: string[] = [];
+  const context: Context = {
+    mode: { ...TEST, registry: { ...TEST.registry, fetch: async (url) => answer(answers, url) } },
+    escrow: {
+      npmKey: async () => fromHex(TEST_DEPLOYMENT.registryPublicKey),
+      getClaim: async () => standing,
+      balance: async (_name, token) => (token === TOKENS[0]!.contractId ? waiting : 0n),
+      accountExists: async () => true,
+      claim: async (_signer, proof) => {
+        submitted.push(proof);
+        return { hash: "hash", value: { sequence: 1, payout: ALICE, releaseAt: 4_000_000_000 } };
+      },
+      release: async (_signer, _name, token) => {
+        released.push(token);
+        return { hash: "hash", value: waiting };
+      },
+    },
+    loadSigner: async () => ({ address: ALICE, sign: async (envelope) => envelope }),
+    print: (line) => lines.push(line),
+  };
+  return { context, submitted, released, output: () => lines.join("\n") };
+}
+
+const version = (sequence: number, address: string) => `0.0.0-stellar.${sequence}.${address}`;
+
+test("verify tells a normal version from a claim", async () => {
+  const normal = setUp(registryWith());
+  assert.equal(await verify(normal.context, NAME), true);
+  assert.match(normal.output(), /authentic version, not a claim/);
+
+  const claimed = setUp(registryWith(version(1, ALICE), version(2, BOB)));
+  assert.equal(await verify(claimed.context, NAME), true);
+  assert.match(claimed.output(), new RegExp(`number 2, pays ${BOB}`));
+});
+
+test("verify fails on a malformed claim and on a changed file", async () => {
+  const malformed = version(1, `${ALICE.slice(0, -1)}A`);
+  const badClaim = setUp(registryWith(malformed));
+  assert.equal(await verify(badClaim.context, `${NAME}@${malformed}`), false);
+  assert.match(badClaim.output(), /FAIL {2}Claim: malformed/);
+
+  const answers = registryWith();
+  const file = Object.keys(answers).find((url) => url.endsWith(".tgz"))!;
+  const changed = setUp({ ...answers, [file]: "AAAA" });
+  assert.equal(await verify(changed.context, NAME), false);
+  assert.match(changed.output(), /FAIL {2}Contents/);
+});
+
+test("claim prepares a version above every number ever used, without submitting", async () => {
+  const standing = { sequence: 7, payout: BOB, releaseAt: 0 };
+  const { context, submitted, output } = setUp(registryWith(version(3, BOB)), standing);
+  await claim(context, NAME, ALICE);
+
+  const folder = /Files +(\S+)/.exec(output())![1]!;
+  const manifest = JSON.parse(readFileSync(join(folder, "package.json"), "utf8"));
+  assert.equal(manifest.name, NAME);
+  assert.equal(manifest.version, version(8, ALICE));
+  assert.equal(manifest.scripts, undefined);
+  assert.ok(existsSync(join(folder, "README.md")));
+  assert.deepEqual(submitted, []);
+  rmSync(folder, { recursive: true });
+});
+
+test("claim --to prepares a larger number even when a published claim pays that address", async () => {
+  const recorded = { sequence: 1, payout: ALICE, releaseAt: 0 };
+  const cases: [string[], StandingClaim | null, number][] = [
+    [[version(1, BOB)], null, 2],
+    // Two claims share a number, and the contract has the other one.
+    [[version(1, ALICE), version(1, BOB)], recorded, 2],
+    [[version(2, BOB)], { ...recorded, sequence: 2, payout: BOB }, 3],
+  ];
+  for (const [published, standing, expected] of cases) {
+    const { context, submitted, output } = setUp(registryWith(...published), standing);
+    // A key the contract no longer uses must not matter either.
+    context.escrow.npmKey = async () => new Uint8Array(65);
+    context.loadSigner = () => assert.fail("asked for a signer");
+    await claim(context, NAME, BOB);
+    assert.match(output(), new RegExp(`Version  ${version(expected, BOB)}`));
+    assert.deepEqual(submitted, []);
+    rmSync(/Files +(\S+)/.exec(output())![1]!, { recursive: true });
+  }
+});
+
+test("only a folder prepared for npm can be published there", async () => {
+  const read = async (isTest: boolean) => {
+    const folder = await writeClaimFolder(NAME, { sequence: 1, address: ALICE }, isTest);
+    const files = {
+      manifest: JSON.parse(readFileSync(join(folder, "package.json"), "utf8")),
+      readme: readFileSync(join(folder, "README.md"), "utf8"),
+    };
+    rmSync(folder, { recursive: true });
+    return files;
+  };
+  const fake = await read(true);
+  assert.equal(fake.manifest.private, true);
+  assert.equal(fake.manifest.publishConfig, undefined);
+  assert.match(fake.manifest.description, /TEST DATA/);
+  assert.match(fake.readme, /TEST DATA/);
+
+  const real = await read(false);
+  assert.equal(real.manifest.private, undefined);
+  assert.equal(real.manifest.publishConfig.tag, "stellar");
+  assert.doesNotMatch(real.manifest.description + real.readme, /TEST DATA/);
+});
+
+test("claim refuses a wrong address and an exhausted number", async () => {
+  const mistyped = setUp(registryWith());
+  await assert.rejects(claim(mistyped.context, NAME, `${ALICE.slice(0, -1)}A`), UserError);
+  const last = { sequence: Number.MAX_SAFE_INTEGER, payout: BOB, releaseAt: 0 };
+  await assert.rejects(claim(setUp(registryWith(), last).context, NAME, ALICE), /largest possible/);
+});
+
+test("claim submits the published claim with the largest number", async () => {
+  const { context, submitted } = setUp(registryWith(version(1, ALICE), version(2, BOB)));
+  await claim(context, NAME);
+  assert.deepEqual(submitted.map((proof) => proof.version), [version(2, BOB)]);
+  assert.equal(submitted[0]!.signature.length, 64);
+});
+
+test("claim never submits what the contract would refuse", async () => {
+  const twins = setUp(registryWith(version(1, ALICE), version(1, BOB)));
+  await assert.rejects(claim(twins.context, NAME), /different addresses/);
+
+  const replaced = { sequence: 2, payout: BOB, releaseAt: 0 };
+  const stale = setUp(registryWith(version(1, ALICE)), replaced);
+  await assert.rejects(claim(stale.context, NAME), /already has claim 2/);
+
+  const recorded = setUp(registryWith(version(2, BOB)), replaced);
+  await claim(recorded.context, NAME);
+  assert.match(recorded.output(), /already recorded/);
+
+  const rotated = setUp(registryWith(version(1, ALICE)));
+  rotated.context.escrow.npmKey = async () => new Uint8Array(65);
+  await assert.rejects(claim(rotated.context, NAME), /key the contract does not use/);
+
+  // The signed name is another package's: the registry copied its signature.
+  const renamed = JSON.parse(
+    JSON.stringify(registryWith(version(1, ALICE))).replaceAll("example", "examplf"),
+  ) as Answers;
+  const stolen = setUp(renamed);
+  await assert.rejects(claim(stolen.context, "@bumptip/examplf"), /Invalid registry signature/);
+
+  for (const { submitted } of [twins, stale, recorded, rotated, stolen]) {
+    assert.deepEqual(submitted, []);
+  }
+});
+
+test("release waits for the delay, then sends each token that has money", async () => {
+  const early = setUp({}, { sequence: 1, payout: ALICE, releaseAt: 4_000_000_000 }, 5n);
+  assert.equal(await release(early.context, NAME), false);
+  assert.deepEqual(early.released, []);
+
+  const ready = setUp({}, { sequence: 1, payout: ALICE, releaseAt: 1 }, 40_000_000n);
+  assert.equal(await release(ready.context, NAME), true);
+  assert.deepEqual(ready.released, [TOKENS[0]!.contractId]);
+  assert.match(ready.output(), /Sent 4 XLM/);
+
+  await assert.rejects(release(setUp({}).context, NAME), /Nobody has claimed/);
+});

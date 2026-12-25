@@ -1,0 +1,97 @@
+import { fromBase64, fromHex, toHex, utf8, type Bytes } from "./bytes.ts";
+import type { PublishedVersion, RegistryKey } from "./registry.ts";
+
+const P256_ORDER = 0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551n;
+const P256 = { name: "ECDSA", namedCurve: "P-256" };
+
+/** A registry signature that verifies, in the form the contract takes. */
+export interface Proof {
+  keyid: string;
+  /** Uncompressed SEC1 point, 65 bytes. */
+  publicKey: Bytes;
+  message: Bytes;
+  /** `r || s` with a low `s`, 64 bytes. */
+  signature: Bytes;
+}
+
+/** The text npm signs for a version. */
+export function signedMessage(name: string, version: string, integrity: string): string {
+  return `${name}@${version}:${integrity}`;
+}
+
+/**
+ * Checks a version's registry signature and converts it to the form the contract takes.
+ *
+ * @throws if no signature matches a key that was valid at publication, or if it does not verify.
+ */
+export async function proveVersion(
+  published: PublishedVersion,
+  keys: RegistryKey[],
+): Promise<Proof> {
+  const label = `${published.name}@${published.version}`;
+  for (const { keyid, sig } of published.signatures) {
+    const key = keys.find((candidate) => candidate.keyid === keyid);
+    if (!key || !wasValidAt(key, published.publishedAt)) continue;
+
+    const proof: Proof = {
+      keyid,
+      publicKey: await sec1Point(key),
+      message: utf8(signedMessage(published.name, published.version, published.integrity)),
+      signature: toLowS(derToRaw(fromBase64(sig))),
+    };
+    if (!(await isValidProof(proof))) throw new Error(`Invalid registry signature for ${label}`);
+    return proof;
+  }
+  throw new Error(`No signature by a known, valid npm key on ${label}`);
+}
+
+/** Repeats off chain the check the contract makes, except its low-S requirement. */
+export async function isValidProof({
+  publicKey,
+  message,
+  signature,
+}: Omit<Proof, "keyid">): Promise<boolean> {
+  const key = await crypto.subtle.importKey("raw", publicKey, P256, false, ["verify"]);
+  return crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, key, signature, message);
+}
+
+/** Replaces `s` by `n - s` when it is in the upper half, which Soroban rejects. */
+export function toLowS(signature: Bytes): Bytes {
+  const r = toHex(signature.subarray(0, 32));
+  const s = BigInt(`0x${toHex(signature.subarray(32))}`);
+  if (s <= P256_ORDER / 2n || s >= P256_ORDER) return signature;
+  return fromHex(r + (P256_ORDER - s).toString(16).padStart(64, "0"));
+}
+
+/** Converts a DER ECDSA signature to `r || s`, 32 bytes each. */
+export function derToRaw(der: Bytes): Bytes {
+  if (der[0] !== 0x30 || der[1] !== der.length - 2) throw new Error("Malformed DER signature");
+  const r = readDerInteger(der, 2);
+  const s = readDerInteger(der, r.end);
+  if (s.end !== der.length) throw new Error("Malformed DER signature");
+  return fromHex(r.hex + s.hex);
+}
+
+function readDerInteger(der: Bytes, offset: number): { hex: string; end: number } {
+  const start = offset + 2;
+  const end = start + (der[offset + 1] ?? 0);
+  if (der[offset] !== 0x02 || end === start || end > der.length) {
+    throw new Error("Malformed DER signature");
+  }
+  const hex = BigInt(`0x${toHex(der.subarray(start, end))}`).toString(16).padStart(64, "0");
+  if (hex.length > 64) throw new Error("Malformed DER signature");
+  return { hex, end };
+}
+
+async function sec1Point({ key, keyid }: RegistryKey): Promise<Bytes> {
+  try {
+    const imported = await crypto.subtle.importKey("spki", fromBase64(key), P256, true, ["verify"]);
+    return new Uint8Array(await crypto.subtle.exportKey("raw", imported));
+  } catch {
+    throw new Error(`The registry key ${keyid} is not a P-256 key`);
+  }
+}
+
+function wasValidAt(key: RegistryKey, publishedAt: string): boolean {
+  return key.expires === null || Date.parse(publishedAt) < Date.parse(key.expires);
+}

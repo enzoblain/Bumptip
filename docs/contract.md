@@ -114,7 +114,7 @@ The first topic is the event name. The data is a map of the other fields.
 
 ## Durations
 
-Set at deployment, in seconds, and never changed afterwards. A testnet demo can shorten them, and must say so.
+Set at deployment, in seconds, and never changed afterwards. A testnet demo can shorten them, and must say so: the testnet contract with npm's real key uses a claim delay of 1 day. A mainnet deployment should keep the intended value or a longer one.
 
 | Parameter | Bounds | Intended value |
 |---|---|---|
@@ -128,6 +128,8 @@ stellar contract deploy --network testnet --source <identity> \
   -- --admin <address> --npm_key <hex> \
   --claim_delay 604800 --refund_period 15552000 --rotation_delay 1209600
 ```
+
+The contracts in use are recorded in [`contracts/deployments.json`](../contracts/deployments.json).
 
 npm's current key is in [`contracts/npm-signature.json`](../contracts/npm-signature.json), in the form the contract takes (`contract.publicKey`), and at <https://registry.npmjs.org/-/npm/v1/keys>.
 
