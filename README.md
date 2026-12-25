@@ -2,6 +2,8 @@
 
 > Pay any npm package, even if its author never signed up: they collect by publishing a version whose number is their Stellar address.
 
+**Not tried yet:** publishing such a version on npm. Whether npm accepts and signs it is [the main open question](docs/npm-spike.md); claims have only run with test data.
+
 Built for **Stellar Hacks: Full Orbit**.
 
 ## Demo
@@ -20,8 +22,8 @@ Drop a `package.json` in the web app, split an amount across its dependencies, a
 ## How it works
 
 1. `fund` puts money aside in the escrow contract, under the package's name.
-2. The author publishes `0.0.0-stellar.<n>.<address>` on npm, which signs it like any version.
-3. Anyone brings that signature to `claim`. The contract checks it with npm's key and starts a public delay, during which payers can take their money back.
+2. The author publishes `0.0.0-stellar.<n>.<address>` on npm. The design counts on npm to accept this version and sign it like the others, but **this publication has not been tried yet**: see [docs/npm-spike.md](docs/npm-spike.md).
+3. Anyone brings npm's signature on that version to `claim`. The contract checks it with npm's key and starts a public delay, during which payers can take their money back.
 4. After the delay, `release` sends the money to the address in the version. After the refund period, a payer can take back money nobody collected, by calling `refund`.
 
 [docs/contract.md](docs/contract.md) describes the contract and who has to be trusted. [docs/cli.md](docs/cli.md) describes the command line tool. The [web app](web/src/main.tsx) is a static site: it reads npm and Stellar from the browser, and has no server.
@@ -91,6 +93,8 @@ docs/               Contract reference, testnet guide, roadmap, npm spike and co
 ```
 
 ## Roadmap
+
+[docs/roadmap.md](docs/roadmap.md) lists the tasks and their state.
 
 ## Team
 
