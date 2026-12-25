@@ -11,6 +11,8 @@ Run it from a clone, after `npm ci`. The `--no` option makes npx use this copy o
 | `npx --no bumptip claim <package[@version]>` | Checks the published claim, submits it and shows the delay. If the contract already has it, only shows its state | yes |
 | `npx --no bumptip release <package>` | Sends the waiting money to the author once the delay is over, or shows the time left. Looks for XLM and USDC only | yes |
 
+Put `--` before a package name that starts with a dash: `npx --no bumptip verify -- --hiljson`.
+
 It exits with 0 when the command did what was asked, 1 when a check failed or the delay is not over, 2 when an argument is missing or malformed. A version that is authentic but not a claim exits with 0.
 
 ## The account that signs
@@ -71,6 +73,8 @@ The 1-day claim delay is a testnet value, chosen so that a real claim can be fol
 
 ## Modules shared with the web app
 
-[`cli/src/core/`](../cli/src/core) uses only web APIs and the Stellar SDK, and bundles for a browser: `registry.ts` reads npm, `signature.ts` checks and converts signatures, `escrow.ts` calls the contract with any signer, `escrow-errors.ts` explains failures and `deployments.ts` gives the addresses.
+[`cli/src/core/`](../cli/src/core) uses only web APIs and the Stellar SDK, and bundles for a browser: `registry.ts` reads npm, `signature.ts` checks and converts signatures, `escrow.ts` calls the contract with any signer, `escrow-errors.ts` explains failures, `format.ts` writes amounts, durations and commands, and `deployments.ts` gives the addresses.
 
-In a browser, `fetchRegistryKeys` fails on npm: its key list has no CORS header, unlike its packages and files (checked on 2026-12-25). Compare with the contract's `npm_key()` or `registryPublicKey` in `contracts/deployments.json` instead.
+In a browser, `fetchRegistryKeys` fails on npm: its key list has no CORS header, unlike its packages and files (checked on 2026-12-25). Compare with the contract's `npm_key()` or `registryPublicKey` in `contracts/deployments.json` instead. The "not found" answer for a scoped package has no CORS header either, so a browser cannot tell it from a lost connection: `isPublished` asks for `/<name>/latest`, which has one.
+
+After a transaction is sent, a lost connection does not mean that it failed. `escrow.ts` then throws an `UnconfirmedError` with the hash, and `findOutcome` tells later whether it passed.
