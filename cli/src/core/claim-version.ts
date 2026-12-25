@@ -2,6 +2,9 @@ import { StrKey } from "@stellar/stellar-sdk/base";
 
 const CLAIM_VERSION = /^0\.0\.0-stellar\.(0|[1-9]\d*)\.(G[A-Z2-7]{55})$/;
 
+/** Tag of claim versions: `npm install <name>` keeps following `latest`. */
+export const CLAIM_TAG = "stellar";
+
 /** What an author states by publishing a claim version. */
 export interface Claim {
   sequence: number;

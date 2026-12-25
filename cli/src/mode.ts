@@ -4,7 +4,7 @@ import {
   type Deployment,
 } from "./core/deployments.ts";
 import { NPM_REGISTRY, type Registry } from "./core/registry.ts";
-import { quote } from "./format.ts";
+import { bumptipCommand, quote } from "./core/format.ts";
 import { TEST_REGISTRY } from "../test-registry/registry.ts";
 
 /** A registry and the contract that trusts its key: never mixed. */
@@ -27,8 +27,7 @@ export const REAL: Mode = {
   signedBy: "npm",
   warning: null,
   publishCommand: (folder) => `npm publish ${quote(folder)} --tag stellar`,
-  // `--no`: without the local install, npx would offer whatever package has this name on npm.
-  command: (action, spec, rest = "") => `npx --no bumptip ${action} ${quote(spec)}${rest}`,
+  command: (action, spec, rest) => bumptipCommand(action, spec, rest),
 };
 
 /** Only with `--test-data`: a local registry, and the contract that holds its fake key. */
@@ -38,6 +37,5 @@ export const TEST: Mode = {
   signedBy: "the FAKE test registry",
   warning: `*** TEST DATA: nothing below comes from npm. Fake local registry, fake signing key, test contract ${TEST_DEPLOYMENT.contractId} ***`,
   publishCommand: (folder) => `npm run test-registry -- ${quote(folder)}`,
-  command: (action, spec, rest = "") =>
-    `npx --no bumptip ${action} ${quote(spec)}${rest} --test-data`,
+  command: (action, spec, rest) => bumptipCommand(action, spec, rest, true),
 };

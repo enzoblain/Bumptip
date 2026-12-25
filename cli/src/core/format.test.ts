@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { formatAmount, formatDuration, quote } from "./format.ts";
+import { bumptipCommand, formatAmount, formatDuration, quote } from "./format.ts";
 
 test("writes amounts without losing digits", () => {
   const token = { symbol: "XLM", contractId: "", decimals: 7 };
@@ -20,4 +20,16 @@ test("quotes old package names that a shell would read", () => {
   assert.equal(quote("@babel/core@8.0.0"), "@babel/core@8.0.0");
   assert.equal(quote("old(name)!"), "'old(name)!'");
   assert.equal(quote("it's"), "'it'\\''s'");
+});
+
+test("writes commands that work for every package name", () => {
+  assert.equal(bumptipCommand("claim", "react"), "npx --no bumptip claim react");
+  assert.equal(
+    bumptipCommand("claim", "react", " --to <address>", true),
+    "npx --no bumptip claim react --to <address> --test-data",
+  );
+  assert.equal(
+    bumptipCommand("claim", "--hiljson", " --to <address>"),
+    "npx --no bumptip claim --to <address> -- --hiljson",
+  );
 });

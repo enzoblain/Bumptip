@@ -1,5 +1,5 @@
 import { fromBase64, fromHex, toHex, utf8, type Bytes } from "./bytes.ts";
-import type { PublishedVersion, RegistryKey } from "./registry.ts";
+import type { PublishedVersion, RegistryKey, VersionManifest } from "./registry.ts";
 
 const P256_ORDER = 0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551n;
 const P256 = { name: "ECDSA", namedCurve: "P-256" };
@@ -43,6 +43,25 @@ export async function proveVersion(
     return proof;
   }
   throw new Error(`No signature by a known, valid npm key on ${label}`);
+}
+
+/**
+ * Tells whether one of a version's signatures verifies with a given key, such
+ * as the one the contract holds: a browser cannot read npm's own key list.
+ *
+ * @param publicKey - an uncompressed SEC1 point.
+ */
+export async function isSignedWith(published: VersionManifest, publicKey: Bytes): Promise<boolean> {
+  const message = utf8(signedMessage(published.name, published.version, published.integrity));
+  for (const { sig } of published.signatures) {
+    try {
+      const signature = toLowS(derToRaw(fromBase64(sig)));
+      if (await isValidProof({ publicKey, message, signature })) return true;
+    } catch {
+      // A malformed signature proves nothing: look at the next one.
+    }
+  }
+  return false;
 }
 
 /** Repeats off chain the check the contract makes, except its low-S requirement. */

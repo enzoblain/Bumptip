@@ -1,7 +1,7 @@
 import { toBase64, type Bytes } from "./bytes.ts";
 import { parseClaimVersion, type Claim } from "./claim-version.ts";
 import { isVersion } from "./package-spec.ts";
-import { UserError } from "./user-error.ts";
+import { ConnectionError, UserError } from "./user-error.ts";
 
 const MEGABYTE = 1024 * 1024;
 // The largest package documents weigh around 100 MB.
@@ -31,14 +31,18 @@ export interface RegistryKey {
   expires: string | null;
 }
 
-/** A published version, reduced to what its signature check needs. */
-export interface PublishedVersion {
+/** A version as its own document describes it, without its publication date. */
+export interface VersionManifest {
   name: string;
   version: string;
   integrity: string;
   tarball: string;
-  publishedAt: string;
   signatures: { keyid: string; sig: string }[];
+}
+
+/** A published version, reduced to what its signature check needs. */
+export interface PublishedVersion extends VersionManifest {
+  publishedAt: string;
 }
 
 /** What the registry says about a package. */
@@ -62,6 +66,39 @@ export async function fetchRegistryKeys(registry: Registry): Promise<RegistryKey
   const keys = isRecord(body) ? body["keys"] : null;
   if (!Array.isArray(keys)) throw malformed("its list of signing keys");
   return keys.filter(isRegistryKey);
+}
+
+/**
+ * Tells whether a package can be installed from the registry, private ones excluded.
+ *
+ * Reads one small version document. It also has CORS headers when the package
+ * is missing, unlike the full document of a scoped package, whose 404 a
+ * browser cannot tell from a lost connection (checked on 2026-12-25).
+ */
+export async function isPublished(registry: Registry, name: string): Promise<boolean> {
+  return (await fetchBody(registry, `${registry.url}/${encodeURIComponent(name)}/latest`)) !== null;
+}
+
+/**
+ * Reads the claim a package's tag points to; returns null when there is none.
+ *
+ * One small document, when a whole package can weigh over 25 MB. A claim
+ * published under another tag is not seen.
+ */
+export async function fetchTaggedClaim(
+  registry: Registry,
+  name: string,
+  tag: string,
+): Promise<{ claim: PublishedClaim; manifest: VersionManifest } | null> {
+  const body = await fetchJson(
+    registry,
+    `${registry.url}/${encodeURIComponent(name)}/${encodeURIComponent(tag)}`,
+  );
+  if (body === null) return null;
+  const version = isRecord(body) ? body["version"] : null;
+  if (typeof version !== "string") throw malformed(name);
+  const claim = parseClaimVersion(version);
+  return claim && { claim: { ...claim, version }, manifest: readManifest(name, version, body) };
 }
 
 /** Looks up a package; returns null when the registry does not know it. */
@@ -99,16 +136,22 @@ export function readVersion(
   version: string,
 ): PublishedVersion | null {
   if (!Object.hasOwn(versions, version)) return null;
-  const label = `${name}@${version}`;
   const { manifest, publishedAt } = versions[version] as Record<string, unknown>;
+  const read = readManifest(name, version, manifest);
+  if (typeof publishedAt !== "string" || Number.isNaN(Date.parse(publishedAt))) {
+    throw malformed(`${name}@${version}`);
+  }
+  return { ...read, publishedAt: new Date(publishedAt).toISOString() };
+}
+
+/** Checks the shape of a version document and that it is about the requested version. */
+function readManifest(name: string, version: string, manifest: unknown): VersionManifest {
+  const label = `${name}@${version}`;
   const dist = isRecord(manifest) ? manifest["dist"] : null;
   if (!isRecord(manifest) || !isRecord(dist)) throw malformed(label);
   if (manifest["name"] !== name || manifest["version"] !== version) throw malformed(label);
 
   const { integrity, tarball, signatures = [] } = dist;
-  if (typeof publishedAt !== "string" || Number.isNaN(Date.parse(publishedAt))) {
-    throw malformed(label);
-  }
   if (typeof tarball !== "string" || !Array.isArray(signatures)) throw malformed(label);
   if (typeof integrity !== "string" || !INTEGRITY.test(integrity)) {
     throw new UserError(
@@ -120,7 +163,6 @@ export function readVersion(
     version,
     integrity,
     tarball,
-    publishedAt: new Date(publishedAt).toISOString(),
     signatures: signatures.filter(isSignature),
   };
 }
@@ -175,12 +217,12 @@ async function fetchBody(registry: Registry, url: string): Promise<Bytes | null>
     });
     if (response.status === 404) return null;
     if (!response.ok) {
-      throw new UserError(`The registry answered ${response.status}. Try again in a minute.`);
+      throw new ConnectionError(`The registry answered ${response.status}. Try again in a minute.`);
     }
     return await readLimited(response);
   } catch (error) {
     if (error instanceof UserError) throw error;
-    throw new UserError(`Could not read ${registry.url}. Check your connection and try again.`, {
+    throw new ConnectionError(`Could not read ${registry.url}. Check your connection and try again.`, {
       cause: error,
     });
   }

@@ -15,7 +15,7 @@ Paying an open-source author today requires them to sign up on a platform first.
 
 ## The solution
 
-Drop a `package.json`, split an amount across its dependencies, and the money waits in a Soroban contract. The author publishes a small `0.0.0-stellar.<n>.<address>` version; the contract verifies the npm registry signature over it and releases the money after a public delay.
+Drop a `package.json` in the web app, split an amount across its dependencies, and the money waits in a Soroban contract. The author publishes a small `0.0.0-stellar.<n>.<address>` version; the contract verifies the npm registry signature over it and releases the money after a public delay.
 
 ## How it works
 
@@ -24,12 +24,13 @@ Drop a `package.json`, split an amount across its dependencies, and the money wa
 3. Anyone brings that signature to `claim`. The contract checks it with npm's key and starts a public delay, during which payers can take their money back.
 4. After the delay, `release` sends the money to the address in the version. After the refund period, a payer can take back money nobody collected, by calling `refund`.
 
-[docs/contract.md](docs/contract.md) describes the contract and who has to be trusted. [docs/cli.md](docs/cli.md) describes the command line tool. The web app is not built yet.
+[docs/contract.md](docs/contract.md) describes the contract and who has to be trusted. [docs/cli.md](docs/cli.md) describes the command line tool. The [web app](web/src/main.tsx) is a static site: it reads npm and Stellar from the browser, and has no server.
 
 ## Built with Stellar
 
 - **Soroban**: [`soroban/`](soroban/src/lib.rs) holds the money, and verifies the npm registry's P-256 signature with the host function `secp256r1_verify` ([`npm.rs`](soroban/src/npm.rs)). It works with any Stellar asset through the token interface.
-- **Stellar SDK**: [`escrow.ts`](cli/src/core/escrow.ts) prepares, sends and follows the contract calls. The addresses are in [`deployments.json`](contracts/deployments.json).
+- **Stellar SDK**: [`escrow.ts`](cli/src/core/escrow.ts) prepares, sends and follows the contract calls. The addresses are in [`deployments.json`](contracts/deployments.json). The CLI and the web app share this code.
+- **Varial**, the wallet formerly called Freighter: [`wallet.ts`](web/src/wallet.ts) connects it to the web app, on testnet only. The same file can create a throwaway testnet account, funded by friendbot, to try the app without an extension.
 
 ## Getting started
 
@@ -46,6 +47,14 @@ npm ci
 ```
 
 ### Run
+
+Open the web app on http://localhost:5173. Without a wallet, choose **Create a throwaway account**:
+
+```bash
+npm run dev
+```
+
+`npm run build:web` writes the static site to `web/dist`. It works from any folder of a web server.
 
 Check the npm signature of any package. This needs neither Rust nor a Stellar account:
 
@@ -69,7 +78,7 @@ soroban/            Soroban escrow contract
 cli/                The `bumptip` command, and a fake npm registry for test data
 contracts/          Testnet deployments, and example data shared by the contract and the CLI
 scripts/npm-spike/  npm test package
-web/                Hosting settings of the future web app
+web/                Web app: pay a package.json, follow a claim, take money back
 docs/               Contract reference, roadmap, npm spike and contributor rules
 ```
 
