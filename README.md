@@ -23,25 +23,47 @@ _Architecture overview and diagram to be added as the project is built._
 
 ## Built with Stellar
 
-_Where and how each sponsor technology is used, with links to the relevant files._
+- **Soroban**: [`contracts/escrow`](contracts/escrow/src/lib.rs) verifies the npm registry's P-256 signature with the host function `secp256r1_verify`.
 
 ## Getting started
 
 ### Prerequisites
 
+- Node.js 22.18 or later
+- Rust (stable), with the `wasm32v1-none` target
+- [stellar CLI](https://developers.stellar.org/docs/tools/cli) 28.1
+
 ### Installation
 
 ```bash
-TBD
+npm ci
 ```
 
 ### Run
 
+There is no app to run yet. What works today is the check of an npm registry signature:
+
 ```bash
-TBD
+npm run spike:check -- express@5.3.0
+```
+
+[docs/npm-spike.md](docs/npm-spike.md) explains the test on the real registry and its result.
+
+### Build and test
+
+```bash
+npm run build
+npm test
 ```
 
 ## Project structure
+
+```
+contracts/escrow/   Soroban contract; for now, the npm signature check
+scripts/npm-spike/  npm test package, and registry signature check
+web/                Hosting settings of the future web app
+docs/               Roadmap, npm spike and contributor rules
+```
 
 ## Roadmap
 

@@ -30,10 +30,11 @@ Built for **Stellar Hacks: Full Orbit** (submission deadline: 2026-12-29 21:00 E
 
 ## Stack and commands
 
-- Stack: Rust (soroban-sdk 30), TypeScript CLI, static web app (Vite), Stellar testnet
-- Install: `TBD`
-- Run: `TBD`
-- Test: `TBD`
+- Stack: Rust (soroban-sdk 28, stellar CLI 28.1), TypeScript CLI run by Node 22.18+ without a build step, static web app (Vite), Stellar testnet
+- Install: `npm ci`
+- Build: `npm run build` (contracts; plain `cargo build` for wasm is refused by the SDK)
+- Run: no app yet; `npm run spike:build` and `npm run spike:check` for the npm test package
+- Test: `npm test`; CI also runs `npm run typecheck`, `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings`
 
 ## Rules
 
