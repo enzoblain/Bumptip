@@ -16,15 +16,27 @@ const ACCOUNT_ENTRY = {
 };
 const HASH = "a".repeat(64);
 const DAY = 86_400;
+/** The network's time in these tests, far from this computer's. */
+const NOW = 1_800_000_000;
 
-/** Starts a Stellar server that gives these answers, and lists the methods it was asked. */
-async function serve(t: TestContext, answers: Record<string, unknown>) {
+/**
+ * Starts a Stellar server that gives these answers, and lists the methods it was asked.
+ *
+ * @param busy - methods to refuse with a 429, once for each time they are listed.
+ */
+async function serve(t: TestContext, answers: Record<string, unknown>, busy: string[] = []) {
   const asked: string[] = [];
   const server = createServer(async (request, response) => {
     let body = "";
     for await (const chunk of request) body += chunk;
     const { id, method } = JSON.parse(body) as { id: number; method: string };
     asked.push(method);
+    if (busy.includes(method)) {
+      busy.splice(busy.indexOf(method), 1);
+      response.statusCode = 429;
+      response.end("Too Many Requests");
+      return;
+    }
     const result = method === "getNetwork" ? { passphrase: NETWORK.passphrase } : answers[method];
     if (result === undefined) response.destroy();
     else response.end(JSON.stringify({ jsonrpc: "2.0", id, result }));
@@ -36,6 +48,13 @@ async function serve(t: TestContext, answers: Record<string, unknown>) {
 }
 
 const READY = {
+  getTransaction: {
+    status: "NOT_FOUND",
+    latestLedger: 2,
+    latestLedgerCloseTime: String(NOW),
+    oldestLedger: 1,
+    oldestLedgerCloseTime: String(NOW - 7 * DAY),
+  },
   getLedgerEntries: { entries: [ACCOUNT_ENTRY], latestLedger: 1 },
   simulateTransaction: {
     latestLedger: 1,
@@ -69,6 +88,28 @@ test("tells which transaction it is before sending it", async (t) => {
   assert.ok(asked.includes("sendTransaction"));
 });
 
+test("tells a busy server from a missing account", async (t) => {
+  const busy = await serve(t, READY, ["getLedgerEntries", "getLedgerEntries"]);
+  await assert.rejects(busy.escrow.accountExists(ACCOUNT), ConnectionError);
+  await assert.rejects(fund(busy.escrow, () => {}), ConnectionError);
+  assert.equal(busy.asked.includes("sendTransaction"), false);
+  assert.equal(await busy.escrow.accountExists(ACCOUNT), true);
+
+  const missing = await serve(t, { ...READY, getLedgerEntries: { entries: [], latestLedger: 1 } });
+  assert.equal(await missing.escrow.accountExists(ACCOUNT), false);
+  await assert.rejects(
+    fund(missing.escrow, () => {}),
+    (error) => !(error instanceof ConnectionError) && /does not exist on testnet/.test(String(error)),
+  );
+});
+
+test("dates a transaction with the network's time, not this computer's", async (t) => {
+  const { escrow } = await serve(t, READY);
+  let validUntil = 0;
+  await assert.rejects(fund(escrow, (transaction) => void (validUntil = transaction.validUntil)));
+  assert.equal(validUntil, NOW + 180);
+});
+
 test("sends nothing when the caller stops it after the signature", async (t) => {
   const { asked, escrow } = await serve(t, READY);
   const refusal = new Error("stop");
@@ -91,7 +132,7 @@ test("tells a busy server, worth asking again, from a refusal", async (t) => {
 });
 
 test("only calls a missing transaction expired while the server would know it", async (t) => {
-  const now = 1_800_000_000;
+  const now = NOW;
   const outcome = async (validUntil: number, keptSince: number) => {
     const { escrow } = await serve(t, {
       getTransaction: {
@@ -106,6 +147,8 @@ test("only calls a missing transaction expired while the server would know it", 
   };
   assert.equal(await outcome(now + 60, now - 7 * DAY), "unknown");
   assert.equal(await outcome(now - 60, now - 7 * DAY), "expired");
+  // No transaction can have such an expiry: waiting for it would last forever.
+  assert.equal(await outcome(9e15, now - 7 * DAY), "forgotten");
   assert.equal(await outcome(now - 11 * DAY, now - 7 * DAY), "forgotten");
   assert.equal(await outcome(now - 7 * DAY + 60, now - 7 * DAY), "forgotten");
 });

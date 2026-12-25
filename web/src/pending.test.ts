@@ -65,19 +65,13 @@ test("ignores stored values that are not a payment", () => {
   }
 });
 
-test("ignores an expiry that no payment can have", () => {
-  const { values, openTab } = browser();
-  const now = Math.floor(Date.now() / 1000);
-  const store = (validUntil: number) =>
-    values.set("bumptip:pending", JSON.stringify({ ...payment("a"), validUntil }));
-  store(now + 180);
+test("keeps a payment whatever the computer's clock says", (t) => {
+  const { openTab } = browser();
+  const signedAt = Date.now();
+  openTab().add({ ...payment("a"), validUntil: Math.floor(signedAt / 1000) + 180 });
+  t.mock.timers.enable({ apis: ["Date"], now: signedAt - 86_400_000 });
   assert.ok(openTab().get());
-  for (const validUntil of [now + 3600, 9e15]) {
-    store(validUntil);
-    assert.equal(openTab().get(), null, String(validUntil));
-  }
-  openTab().add(payment("b"));
-  assert.deepEqual(openTab().get(), payment("b"));
+  assert.throws(() => openTab().add(payment("b")), /not sent/);
 });
 
 /** Locks as a browser shares them between tabs, for requests that do not wait. */

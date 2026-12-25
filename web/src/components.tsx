@@ -282,8 +282,9 @@ export function TransactionProgress({
       {state.status === "forgotten" && (
         <Notice tone="warning" title="Nobody can tell from here whether it passed">
           <p>
-            Testnet servers only keep transactions for a few days, and this one is older. Look at it
-            before you pay again: <TransactionLink hash={state.hash} />
+            Testnet servers have no trace of it. They only keep transactions for a few days, or what
+            this browser noted about it was altered. Look at it before you pay again:{" "}
+            <TransactionLink hash={state.hash} />
           </p>
         </Notice>
       )}

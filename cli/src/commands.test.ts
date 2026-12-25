@@ -36,6 +36,7 @@ function setUp(answers: Answers, standing: StandingClaim | null = null, waiting 
       getClaim: async () => standing,
       balance: async (_name, token) => (token === TOKENS[0]!.contractId ? waiting : 0n),
       accountExists: async () => true,
+      ledgerTime: async () => Math.floor(Date.now() / 1000),
       claim: async (_signer, proof) => {
         submitted.push(proof);
         return { hash: "hash", value: { sequence: 1, payout: ALICE, releaseAt: 4_000_000_000 } };

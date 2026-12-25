@@ -1,4 +1,4 @@
-import { TRANSACTION_TIMEOUT, type SignedTransaction } from "../../cli/src/core/escrow.ts";
+import type { SignedTransaction } from "../../cli/src/core/escrow.ts";
 import { UserError } from "../../cli/src/core/user-error.ts";
 
 /** A signed payment whose result was not shown to the visitor yet. */
@@ -7,9 +7,6 @@ export interface PendingPayment extends SignedTransaction {
   total: string;
   packages: string[];
 }
-
-/** In seconds. How far this computer's clock may have been set back since the payment. */
-const CLOCK_MARGIN = 300;
 
 /** The part of the browser's locks that is used; tests replace it. */
 export type Locks = Pick<LockManager, "request">;
@@ -124,7 +121,12 @@ export class PendingPayments {
   }
 }
 
-/** Other sites of the same host share the storage: what is there may be anything. */
+/**
+ * Other sites of the same host share the storage: what is there may be
+ * anything. An impossible expiry is not refused here, since this computer's
+ * clock may be the one that is wrong: `Escrow.findOutcome` compares it with
+ * the network's time.
+ */
 function readPending(value: unknown): PendingPayment | null {
   if (typeof value !== "object" || value === null) return null;
   const { hash, validUntil, total, packages } = value as Record<string, unknown>;
@@ -132,9 +134,6 @@ function readPending(value: unknown): PendingPayment | null {
     typeof hash === "string" &&
     /^[0-9a-f]{64}$/.test(hash) &&
     Number.isSafeInteger(validUntil) &&
-    // No payment is valid for longer. Such an entry could never be settled, and
-    // would keep the page from paying for good.
-    (validUntil as number) <= Date.now() / 1000 + TRANSACTION_TIMEOUT + CLOCK_MARGIN &&
     typeof total === "string" &&
     Array.isArray(packages) &&
     packages.length > 0 &&

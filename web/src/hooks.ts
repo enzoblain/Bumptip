@@ -121,7 +121,7 @@ export function useTransaction(escrow: Escrow, onDone?: () => void, sent?: Signe
     }
     setState({
       status: "failed",
-      message: "The network confirms that this transaction did not pass: no money moved. You can try again.",
+      message: `The network confirms that transaction ${hash} did not pass: no money moved. You can try again.`,
     });
   };
 
