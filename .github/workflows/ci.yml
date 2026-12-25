@@ -77,6 +77,7 @@ jobs:
       soroban: ${{ steps.filter.outputs.soroban }}
       cli: ${{ steps.filter.outputs.cli }}
       scripts: ${{ steps.filter.outputs.scripts }}
+      web: ${{ steps.filter.outputs.web }}
     steps:
       - uses: actions/checkout@v4
       - uses: dorny/paths-filter@0e4a8c6effa4802afeda77dc8d303f8176d7dfad # v3.0.4
@@ -101,6 +102,15 @@ jobs:
             # The scripts import modules of the CLI.
             scripts:
               - 'scripts/**'
+              - 'cli/**'
+              - 'contracts/**'
+              - 'package.json'
+              - 'package-lock.json'
+              - 'tsconfig.json'
+              - '.github/workflows/ci.yml'
+            # The web app imports the core modules of the CLI.
+            web:
+              - 'web/**'
               - 'cli/**'
               - 'contracts/**'
               - 'package.json'
@@ -166,11 +176,27 @@ jobs:
       # A rehearsal only: this script never publishes.
       - run: npm run spike:build
 
+  web:
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run test:web
+      - run: npm run build:web
+
   # The only required status check. Fails if any job above failed or was
   # cancelled; skipped jobs (unchanged components, pr-title on push) pass.
   ci:
     if: always()
-    needs: [pr-title, secrets, changes, soroban, cli, scripts]  # add every component job
+    needs: [pr-title, secrets, changes, soroban, cli, scripts, web]  # add every component job
     runs-on: ubuntu-latest
     steps:
       - name: Check every job passed or was skipped
