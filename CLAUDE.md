@@ -6,14 +6,14 @@ Built for **Stellar Hacks: Full Orbit** (submission deadline: 2026-12-29 21:00 E
 
 ## Project context
 
-- **Project note** (Obsidian vault, in French): `/Users/enzoblain/Obsidian/Hackathons/Événements/2026-12-29 Stellar Hacks Full Orbit 1/Projet.md`. Scope, plan, demo script, submission checklist, decision log. When your work decides something about scope, stack, architecture, tracks or way of working, add a French line to its decision log (`- YYYY-MM-DD — décision — raison`, with the PR number) and update the part of the plan it changes. It is outside the repository: nothing to commit.
+- **Project note** (Obsidian vault, in French): `~/Obsidian/Hackathons/Événements/2026-12-29 Stellar Hacks Full Orbit 1/Projet.md`. Scope, plan, demo script, submission checklist, decision log. When your work decides something about scope, stack, architecture, tracks or way of working, add a French line to its decision log (`- YYYY-MM-DD — décision — raison`, with the PR number) and update the part of the plan it changes. It is outside the repository: nothing to commit.
 - **Roadmap**: [`docs/roadmap.md`](docs/roadmap.md), the task breakdown. Work only on your task; update its row in your own pull request.
 - **Detailed rules**, read only when your task needs them:
 
 | Read | When your task... |
 |---|---|
 | [`docs/agents/secrets.md`](docs/agents/secrets.md) | touches config, environment variables, keys, auth, payments, wallets, CORS or frontend variables |
-| [`docs/agents/deployments.md`](docs/agents/deployments.md) | touches hosting, `vercel.json`, CI deploys, or merges to `main` during the hackathon |
+| [`docs/agents/deployments.md`](docs/agents/deployments.md) | touches hosting (GitHub Pages, `.github/workflows/pages.yml`), CI deploys, or merges to `main` during the hackathon |
 | [`docs/agents/docs.md`](docs/agents/docs.md) | changes behavior, setup, architecture, env vars, folders or a public API (it says which doc to update), or edits the README |
 | [`docs/agents/hygiene.md`](docs/agents/hygiene.md) | adds files, dependencies or folders, or before opening a pull request |
 | [`docs/agents/branches.md`](docs/agents/branches.md) | starts, merges or syncs a branch |
@@ -36,6 +36,7 @@ Built for **Stellar Hacks: Full Orbit** (submission deadline: 2026-12-29 21:00 E
 | `soroban/` | escrow contract | Rust |
 | `cli/` | `bumptip` command | TypeScript |
 | `web/` | web app | TypeScript |
+| `scripts/` | testnet demo, contract lifetimes and npm test package | TypeScript |
 | `contracts/` | example data tested by both sides | JSON |
 
 One component per folder, created by its own task; the folder name is the commit scope.
@@ -45,7 +46,7 @@ One component per folder, created by its own task; the folder name is the commit
 - Stack: Rust (soroban-sdk 28, stellar CLI 28.1), TypeScript CLI run by Node 22.18+ without a build step, static web app (Vite, Preact), Stellar testnet
 - Install: `npm ci`
 - Build: `npm run build` (contract; plain `cargo build` for wasm is refused by the SDK), `npm run build:web` (static site in `web/dist`)
-- Run: `npx --no bumptip --help` for the CLI ([`docs/cli.md`](docs/cli.md)), `npm run test-registry` for its test data, `npm run spike:build` for the npm test package, `npm run dev` for the web app
+- Run: `npx --no bumptip --help` for the CLI ([`docs/cli.md`](docs/cli.md)), `npm run test-registry` for its test data, `npm run spike:build` for the npm test package, `npm run dev` for the web app, `npm run demo` for the testnet demo, `npm run lifetimes` for how long testnet keeps the contracts (`-- --extend` sends transactions), `npm run record-example` for the web app's example claim (once per test contract)
 - Test: `npm test`; CI also runs `npm run typecheck`, `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings` in `soroban/`
 
 ## Rules
