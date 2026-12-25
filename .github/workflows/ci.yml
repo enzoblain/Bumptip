@@ -67,11 +67,78 @@ jobs:
       - name: Scan the full history
         run: gitleaks git --redact --verbose --exit-code 1 .
 
+  # Decides which component jobs run.
+  changes:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      soroban: ${{ steps.filter.outputs.soroban }}
+      scripts: ${{ steps.filter.outputs.scripts }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          # A change to the workflow itself, or to the example data both sides
+          # are tested on, runs every component.
+          filters: |
+            soroban:
+              - 'soroban/**'
+              - 'contracts/**'
+              - '.github/workflows/ci.yml'
+            scripts:
+              - 'scripts/**'
+              - 'contracts/**'
+              - 'package.json'
+              - 'package-lock.json'
+              - 'tsconfig.json'
+              - '.github/workflows/ci.yml'
+
+  soroban:
+    needs: changes
+    if: needs.changes.outputs.soroban == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: soroban
+    steps:
+      - uses: actions/checkout@v4
+      # Installs the toolchain and components listed in rust-toolchain.toml.
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: soroban
+      - uses: stellar/stellar-cli@v28.1.0
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets --locked -- -D warnings
+      - run: cargo test --locked
+      - run: stellar contract build --locked
+
+  scripts:
+    needs: changes
+    if: needs.changes.outputs.scripts == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run test:scripts
+      # A rehearsal only: this script never publishes.
+      - run: npm run spike:build
+
   # The only required status check. Fails if any job above failed or was
   # cancelled; skipped jobs (unchanged components, pr-title on push) pass.
   ci:
     if: always()
-    needs: [pr-title, secrets]  # add every component job
+    needs: [pr-title, secrets, changes, soroban, scripts]  # add every component job
     runs-on: ubuntu-latest
     steps:
       - name: Check every job passed or was skipped

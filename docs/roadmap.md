@@ -21,7 +21,7 @@ Last updated: 2026-12-25. All times are Europe/Paris (UTC+1). Days are targets: 
 ## Shared groundwork (blocks everything else)
 | # | Task | When | Depends on | Branch | Files | Done when | Status |
 |---|------|------|------------|--------|-------|-----------|--------|
-| T1 | Repository skeleton, CI, npm test package ready to publish and signature fetch script (hard) | Dec 25 | — | `feat/skeleton` | /, scripts/ | CI is green; `scripts/npm-spike` builds the test package and, once the user has published it, fetches and checks its registry signature. The go/no-go result is written in docs/npm-spike.md | ⬜ |
+| T1 | Repository skeleton, CI, npm test package ready to publish and signature fetch script (hard) | Dec 25 | — | `feat/skeleton` | /, scripts/ | CI is green; `scripts/npm-spike` builds the test package and, once the user has published it, fetches and checks its registry signature. The go/no-go result is written in docs/npm-spike.md | 🔄 built; go/no-go waits for the npm publication |
 
 ## Track A — build · enzoblain, single account
 Features, each merged into `main` when finished: `feature/claim` (T2, T3); `feature/app` (T4, T5). T1 and T6 go straight to `main`.
