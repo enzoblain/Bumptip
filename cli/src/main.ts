@@ -5,7 +5,10 @@
  * missing or malformed.
  */
 import { parseArgs } from "node:util";
-import { claim, release, verify, type Context } from "./commands.ts";
+import { claim } from "./commands/claim.ts";
+import type { Context } from "./commands/context.ts";
+import { release } from "./commands/release.ts";
+import { verify } from "./commands/verify.ts";
 import { NETWORK } from "./core/deployments.ts";
 import { Escrow } from "./core/escrow.ts";
 import { UsageError, UserError } from "./core/user-error.ts";

@@ -1,6 +1,6 @@
 import type { Payment } from "../../cli/src/core/contract-values.ts";
-import { MAX_PAYMENTS } from "../../cli/src/core/escrow.ts";
 import type { Token } from "../../cli/src/core/deployments.ts";
+import { MAX_PAYMENTS } from "../../cli/src/core/escrow.ts";
 import { formatAmount } from "../../cli/src/core/format.ts";
 import { UserError } from "../../cli/src/core/user-error.ts";
 import type { Skipped } from "./package-json.ts";

@@ -84,7 +84,7 @@ Bumptip runs no server of its own. The [web app](web/src/main.tsx) is a static s
 
 - **Soroban**: the [escrow contract](soroban/src/lib.rs) holds the money and verifies the npm registry's signature with the host function `secp256r1_verify` ([`npm.rs`](soroban/src/npm.rs)).
 - **Stellar asset contracts**: payments go through the token interface. The app offers XLM and testnet USDC ([`deployments.json`](contracts/deployments.json)).
-- **Stellar SDK**: [`escrow.ts`](cli/src/core/escrow.ts) prepares, sends and follows the calls, for both the CLI and the web app.
+- **Stellar SDK**: [`escrow.ts`](cli/src/core/escrow.ts) prepares the calls and [`transactions.ts`](cli/src/core/transactions.ts) sends and follows them, for both the CLI and the web app.
 - **Varial**, the wallet formerly called Freighter: [`wallet.ts`](web/src/wallet.ts). The app can also create a throwaway testnet account.
 
 ## Contracts
