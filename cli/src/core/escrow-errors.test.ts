@@ -26,3 +26,12 @@ test("explains token, signature and unknown failures", () => {
   assert.match(explainEscrowError("Error(Budget, ExceededLimit)").message, /Budget, ExceededLimit/);
   assert.match(explainEscrowError("nothing known").message, /stopped the call\. Try again/);
 });
+
+test("suggests commands that can be pasted, in the same mode", () => {
+  for (const failure of ["Error(Contract, #8808)", "Error(Contract, #8809)", "Error(Crypto, InvalidInput)"]) {
+    const { message } = explainEscrowError(failure);
+    assert.doesNotMatch(message, /`bumptip/);
+    assert.doesNotMatch(message, /--test-data/);
+    assert.match(explainEscrowError(failure, true).message, /`npx --no bumptip [^`]+ --test-data`/);
+  }
+});

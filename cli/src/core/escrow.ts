@@ -10,13 +10,18 @@ import {
 } from "@stellar/stellar-sdk/base";
 import { Api, assembleTransaction, Server } from "@stellar/stellar-sdk/rpc";
 import { toHex, type Bytes } from "./bytes.ts";
-import { NETWORK, transactionUrl } from "./deployments.ts";
+import { NETWORK, TEST_DEPLOYMENT, transactionUrl } from "./deployments.ts";
 import { explainEscrowError } from "./escrow-errors.ts";
-import { UserError } from "./user-error.ts";
+import { ConnectionError, UnconfirmedError, UserError } from "./user-error.ts";
 
 /** In stroops: 0.01 XLM, so that a busy testnet does not delay the transaction. */
 const MAX_INCLUSION_FEE = "100000";
-const TRANSACTION_TIMEOUT = 60;
+/** In seconds. Someone has to read and approve it in a wallet meanwhile. */
+const TRANSACTION_TIMEOUT = 180;
+/** The network refuses larger transactions once submitted: see docs/contract.md. */
+export const MAX_PAYMENTS = 35;
+/** Servers read about 10,000 ledgers per request and keep about 121,000. */
+const MAX_HISTORY_PAGES = 30;
 /** Simulations need a source account but never check that it exists. */
 const NO_ACCOUNT = "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF";
 
@@ -43,6 +48,34 @@ export interface ClaimProof {
   signature: Bytes;
 }
 
+/** One line of a `fund` call, in the token's smallest unit. */
+export interface Payment {
+  package: string;
+  amount: bigint;
+}
+
+/** What one payer has waiting for a package in a token. */
+export interface Deposit {
+  amount: bigint;
+  /** Unix time in seconds of the payer's latest payment. */
+  fundedAt: number;
+}
+
+/** Something that happened to a package in the contract. */
+export type PackageEvent = { hash: string; time: number } & (
+  | { type: "funded" | "refunded"; payer: string; token: string; amount: bigint }
+  | { type: "claimed"; sequence: number; payout: string; releaseAt: number }
+  | { type: "released"; payout: string; token: string; amount: bigint }
+);
+
+/** The events a server still has: it forgets them after a few days. */
+export interface History {
+  /** Unix time in seconds of the oldest ledger the server knows. */
+  since: number;
+  /** Newest first. */
+  events: PackageEvent[];
+}
+
 /** A transaction the network accepted. */
 export interface Receipt<T> {
   hash: string;
@@ -54,10 +87,12 @@ export class Escrow {
   readonly #contract: Contract;
   readonly #server: Server;
   readonly #host: string;
+  readonly #testData: boolean;
   #checkedNetwork: Promise<void> | undefined;
 
   constructor(contractId: string, rpcUrl: string = NETWORK.rpcUrl) {
     this.#contract = new Contract(contractId);
+    this.#testData = contractId === TEST_DEPLOYMENT.contractId;
     const { host, protocol } = new URL(rpcUrl);
     this.#host = host;
     this.#server = new Server(rpcUrl, { allowHttp: protocol === "http:" });
@@ -79,6 +114,108 @@ export class Escrow {
     return this.#read("balance", text(name), new Address(token).toScVal());
   }
 
+  /** Returns what a payer has waiting for the package in a token. */
+  async getDeposit(payer: string, name: string, token: string): Promise<Deposit | null> {
+    const deposit = await this.#read<RawDeposit | null>(
+      "get_deposit",
+      new Address(payer).toScVal(),
+      text(name),
+      new Address(token).toScVal(),
+    );
+    return deposit ? { amount: deposit.amount, fundedAt: Number(deposit.funded_at) } : null;
+  }
+
+  /** Returns what the network's latest ledger says the time is, in Unix seconds. */
+  async ledgerTime(): Promise<number> {
+    await this.#requireTestnet();
+    const { closeTime } = await this.#reach(() => this.#server.getLatestLedger());
+    return Number(closeTime);
+  }
+
+  /** Returns what an account can pay in a token. Fails if the account or its trustline is missing. */
+  async tokenBalance(owner: string, token: string): Promise<bigint> {
+    const call = new Contract(token).call("balance", new Address(owner).toScVal());
+    return this.#readOperation(call);
+  }
+
+  /** Reads what happened to a package, as far back as the server remembers. */
+  async history(name: string): Promise<History> {
+    await this.#requireTestnet();
+    const topics = [["claimed"], ["released"], ["funded", "*"], ["refunded", "*"]].map(
+      ([event, ...rest]) => [
+        nativeToScVal(event, { type: "symbol" }).toXDR("base64"),
+        text(name).toXDR("base64"),
+        ...rest,
+      ],
+    );
+    const filters: Api.EventFilter[] = [
+      { type: "contract", contractIds: [this.#contract.contractId()], topics },
+    ];
+    const events: PackageEvent[] = [];
+    const { oldestLedger } = await this.#reach(() => this.#server.getHealth());
+    // The oldest ledger may be dropped before the request arrives.
+    let page = await this.#reach(() =>
+      this.#server.getEvents({ filters, startLedger: oldestLedger + 20 }),
+    );
+    const since = Number(page.oldestLedgerCloseTime);
+    for (let count = 1; ; count++) {
+      events.push(...page.events.map(readEvent));
+      if (ledgerOf(page.cursor) >= page.latestLedger) break;
+      if (count === MAX_HISTORY_PAGES) {
+        throw new UserError("This package has too much recent activity to list here.");
+      }
+      const { cursor } = page;
+      page = await this.#reach(() => this.#server.getEvents({ filters, cursor }));
+    }
+    return { since, events: events.reverse() };
+  }
+
+  /**
+   * Looks for a transaction whose result was not received.
+   *
+   * @param validUntil - from {@link UnconfirmedError}.
+   * @returns `expired` when it did not pass and never will.
+   */
+  async findOutcome(
+    hash: string,
+    validUntil: number,
+  ): Promise<"passed" | "failed" | "expired" | "unknown"> {
+    await this.#requireTestnet();
+    const found = await this.#reach(() => this.#server.getTransaction(hash));
+    if (found.status === Api.GetTransactionStatus.SUCCESS) return "passed";
+    if (found.status === Api.GetTransactionStatus.FAILED) return "failed";
+    return Number(found.latestLedgerCloseTime) > validUntil ? "expired" : "unknown";
+  }
+
+  /** Puts money aside for several packages, {@link MAX_PAYMENTS} at most, in one transaction. */
+  async fund(signer: Signer, token: string, payments: Payment[]): Promise<Receipt<null>> {
+    if (payments.length > MAX_PAYMENTS) {
+      throw new UserError(`One payment covers ${MAX_PAYMENTS} packages at most. Remove some.`);
+    }
+    return this.#send(signer, "fund", ...fundArguments(signer.address, token, payments));
+  }
+
+  /**
+   * Tries a payment without sending it, and returns the most its network fee
+   * can be, in stroops. Fails for the reasons that would make the payment fail.
+   */
+  async fundFee(payer: string, token: string, payments: Payment[]): Promise<bigint> {
+    const call = this.#contract.call("fund", ...fundArguments(payer, token, payments));
+    const draft = this.#build(new Account(payer, "0"), call);
+    return BigInt(assembleTransaction(draft, await this.#simulate(draft)).build().fee);
+  }
+
+  /** Gives the signer back what they have waiting for a package in a token. */
+  refund(signer: Signer, name: string, token: string): Promise<Receipt<bigint>> {
+    return this.#send(
+      signer,
+      "refund",
+      new Address(signer.address).toScVal(),
+      text(name),
+      new Address(token).toScVal(),
+    );
+  }
+
   /** Records a published claim and starts its public delay. */
   async claim(signer: Signer, proof: ClaimProof): Promise<Receipt<StandingClaim>> {
     const { hash, value } = await this.#send<RawClaim>(
@@ -97,13 +234,21 @@ export class Escrow {
     return this.#send(signer, "release", text(name), new Address(token).toScVal());
   }
 
-  /** Tells whether an account exists: one that does not cannot receive money. */
+  /**
+   * Tells whether an account exists. One that does not can still receive XLM:
+   * a release of 1 XLM created it on testnet (protocol 30, 2026-12-25). So a
+   * missing account does not stop money sent to a wrong address.
+   */
   async accountExists(address: string): Promise<boolean> {
     return (await this.#findAccount(address)) !== null;
   }
 
   async #read<T>(method: string, ...args: xdr.ScVal[]): Promise<T> {
-    const transaction = this.#build(new Account(NO_ACCOUNT, "0"), method, args);
+    return this.#readOperation(this.#contract.call(method, ...args));
+  }
+
+  async #readOperation<T>(operation: xdr.Operation): Promise<T> {
+    const transaction = this.#build(new Account(NO_ACCOUNT, "0"), operation);
     const { result } = await this.#simulate(transaction);
     return scValToNative(result!.retval) as T;
   }
@@ -116,7 +261,7 @@ export class Escrow {
         `The signing account ${signer.address} does not exist on testnet. Create it at https://friendbot.stellar.org/?addr=${signer.address}`,
       );
     }
-    const draft = this.#build(account, method, args);
+    const draft = this.#build(account, this.#contract.call(method, ...args));
     const prepared = assembleTransaction(draft, await this.#simulate(draft)).build();
     const signed = TransactionBuilder.fromXDR(
       await signer.sign(prepared.toXDR()),
@@ -125,7 +270,14 @@ export class Escrow {
 
     // Known before sending: an answer that never comes does not mean a refusal.
     const hash = toHex(signed.hash());
-    const lost = `The connection to ${this.#host} dropped after transaction ${hash} was sent, so it may have passed. Look at ${transactionUrl(hash)} before you try again.`;
+    if (hash !== toHex(prepared.hash())) {
+      throw new UserError("The wallet signed another transaction than this one. Nothing was sent.");
+    }
+    const unconfirmed = (message: string) =>
+      new UnconfirmedError(message, hash, Number(prepared.timeBounds!.maxTime));
+    const lost = unconfirmed(
+      `The connection to ${this.#host} dropped after transaction ${hash} was sent, so it may have passed. Look at ${transactionUrl(hash)} before you try again.`,
+    );
     const { status } = await this.#reach(() => this.#server.sendTransaction(signed), lost);
     if (status === "ERROR" || status === "TRY_AGAIN_LATER") {
       throw new UserError(
@@ -137,24 +289,24 @@ export class Escrow {
       lost,
     );
     if (outcome.status === Api.GetTransactionStatus.NOT_FOUND) {
-      throw new UserError(
+      throw unconfirmed(
         `Transaction ${hash} is not confirmed yet. Look at ${transactionUrl(hash)} before you try again.`,
       );
     }
     if (outcome.status === Api.GetTransactionStatus.FAILED) {
       throw new UserError(
-        `Transaction ${hash} failed. The package's state may have changed meanwhile: run the command again to see it.`,
+        `Transaction ${hash} failed. The package's state may have changed meanwhile: look at it again before you retry.`,
       );
     }
     return { hash, value: scValToNative(outcome.returnValue!) as T };
   }
 
-  #build(source: Account, method: string, args: xdr.ScVal[]): Transaction {
+  #build(source: Account, operation: xdr.Operation): Transaction {
     return new TransactionBuilder(source, {
       fee: MAX_INCLUSION_FEE,
       networkPassphrase: NETWORK.passphrase,
     })
-      .addOperation(this.#contract.call(method, ...args))
+      .addOperation(operation)
       .setTimeout(TRANSACTION_TIMEOUT)
       .build();
   }
@@ -162,7 +314,9 @@ export class Escrow {
   async #simulate(transaction: Transaction) {
     await this.#requireTestnet();
     const simulation = await this.#reach(() => this.#server.simulateTransaction(transaction));
-    if (Api.isSimulationError(simulation)) throw explainEscrowError(simulation.error);
+    if (Api.isSimulationError(simulation)) {
+      throw explainEscrowError(simulation.error, this.#testData);
+    }
     return simulation;
   }
 
@@ -179,7 +333,7 @@ export class Escrow {
   }
 
   #requireTestnet(): Promise<void> {
-    return (this.#checkedNetwork ??= this.#reach(() => this.#server.getNetwork()).then(
+    this.#checkedNetwork ??= this.#reach(() => this.#server.getNetwork()).then(
       ({ passphrase }) => {
         if (passphrase !== NETWORK.passphrase) {
           throw new UserError(
@@ -187,18 +341,23 @@ export class Escrow {
           );
         }
       },
-    ));
+    );
+    // A lost connection says nothing about the network: the next call asks again.
+    this.#checkedNetwork.catch(() => (this.#checkedNetwork = undefined));
+    return this.#checkedNetwork;
   }
 
   /** The address of the server may hold an access key, so errors only name its host. */
   async #reach<T>(
     request: () => Promise<T>,
-    failure = `Could not get an answer from the Stellar server ${this.#host}. Check your connection and try again.`,
+    failure: UserError = new ConnectionError(
+      `Could not get an answer from the Stellar server ${this.#host}. Check your connection and try again.`,
+    ),
   ): Promise<T> {
     try {
       return await request();
     } catch {
-      throw new UserError(failure);
+      throw failure;
     }
   }
 }
@@ -209,8 +368,46 @@ interface RawClaim {
   release_at: bigint;
 }
 
+interface RawDeposit {
+  amount: bigint;
+  funded_at: bigint;
+}
+
 function readClaim({ sequence, payout, release_at }: RawClaim): StandingClaim {
   return { sequence: Number(sequence), payout, releaseAt: Number(release_at) };
+}
+
+function fundArguments(payer: string, token: string, payments: Payment[]): xdr.ScVal[] {
+  return [
+    new Address(payer).toScVal(),
+    new Address(token).toScVal(),
+    nativeToScVal(
+      payments.map(({ package: name, amount }) => ({ package: name, amount })),
+      { type: { package: ["symbol", "string"], amount: ["symbol", "i128"] } },
+    ),
+  ];
+}
+
+function readEvent({ topic, value, txHash, ledgerClosedAt }: Api.EventResponse): PackageEvent {
+  const [type, , payer] = topic.map((entry) => scValToNative(entry) as string);
+  const base = { hash: txHash, time: Math.floor(Date.parse(ledgerClosedAt) / 1000) };
+  const data = scValToNative(value) as RawClaim & { token: string; amount: bigint };
+  switch (type) {
+    case "claimed":
+      return { ...base, type, ...readClaim(data) };
+    case "released":
+      return { ...base, type, payout: data.payout, token: data.token, amount: data.amount };
+    case "funded":
+    case "refunded":
+      return { ...base, type, payer: payer!, token: data.token, amount: data.amount };
+    default:
+      throw new Error(`Unexpected contract event: ${type}`);
+  }
+}
+
+/** A cursor starts with a number whose upper 32 bits are a ledger. */
+function ledgerOf(cursor: string): number {
+  return Number(BigInt(cursor.split("-")[0]!) >> 32n);
 }
 
 function text(value: string): xdr.ScVal {

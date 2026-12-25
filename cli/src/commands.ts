@@ -20,7 +20,7 @@ import {
 import { proveVersion } from "./core/signature.ts";
 import { UsageError, UserError } from "./core/user-error.ts";
 import { CLAIM_TAG, writeClaimFolder } from "./claim-folder.ts";
-import { formatAmount, formatDuration, formatTime } from "./format.ts";
+import { formatAmount, formatDuration, formatTime } from "./core/format.ts";
 import type { Mode } from "./mode.ts";
 
 const TOKEN_SYMBOLS = TOKENS.map(({ symbol }) => symbol);

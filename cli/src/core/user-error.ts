@@ -7,3 +7,22 @@ export class UserError extends Error {
 export class UsageError extends UserError {
   override name = "UsageError";
 }
+
+/** No answer came, so nothing is known to have changed: worth trying again. */
+export class ConnectionError extends UserError {
+  override name = "ConnectionError";
+}
+
+/** A transaction was sent but its result is unknown: it may have passed. */
+export class UnconfirmedError extends UserError {
+  override name = "UnconfirmedError";
+  readonly hash: string;
+  /** Unix time in seconds after which the network no longer takes it. */
+  readonly validUntil: number;
+
+  constructor(message: string, hash: string, validUntil: number) {
+    super(message);
+    this.hash = hash;
+    this.validUntil = validUntil;
+  }
+}

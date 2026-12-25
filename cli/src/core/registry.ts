@@ -1,7 +1,7 @@
 import { toBase64, type Bytes } from "./bytes.ts";
 import { parseClaimVersion, type Claim } from "./claim-version.ts";
 import { isVersion } from "./package-spec.ts";
-import { UserError } from "./user-error.ts";
+import { ConnectionError, UserError } from "./user-error.ts";
 
 const MEGABYTE = 1024 * 1024;
 // The largest package documents weigh around 100 MB.
@@ -62,6 +62,17 @@ export async function fetchRegistryKeys(registry: Registry): Promise<RegistryKey
   const keys = isRecord(body) ? body["keys"] : null;
   if (!Array.isArray(keys)) throw malformed("its list of signing keys");
   return keys.filter(isRegistryKey);
+}
+
+/**
+ * Tells whether a package can be installed from the registry, private ones excluded.
+ *
+ * Reads one small version document. It also has CORS headers when the package
+ * is missing, unlike the full document of a scoped package, whose 404 a
+ * browser cannot tell from a lost connection (checked on 2026-12-25).
+ */
+export async function isPublished(registry: Registry, name: string): Promise<boolean> {
+  return (await fetchBody(registry, `${registry.url}/${encodeURIComponent(name)}/latest`)) !== null;
 }
 
 /** Looks up a package; returns null when the registry does not know it. */
@@ -175,12 +186,12 @@ async function fetchBody(registry: Registry, url: string): Promise<Bytes | null>
     });
     if (response.status === 404) return null;
     if (!response.ok) {
-      throw new UserError(`The registry answered ${response.status}. Try again in a minute.`);
+      throw new ConnectionError(`The registry answered ${response.status}. Try again in a minute.`);
     }
     return await readLimited(response);
   } catch (error) {
     if (error instanceof UserError) throw error;
-    throw new UserError(`Could not read ${registry.url}. Check your connection and try again.`, {
+    throw new ConnectionError(`Could not read ${registry.url}. Check your connection and try again.`, {
       cause: error,
     });
   }
