@@ -9,11 +9,11 @@ Read when your task changes behavior, setup, architecture, environment variables
 | adds, removes or changes how a sponsor technology is used | README: *Built with* section, with links to the files |
 | changes setup, commands, dependencies or prerequisites | README: *Getting started*, and the commands in `CLAUDE.md` |
 | adds or renames an environment variable | `.env.example` |
-| adds, moves or removes a top-level folder | README: *Project structure* |
+| adds, moves or removes a top-level folder, or changes the hosting | README: *Project structure*, and `CLAUDE.md` |
 | changes a public function, API route or contract interface | its docstring, and `docs/api.md` if it exists |
 | finishes or drops a planned item | README: *Roadmap* |
 
-- English, professional tone, no secrets, nothing the code does not actually do; never describe a feature before it works.
+- English, professional tone, no secrets, nothing the code does not actually do; never describe a feature before it works. What was only tested with test data, a fake service or an automatic approval is described that way.
 - Docs go in the same commit or in a `docs(<scope>): ...` commit on the same branch; architecture notes that do not fit the README go in `docs/`, diagrams in Mermaid.
 
 ## README structure
