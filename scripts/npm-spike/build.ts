@@ -48,8 +48,9 @@ writeFileSync(join(source, "README.md"), readme);
 const packed = npmPack(source, dist);
 const tarball = `./${relative(process.cwd(), packed.file)}`;
 const publish = ["publish", tarball, "--tag", tag, "--access", "public"];
-// `--dry-run` sends nothing. `--force` only stops npm 11 and later from comparing
-// the version with the published ones, so that this also runs after the publication.
+// `--dry-run` sends nothing. `--force` skips what npm 11 and later check first: that
+// the version is new, so that this also runs after the publication, and that a
+// prerelease has a tag. So this would not notice that `--tag` is missing.
 execFileSync("npm", [...publish, "--dry-run", "--force"], { stdio: "inherit" });
 
 console.log(`
