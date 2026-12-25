@@ -1,25 +1,16 @@
-import {
-  type SorobanDataBuilder,
-  TransactionBuilder,
-  type Transaction,
-  type xdr,
-} from "@stellar/stellar-sdk/base";
+import { TransactionBuilder, type Transaction, type xdr } from "@stellar/stellar-sdk/base";
 import { Api, assembleTransaction, Server } from "@stellar/stellar-sdk/rpc";
 import { toHex } from "../../cli/src/core/bytes.ts";
 import { NETWORK } from "../../cli/src/core/deployments.ts";
-import type { Signer } from "../../cli/src/core/escrow.ts";
-import { readAccount, readLedgerTime, wasTurnedAway } from "../../cli/src/core/ledger.ts";
+import { readAccount, readLedgerTime } from "../../cli/src/core/ledger.ts";
 import { retry } from "../../cli/src/core/retry.ts";
+import type { Signer } from "../../cli/src/core/signer.ts";
+import { buildTransaction, handOver, type Resources } from "../../cli/src/core/transactions.ts";
 import { ConnectionError, UserError } from "../../cli/src/core/user-error.ts";
-import { unknownResult } from "./follow.ts";
+import { DELAYS, unknownResult } from "./follow.ts";
 
-/** In stroops, added to the fee for the resources used. */
-const INCLUSION_FEE = "100000";
-/** In seconds. */
+/** In seconds. Nobody has to approve these transactions, so they expire sooner than those of `Escrow`. */
 const VALIDITY = 120;
-
-/** The resources and the fee a transaction declares. */
-export type Resources = ReturnType<SorobanDataBuilder["build"]>;
 
 /** How a transaction ended. */
 export interface Outcome {
@@ -40,7 +31,7 @@ export class Testnet {
   readonly #delays: readonly number[];
 
   /** @param delays - waits between two attempts, in milliseconds. */
-  constructor(rpcUrl: string, delays: readonly number[] = [1000, 2000, 4000, 8000, 16000]) {
+  constructor(rpcUrl: string, delays: readonly number[] = DELAYS) {
     this.server = new Server(rpcUrl, { allowHttp: new URL(rpcUrl).protocol === "http:" });
     this.#delays = delays;
   }
@@ -88,14 +79,7 @@ export class Testnet {
     if (!account) throw new UserError(`The account ${address} does not exist on testnet.`);
     // This computer's clock may be wrong, and the network would refuse the transaction.
     const now = await this.read(() => readLedgerTime(this.server));
-    const builder = new TransactionBuilder(account, {
-      fee: INCLUSION_FEE,
-      networkPassphrase: NETWORK.passphrase,
-    })
-      .addOperation(operation)
-      .setTimebounds(0, now + VALIDITY);
-    if (resources) builder.setSorobanData(resources);
-    return builder.build();
+    return buildTransaction(account, operation, now + VALIDITY, resources);
   }
 
   /**
@@ -110,22 +94,17 @@ export class Testnet {
     let maybeSent = false;
     try {
       await retry(async () => {
-        let status: Api.SendTransactionStatus | "429";
-        try {
-          ({ status } = await this.server.sendTransaction(signed));
-        } catch (error) {
-          if (!wasTurnedAway(error)) {
-            maybeSent = true;
-            throw new ConnectionError("No answer");
-          }
-          status = "429";
+        const { answer } = await handOver(this.server, signed);
+        if (answer === "lost") {
+          maybeSent = true;
+          throw new ConnectionError("No answer");
         }
-        if (status === "429" || status === "TRY_AGAIN_LATER") {
+        if (answer === "busy") {
           throw new ConnectionError(
             `Testnet is too busy and did not take transaction ${hash}: it changed nothing. Try again in a minute.`,
           );
         }
-        if (status === "ERROR") {
+        if (answer === "refused") {
           throw new UserError(`Testnet refused transaction ${hash} before running it: nothing changed.`);
         }
       }, this.#delays);

@@ -5,12 +5,12 @@ import {
   scValToNative,
   xdr,
 } from "@stellar/stellar-sdk/base";
-import type { Api } from "@stellar/stellar-sdk/rpc";
 import { fromHex, utf8 } from "../../cli/src/core/bytes.ts";
 import { TOKENS } from "../../cli/src/core/deployments.ts";
+import { listEvents } from "../../cli/src/core/history.ts";
 import type { Testnet } from "../testnet/client.ts";
 
-/** Servers read about 10,000 ledgers per request and keep about 121,000. */
+/** More than the web app reads for one package: these are the events of all of them. */
 const MAX_PAGES = 100;
 
 /** Something the network keeps for a limited time. */
@@ -49,26 +49,18 @@ export async function readWasmHash(testnet: Testnet, contractId: string): Promis
 
 /** Finds the packages an escrow holds something about, as far back as the server keeps events. */
 export async function findActivity(testnet: Testnet, contractId: string): Promise<Activity[]> {
-  const filters: Api.EventFilter[] = [{ type: "contract", contractIds: [contractId] }];
-  const { oldestLedger } = await testnet.read(() => testnet.server.getHealth());
-  // The oldest ledger may be dropped before the request arrives.
-  let page = await testnet.read(() =>
-    testnet.server.getEvents({ filters, startLedger: oldestLedger + 20 }),
+  const { events } = await listEvents(
+    (request) => testnet.read(() => request(testnet.server)),
+    { type: "contract", contractIds: [contractId] },
+    MAX_PAGES,
+    new Error(`${contractId} has too many events to list`),
   );
-  const found: Activity[] = [];
-  for (let count = 1; ; count++) {
-    for (const { topic, value } of page.events) {
-      const [type, name, payer] = topic.map((entry) => scValToNative(entry) as string);
-      if (type === "key_announced") continue;
-      const { token } = scValToNative(value) as { token?: string };
-      found.push({ name: name!, token, payer });
-    }
-    // A cursor starts with a number whose upper 32 bits are a ledger.
-    if (Number(BigInt(page.cursor.split("-")[0]!) >> 32n) >= page.latestLedger) return found;
-    if (count === MAX_PAGES) throw new Error(`${contractId} has too many events to list`);
-    const { cursor } = page;
-    page = await testnet.read(() => testnet.server.getEvents({ filters, cursor }));
-  }
+  return events.flatMap(({ topic, value }) => {
+    const [type, name, payer] = topic.map((entry) => scValToNative(entry) as string);
+    if (type === "key_announced") return [];
+    const { token } = scValToNative(value) as { token?: string };
+    return [{ name: name!, token, payer }];
+  });
 }
 
 /** Lists the entries an escrow stores about packages: see `DataKey` in soroban/src/storage.rs. */

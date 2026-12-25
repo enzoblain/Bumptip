@@ -1,5 +1,6 @@
 import { toBase64, type Bytes } from "./bytes.ts";
 import { parseClaimVersion, type Claim } from "./claim-version.ts";
+import { isRecord } from "./json.ts";
 import { isVersion } from "./package-spec.ts";
 import { ConnectionError, UserError } from "./user-error.ts";
 
@@ -254,10 +255,6 @@ function malformed(subject: string): UserError {
   return new UserError(
     `The registry's answer for ${subject} does not have the expected form: nothing in it was used. Try again later.`,
   );
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function isSignature(value: unknown): value is { keyid: string; sig: string } {

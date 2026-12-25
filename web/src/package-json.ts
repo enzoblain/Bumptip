@@ -1,3 +1,4 @@
+import { isRecord } from "../../cli/src/core/json.ts";
 import { isPackageName, parsePackageSpec } from "../../cli/src/core/package-spec.ts";
 import { UserError } from "../../cli/src/core/user-error.ts";
 
@@ -108,8 +109,4 @@ function readAlias(key: string, target: string): string | Skipped {
 function shorten(name: string): string {
   if (name === "") return "(empty name)";
   return name.length > MAX_SHOWN_NAME ? `${name.slice(0, MAX_SHOWN_NAME)}…` : name;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }

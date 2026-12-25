@@ -1,10 +1,9 @@
 import varial from "@stellar/varial-sdk";
-import { Keypair, TransactionBuilder } from "@stellar/stellar-sdk/base";
-import { NETWORK } from "../../cli/src/core/deployments.ts";
-import type { Signer } from "../../cli/src/core/escrow.ts";
+import { Keypair } from "@stellar/stellar-sdk/base";
+import { friendbotUrl, NETWORK } from "../../cli/src/core/deployments.ts";
+import { keypairSigner, type Signer } from "../../cli/src/core/signer.ts";
 import { ConnectionError, UserError } from "../../cli/src/core/user-error.ts";
 
-const FRIENDBOT = "https://friendbot.stellar.org";
 /** Varial's code for a request the person declined. */
 const DECLINED = -4;
 
@@ -68,10 +67,9 @@ export async function createThrowaway(
   request: (url: string) => Promise<Response> = (url) => fetch(url),
 ): Promise<Wallet> {
   const keypair = Keypair.random();
-  const address = keypair.publicKey();
   let funded: boolean;
   try {
-    funded = (await request(`${FRIENDBOT}/?addr=${address}`)).ok;
+    funded = (await request(friendbotUrl(keypair.publicKey()))).ok;
   } catch {
     funded = false;
   }
@@ -80,15 +78,7 @@ export async function createThrowaway(
       "Friendbot, the service that hands out testnet money, did not fund the account. Try again in a minute.",
     );
   }
-  return {
-    kind: "throwaway",
-    address,
-    async sign(envelope) {
-      const transaction = TransactionBuilder.fromXDR(envelope, NETWORK.passphrase);
-      transaction.sign(keypair);
-      return transaction.toXDR();
-    },
-  };
+  return { kind: "throwaway", ...keypairSigner(keypair) };
 }
 
 async function requireTestnet(extension: Varial): Promise<void> {

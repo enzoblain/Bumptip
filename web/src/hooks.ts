@@ -1,6 +1,8 @@
 import { createContext } from "preact";
 import { useCallback, useContext, useEffect, useRef, useState } from "preact/hooks";
-import type { Escrow, Receipt, SignedTransaction, Signer } from "../../cli/src/core/escrow.ts";
+import type { Escrow } from "../../cli/src/core/escrow.ts";
+import type { SignedTransaction, Signer } from "../../cli/src/core/signer.ts";
+import type { Receipt } from "../../cli/src/core/transactions.ts";
 import { UnconfirmedError, UserError } from "../../cli/src/core/user-error.ts";
 import type { Wallet } from "./wallet.ts";
 

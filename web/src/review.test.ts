@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { StandingClaim } from "../../cli/src/core/escrow.ts";
+import type { StandingClaim } from "../../cli/src/core/contract-values.ts";
 import { UserError } from "../../cli/src/core/user-error.ts";
 import { findChangedClaims, InsufficientBalance, LatestRequest, prepareReview } from "./review.ts";
 import type { Wallet } from "./wallet.ts";

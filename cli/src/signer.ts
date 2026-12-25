@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
-import { Keypair, StrKey, TransactionBuilder } from "@stellar/stellar-sdk/base";
+import { Keypair, StrKey } from "@stellar/stellar-sdk/base";
 import { NETWORK } from "./core/deployments.ts";
-import type { Signer } from "./core/escrow.ts";
+import { keypairSigner, type Signer } from "./core/signer.ts";
 import { UserError } from "./core/user-error.ts";
 
 /**
@@ -33,18 +33,6 @@ function secretKeySigner(secret: string): Signer {
     throw new UserError("STELLAR_SECRET_KEY is not a Stellar secret key: it starts with S and has 56 characters.");
   }
   return keypairSigner(Keypair.fromSecret(secret));
-}
-
-/** Signs with a key held in memory. */
-export function keypairSigner(keypair: Keypair): Signer {
-  return {
-    address: keypair.publicKey(),
-    async sign(envelope) {
-      const transaction = TransactionBuilder.fromXDR(envelope, NETWORK.passphrase);
-      transaction.sign(keypair);
-      return transaction.toXDR();
-    },
-  };
 }
 
 /** Leaves the key to the stellar CLI, which may hold it in the system's secure store. */

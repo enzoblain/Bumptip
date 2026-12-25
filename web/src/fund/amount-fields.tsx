@@ -1,5 +1,4 @@
-import { TOKENS, type Token } from "../../../cli/src/core/deployments.ts";
-import { XLM } from "../payment.ts";
+import { TOKENS, XLM, type Token } from "../../../cli/src/core/deployments.ts";
 
 /** Asks how much to pay, and in which token. */
 export function AmountFields({

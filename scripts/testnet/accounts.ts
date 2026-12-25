@@ -1,10 +1,10 @@
 import { Keypair } from "@stellar/stellar-sdk/base";
-import type { Escrow, Signer } from "../../cli/src/core/escrow.ts";
+import { friendbotUrl } from "../../cli/src/core/deployments.ts";
+import type { Escrow } from "../../cli/src/core/escrow.ts";
 import { retry } from "../../cli/src/core/retry.ts";
+import { keypairSigner, type Signer } from "../../cli/src/core/signer.ts";
 import { ConnectionError } from "../../cli/src/core/user-error.ts";
-import { keypairSigner } from "../../cli/src/signer.ts";
 
-const FRIENDBOT = "https://friendbot.stellar.org";
 const TIMEOUT = 30_000;
 
 /**
@@ -22,7 +22,7 @@ export async function createAccount(
   const signer = keypairSigner(Keypair.random());
   let funded = false;
   await retry(async () => {
-    funded ||= await request(`${FRIENDBOT}/?addr=${signer.address}`).then(
+    funded ||= await request(friendbotUrl(signer.address)).then(
       ({ ok }) => ok,
       () => false,
     );

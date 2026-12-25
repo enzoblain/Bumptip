@@ -2,7 +2,8 @@ import "../test/dom.ts";
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/preact";
-import type { Payment, Receipt, StandingClaim } from "../../cli/src/core/escrow.ts";
+import type { Payment, StandingClaim } from "../../cli/src/core/contract-values.ts";
+import type { Receipt } from "../../cli/src/core/transactions.ts";
 import { TOKENS } from "../../cli/src/core/deployments.ts";
 import { ConnectionError, UserError } from "../../cli/src/core/user-error.ts";
 import {

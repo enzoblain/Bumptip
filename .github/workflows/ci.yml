@@ -153,7 +153,11 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm run test:cli
-      - run: npx --no bumptip --help
+      # Without `--`, npx takes the option for itself and shows npm's help.
+      - name: Check that the command prints its own help
+        run: |
+          help=$(npx --no -- bumptip --help)
+          grep -F 'bumptip verify <package[@version]>' <<< "$help"
       # Test data only: no network, neither npm nor Stellar.
       - name: Check a claim of the fake registry
         run: |

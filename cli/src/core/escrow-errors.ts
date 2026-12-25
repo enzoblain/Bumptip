@@ -26,6 +26,15 @@ const TOKEN_ERRORS: Record<number, string> = {
 };
 
 /**
+ * Finds why a call failed in the text of its failure, such as `Contract, #8808`.
+ *
+ * The first error is the one the caller got; the event log repeats inner ones after it.
+ */
+export function firstError(failure: string): string | null {
+  return /Error\((\w+, #?\w+)\)/.exec(failure)?.[1] ?? null;
+}
+
+/**
  * Turns the text of a contract failure into a message that says what to do.
  *
  * @param testData - whether the contract is the test one, so that suggested commands use it too.
@@ -36,8 +45,7 @@ export function explainEscrowError(failure: string, testData = false): UserError
       testData ? message.replace(/`(npx --no bumptip [^`]+)`/g, "`$1 --test-data`") : message,
       { cause: failure },
     );
-  // The first error is the one the caller got; the event log repeats inner ones after it.
-  const [, type, detail] = /Error\((\w+), #?(\w+)\)/.exec(failure) ?? [];
+  const [type, detail] = firstError(failure)?.replace("#", "").split(", ") ?? [];
   if (type === "Contract") {
     const code = Number(detail);
     const message = ESCROW_ERRORS[code] ?? TOKEN_ERRORS[code];

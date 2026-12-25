@@ -11,7 +11,7 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Keypair } from "@stellar/stellar-sdk/base";
-import { TEST_DEPLOYMENT, TOKENS } from "../../cli/src/core/deployments.ts";
+import { TEST_DEPLOYMENT, TOKENS, XLM } from "../../cli/src/core/deployments.ts";
 import { Escrow } from "../../cli/src/core/escrow.ts";
 import { retry } from "../../cli/src/core/retry.ts";
 import { createAccount } from "../testnet/accounts.ts";
@@ -21,7 +21,6 @@ import { publishTestClaim } from "./claims.ts";
 
 const NAME = "bumptip-recorded-claim";
 const FILE = join(import.meta.dirname, "../../contracts/recorded-claim.json");
-const XLM = TOKENS.find(({ symbol }) => symbol === "XLM")!.contractId;
 
 await runScript(async (rpcUrl, sent) => {
   const escrow = new Escrow(TEST_DEPLOYMENT.contractId, rpcUrl, DELAYS);
@@ -31,11 +30,11 @@ await runScript(async (rpcUrl, sent) => {
   const signer = await createAccount(escrow);
   const payout = Keypair.random().publicKey();
   const proof = await publishTestClaim(NAME, { sequence: Number.MAX_SAFE_INTEGER, address: payout });
-  sent.push(await sendOnce(escrow, () => escrow.fund(signer, XLM, [{ package: NAME, amount: 50_000_000n }])));
+  sent.push(await sendOnce(escrow, () => escrow.fund(signer, XLM.contractId, [{ package: NAME, amount: 50_000_000n }])));
   sent.push(await sendOnce(escrow, () => escrow.claim(signer, proof)));
   const claim = (await retry(() => escrow.getClaim(NAME)))!;
   await waitForLedger(escrow, claim.releaseAt);
-  sent.push(await sendOnce(escrow, () => escrow.release(signer, NAME, XLM)));
+  sent.push(await sendOnce(escrow, () => escrow.release(signer, NAME, XLM.contractId)));
 
   const { events } = await retry(() => escrow.history(NAME));
   if (events.map(({ type }) => type).join() !== "released,claimed,funded") {

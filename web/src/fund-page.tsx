@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "preact/hooks";
-import { TOKENS } from "../../cli/src/core/deployments.ts";
+import { TOKENS, XLM } from "../../cli/src/core/deployments.ts";
 import { Notice, WalletPanel } from "./components.tsx";
 import { AmountFields } from "./fund/amount-fields.tsx";
 import { FileChooser } from "./fund/file-chooser.tsx";
@@ -11,7 +11,6 @@ import { usePackageList } from "./fund/use-package-list.ts";
 import { usePayment } from "./fund/use-payment.ts";
 import type { Mode } from "./mode.ts";
 import type { Dependencies } from "./package-json.ts";
-import { XLM } from "./payment.ts";
 import { formatRoute } from "./route.ts";
 import { loadDraft, saveDraft, type Draft } from "./storage.ts";
 

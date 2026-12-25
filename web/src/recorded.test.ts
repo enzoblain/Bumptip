@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import recorded from "../../contracts/recorded-claim.json" with { type: "json" };
 import { TEST_DEPLOYMENT, TOKENS } from "../../cli/src/core/deployments.ts";
-import type { PackageEvent } from "../../cli/src/core/escrow.ts";
+import type { PackageEvent } from "../../cli/src/core/history.ts";
 import { describeClaim } from "./claim-status.ts";
 import { COMPLETE_CLAIM, findMissing, findRecording } from "./recorded.ts";
 

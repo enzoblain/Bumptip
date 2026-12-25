@@ -1,5 +1,6 @@
 import type { Token } from "../../cli/src/core/deployments.ts";
-import type { Escrow, StandingClaim } from "../../cli/src/core/escrow.ts";
+import type { StandingClaim } from "../../cli/src/core/contract-values.ts";
+import type { Escrow } from "../../cli/src/core/escrow.ts";
 import { formatAmount } from "../../cli/src/core/format.ts";
 import { retry } from "../../cli/src/core/retry.ts";
 import { UserError } from "../../cli/src/core/user-error.ts";

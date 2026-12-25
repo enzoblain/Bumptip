@@ -1,11 +1,9 @@
-import { MAX_PAYMENTS, type Payment } from "../../cli/src/core/escrow.ts";
-import { TOKENS, type Token } from "../../cli/src/core/deployments.ts";
+import type { Payment } from "../../cli/src/core/contract-values.ts";
+import type { Token } from "../../cli/src/core/deployments.ts";
+import { MAX_PAYMENTS } from "../../cli/src/core/escrow.ts";
 import { formatAmount } from "../../cli/src/core/format.ts";
 import { UserError } from "../../cli/src/core/user-error.ts";
 import type { Skipped } from "./package-json.ts";
-
-/** The default token, and the one network fees are paid in. */
-export const XLM = TOKENS.find(({ symbol }) => symbol === "XLM")!;
 
 /** Stellar assets hold their amounts in 64 bits. */
 const MAX_AMOUNT = 2n ** 63n - 1n;

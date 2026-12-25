@@ -1,3 +1,4 @@
+import { CLAIM_TAG } from "./core/claim-version.ts";
 import {
   NPM_DEPLOYMENT,
   TEST_DEPLOYMENT,
@@ -26,7 +27,7 @@ export const REAL: Mode = {
   deployment: NPM_DEPLOYMENT,
   signedBy: "npm",
   warning: null,
-  publishCommand: (folder) => `npm publish ${quote(folder)} --tag stellar`,
+  publishCommand: (folder) => `npm publish ${quote(folder)} --tag ${CLAIM_TAG}`,
   command: (action, spec, rest) => bumptipCommand(action, spec, rest),
 };
 

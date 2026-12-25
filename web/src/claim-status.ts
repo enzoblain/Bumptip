@@ -1,4 +1,5 @@
-import type { Deposit, History, StandingClaim } from "../../cli/src/core/escrow.ts";
+import type { Deposit, StandingClaim } from "../../cli/src/core/contract-values.ts";
+import type { History } from "../../cli/src/core/history.ts";
 import type { PublishedClaim } from "../../cli/src/core/registry.ts";
 
 /** What is known about a package's claim. Times are Unix seconds. */
