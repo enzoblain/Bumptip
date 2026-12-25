@@ -43,7 +43,7 @@ Bumptip only works if the public npm registry accepts a version such as `0.0.0-s
 
    It checks the signature against npm's public key, the tarball against the signed integrity, the address in the version, and that changing one letter of the address breaks the signature. It exits with 0 when everything passes, 1 on a failure and 2 while the version is not published.
 
-4. Check the same signature on testnet, with the arguments printed by step 3 and any funded testnet identity:
+4. Check the same signature on testnet, with the arguments printed by step 3 and any funded testnet identity. This contract was deployed for the spike and only checks signatures; the [escrow contract](contract.md) has since replaced it in the code:
 
    ```bash
    stellar contract invoke --network testnet --source <identity> --send=yes \
