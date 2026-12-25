@@ -8,7 +8,7 @@ import { fromHex } from "../core/bytes.ts";
 import type { ClaimProof, StandingClaim } from "../core/contract-values.ts";
 import { TEST_DEPLOYMENT, TOKENS } from "../core/deployments.ts";
 import { UserError } from "../core/user-error.ts";
-import { TEST } from "../mode.ts";
+import { REAL, TEST } from "../mode.ts";
 import { writeClaimFolder } from "./claim-folder.ts";
 import { claim } from "./claim.ts";
 import type { Context } from "./context.ts";
@@ -135,6 +135,17 @@ test("only a folder prepared for npm can be published there", async () => {
   assert.equal(real.manifest.private, undefined);
   assert.equal(real.manifest.publishConfig.tag, "stellar");
   assert.doesNotMatch(real.manifest.description + real.readme, /TEST DATA/);
+});
+
+test("claim --to prints a publication that leaves `latest` alone", async () => {
+  const { context, output } = setUp(registryWith());
+  // As for npm, but with the packages of the fake registry.
+  context.mode = { ...REAL, registry: context.mode.registry };
+  await claim(context, NAME, ALICE);
+  const folder = /Files +(\S+)/.exec(output())![1]!;
+  rmSync(folder, { recursive: true });
+  const command = output().split("\n").find((line) => line.includes("npm publish"));
+  assert.equal(command?.trim(), `npm publish ${folder} --tag stellar`);
 });
 
 test("claim refuses a wrong address and an exhausted number", async () => {
