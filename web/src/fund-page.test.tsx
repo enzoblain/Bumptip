@@ -167,8 +167,8 @@ for (const [changed, change] of Object.entries(CHANGES)) {
     await settle();
     late.resolve(1n);
     await settle();
-    assert.equal(screen.queryByRole("heading", { name: "Review your payment" }), null);
-    assert.equal(screen.queryByRole("button", { name: "Looking for existing claims…" }), null);
+    assert.ok(!screen.queryByRole("heading", { name: "Review your payment" }));
+    assert.ok(!screen.queryByRole("button", { name: "Looking for existing claims…" }));
     assert.deepEqual(sent, []);
   });
 }
@@ -198,7 +198,7 @@ test("a review closes when the account changes", async () => {
   const { connect } = openPage();
   await openReview();
   act(() => connect(stubWallet(BOB)));
-  assert.equal(screen.queryByRole("heading", { name: "Review your payment" }), null);
+  assert.ok(!screen.queryByRole("heading", { name: "Review your payment" }));
   fireEvent.click(button("Review payment"));
   await heading("Review your payment");
   fireEvent.click(button("Pay 10 XLM"));
@@ -244,7 +244,7 @@ test("a payment is stored before it is sent, and found again after a remount", a
   await heading("Your last payment");
   assert.ok(screen.getByText("10 XLM for 2 packages."));
   assert.ok(screen.getByText("Sent, but not confirmed yet"));
-  assert.equal(screen.queryByRole("button", { name: /^Pay|payment$/ }), null);
+  assert.ok(!screen.queryByRole("button", { name: /^Pay|payment$/ }));
 
   outcome.resolve("passed");
   await heading("10 XLM set aside for 2 packages");
@@ -277,7 +277,7 @@ test("a claim that appears before \"Pay\" is shown first, and nothing is sent", 
   let claim: StandingClaim | null = null;
   openPage({ getClaim: async (name) => (name === "react" ? claim : null) });
   await openReview();
-  assert.equal(screen.queryByText(/already claimed/), null);
+  assert.ok(!screen.queryByText(/already claimed/));
 
   claim = CLAIM;
   fireEvent.click(button("Pay 10 XLM"));
@@ -317,11 +317,16 @@ test("claims that cannot be read again stop the payment", async () => {
 });
 
 test("a second press on \"Pay\" sends nothing more", async () => {
-  openPage();
+  let getClaim = async (): Promise<StandingClaim | null> => null;
+  openPage({ getClaim: () => getClaim() });
   await openReview();
-  const pay = button("Pay 10 XLM");
-  fireEvent.click(pay);
-  fireEvent.click(pay);
+  const reading = deferred<null>();
+  getClaim = () => reading.promise;
+  fireEvent.click(button("Pay 10 XLM"));
+  fireEvent.click(await screen.findByRole("button", { name: "Checking the claims again…" }));
+  await settle();
+  assert.ok(!screen.queryByRole("alert"));
+  reading.resolve(null);
   await heading("10 XLM set aside for 2 packages");
   assert.equal(sent.length, 1);
 });
