@@ -15,10 +15,11 @@ import {
   transactionUrl,
 } from "../../cli/src/core/deployments.ts";
 import { formatTime } from "../../cli/src/core/format.ts";
+import { readLedgerTime } from "../../cli/src/core/ledger.ts";
 import { UserError } from "../../cli/src/core/user-error.ts";
-import { readRpcUrl } from "../../cli/src/rpc-url.ts";
 import { loadSigner } from "../../cli/src/signer.ts";
 import { Testnet } from "../testnet/client.ts";
+import { runScript } from "../testnet/script.ts";
 import {
   contractEntries,
   findActivity,
@@ -38,9 +39,7 @@ const ESCROWS = [
   { label: "test escrow", contractId: TEST_DEPLOYMENT.contractId },
 ];
 
-const testnet = new Testnet(readRpcUrl(process.env));
-
-async function listEntries(): Promise<Entry[]> {
+async function listEntries(testnet: Testnet): Promise<Entry[]> {
   const lists = await Promise.all([
     ...[...ESCROWS, { label: "signature check", ...SIGNATURE_CHECK }].map(async ({ label, contractId }) =>
       contractEntries(label, contractId, await readWasmHash(testnet, contractId)),
@@ -54,7 +53,7 @@ async function listEntries(): Promise<Entry[]> {
 }
 
 /** Reads how many ledgers each entry has left. Entries that do not exist are dropped. */
-async function readLifetimes(entries: Entry[]): Promise<{ entry: Entry; left: number }[]> {
+async function readLifetimes(testnet: Testnet, entries: Entry[]): Promise<{ entry: Entry; left: number }[]> {
   const found: { entry: Entry; left: number }[] = [];
   for (const batch of inBatches(entries)) {
     const answer = await testnet.read(() =>
@@ -72,7 +71,7 @@ async function readLifetimes(entries: Entry[]): Promise<{ entry: Entry; left: nu
 }
 
 /** Reads the longest lifetime the network gives, in ledgers. */
-async function readMaximum(): Promise<number> {
+async function readMaximum(testnet: Testnet): Promise<number> {
   const key = xdr.LedgerKey.configSetting(
     new xdr.LedgerKeyConfigSetting({ configSettingId: xdr.ConfigSettingId.configSettingStateArchival }),
   );
@@ -89,12 +88,18 @@ function inBatches<T>(items: T[]): T[][] {
   );
 }
 
-function describe(left: number): string {
-  const end = Math.floor(Date.now() / 1000) + left * LEDGER_TIME;
+/** @param now - the network's time, in Unix seconds. */
+function describe(left: number, now: number): string {
+  const end = now + left * LEDGER_TIME;
   return `${formatTime(end).slice(0, 10)}, in ${Math.floor((left * LEDGER_TIME) / 86_400)} days`;
 }
 
-async function extend(entries: Entry[], maximum: number): Promise<void> {
+async function extend(
+  testnet: Testnet,
+  entries: Entry[],
+  maximum: number,
+  sent: string[],
+): Promise<void> {
   const signer = await loadSigner(process.env);
   for (const batch of inBatches(entries)) {
     const resources = new SorobanDataBuilder().setReadOnly(batch.map(({ key }) => key)).build();
@@ -105,34 +110,31 @@ async function extend(entries: Entry[], maximum: number): Promise<void> {
     );
     if (prepared.error !== null) throw new UserError(`Testnet refused the extension: ${prepared.error}`);
     const { hash, passed } = await testnet.submit(signer, prepared.transaction);
+    sent.push(hash);
     if (!passed) throw new UserError(`The extension failed: ${transactionUrl(hash)}`);
     console.log(`Extended ${batch.length} entries: ${transactionUrl(hash)}`);
   }
 }
 
-async function main(): Promise<void> {
-  const [entries, maximum] = await Promise.all([listEntries(), readMaximum()]);
-  let lifetimes = await readLifetimes(entries);
+await runScript(async (rpcUrl, sent) => {
+  const testnet = new Testnet(rpcUrl);
+  await testnet.requireTestnet();
+  const [entries, maximum] = await Promise.all([listEntries(testnet), readMaximum(testnet)]);
+  let lifetimes = await readLifetimes(testnet, entries);
   if (process.argv.includes("--extend")) {
     const short = lifetimes.filter(({ left }) => left < maximum - SLACK).map(({ entry }) => entry);
-    if (short.length === 0) console.log("Everything already has the longest lifetime.");
-    await extend(short, maximum);
-    lifetimes = await readLifetimes(entries);
+    if (short.length === 0) console.log("Everything already has the longest lifetime: nothing to extend.");
+    else await extend(testnet, short, maximum, sent);
+    lifetimes = await readLifetimes(testnet, entries);
   }
-  console.log(`\nThe network keeps an entry until ${describe(maximum)}, at most.\n`);
+  const now = await testnet.read(() => readLedgerTime(testnet.server));
+  console.log(`\nThe network keeps an entry until ${describe(maximum, now)}, at most.\n`);
   // Packages come and go: only the first to expire matters.
   const contracts = lifetimes.filter(({ entry }) => /(instance|code|balance)$/.test(entry.label));
-  for (const { entry, left } of contracts) console.log(`${entry.label.padEnd(28)}${describe(left)}`);
+  for (const { entry, left } of contracts) console.log(`${entry.label.padEnd(28)}${describe(left, now)}`);
   const packages = lifetimes.filter((lifetime) => !contracts.includes(lifetime));
   if (packages[0]) {
-    console.log(`${`${packages.length} package entries`.padEnd(28)}${describe(packages[0].left)}, for the first to expire`);
+    console.log(`${`${packages.length} package entries`.padEnd(28)}${describe(packages[0].left, now)}, for the first to expire`);
   }
   console.log("\nDates assume a ledger every 5 seconds. A testnet reset erases everything before them.");
-}
-
-try {
-  await main();
-} catch (error) {
-  console.error(`Error: ${(error as Error).message}`);
-  process.exitCode = 1;
-}
+});

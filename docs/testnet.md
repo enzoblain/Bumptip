@@ -29,9 +29,11 @@ A simulation refuses these calls first, and wallets stop there: nothing would be
 2. the network runs the transaction, and the contract stops it: not a lack of fee or resources, which the demo takes from the genuine claim;
 3. the error in the transaction's log is the expected one, when the server gives logs, as the default one does.
 
+The explorer shows "Failed" and the arguments, **not the reason**: it is only in the Stellar server's log, which the demo reads and prints next to each link. Servers keep that log for about 7 days.
+
 ### When testnet is busy
 
-Requests to friendbot, npm and the Stellar server are tried again a few times, with longer and longer pauses. Once a payment was sent, it is followed to its end and never replaced by another one. `STELLAR_RPC_URL` selects another testnet server.
+Requests to friendbot, npm and the Stellar server are tried again a few times, with longer and longer pauses, and a busy server is never taken for a missing account. Once a transaction was sent, it is followed to its end and never replaced by another one. If the demo stops, it lists the transactions already sent. Times come from the network, so a wrong clock on your computer does not matter. `STELLAR_RPC_URL` selects another testnet server.
 
 Every run uses new package names: anyone could claim a known one with the fake key. The money of the second package stays in the test contract.
 

@@ -9,6 +9,7 @@ import {
   Asset,
   TransactionBuilder,
 } from "@stellar/stellar-sdk/base";
+import { toHex } from "../../cli/src/core/bytes.ts";
 import { NETWORK } from "../../cli/src/core/deployments.ts";
 import { keypairSigner } from "../../cli/src/signer.ts";
 import { readReason, Testnet } from "./client.ts";
@@ -50,10 +51,28 @@ test("sends the very same transaction again when the server is busy or lost", as
   assert.equal(new Set(sent).size, 1);
 });
 
-test("asks for the result when a refusal follows a lost answer", async (t) => {
+test("asks for the result whatever follows a lost answer", async (t) => {
   // The first attempt used the sequence number, so the second one is refused.
-  const { testnet } = await serve(t, [null, "ERROR"]);
-  assert.equal((await testnet.submit(signer, transaction)).passed, true);
+  for (const statuses of [
+    [null, "ERROR"],
+    [null, "TRY_AGAIN_LATER", "TRY_AGAIN_LATER"],
+    [null, null, null],
+  ]) {
+    const { testnet } = await serve(t, statuses);
+    assert.equal((await testnet.submit(signer, transaction)).passed, true);
+  }
+});
+
+test("says that a transaction was sent, with its hash, when its result does not come", async (t) => {
+  const unknown = new RegExp(`${toHex(transaction.hash())} was sent, but its result is unknown`);
+  for (const poll of [
+    async () => ({ status: "NOT_FOUND" }) as never,
+    async () => Promise.reject(new Error("lost")),
+  ]) {
+    const { testnet } = await serve(t, ["PENDING"]);
+    testnet.server.pollTransaction = poll;
+    await assert.rejects(testnet.submit(signer, transaction), unknown);
+  }
 });
 
 test("stops after a refusal, and after its last attempt", async (t) => {
@@ -70,4 +89,12 @@ test("reads the first error of a transaction's log", () => {
   assert.equal(readReason(log({ crypto: "invalid_input" })), "Crypto, InvalidInput");
   assert.equal(readReason(log({ contract: 8808 })), "Contract, #8808");
   assert.equal(readReason("[]"), null);
+});
+
+test("refuses a server of another network", async () => {
+  const testnet = new Testnet("http://127.0.0.1:1", []);
+  testnet.server.getNetwork = async () => ({ passphrase: "Public" }) as never;
+  await assert.rejects(testnet.requireTestnet(), /not a testnet one/);
+  testnet.server.getNetwork = async () => ({ passphrase: NETWORK.passphrase }) as never;
+  await testnet.requireTestnet();
 });

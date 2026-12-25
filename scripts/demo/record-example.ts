@@ -14,29 +14,28 @@ import { Keypair } from "@stellar/stellar-sdk/base";
 import { TEST_DEPLOYMENT, TOKENS } from "../../cli/src/core/deployments.ts";
 import { Escrow } from "../../cli/src/core/escrow.ts";
 import { retry } from "../../cli/src/core/retry.ts";
-import { readRpcUrl } from "../../cli/src/rpc-url.ts";
 import { createAccount } from "../testnet/accounts.ts";
 import { sendOnce, waitForLedger } from "../testnet/follow.ts";
+import { runScript } from "../testnet/script.ts";
 import { publishTestClaim } from "./claims.ts";
 
 const NAME = "bumptip-recorded-claim";
 const FILE = join(import.meta.dirname, "../../contracts/recorded-claim.json");
 const XLM = TOKENS.find(({ symbol }) => symbol === "XLM")!.contractId;
 
-const escrow = new Escrow(TEST_DEPLOYMENT.contractId, readRpcUrl(process.env));
-
-async function main(): Promise<void> {
+await runScript(async (rpcUrl, sent) => {
+  const escrow = new Escrow(TEST_DEPLOYMENT.contractId, rpcUrl);
   if (await retry(() => escrow.getClaim(NAME))) {
     throw new Error(`${NAME} is already claimed on this contract, for good`);
   }
   const signer = await createAccount(escrow);
   const payout = Keypair.random().publicKey();
   const proof = await publishTestClaim(NAME, { sequence: Number.MAX_SAFE_INTEGER, address: payout });
-  await sendOnce(escrow, () => escrow.fund(signer, XLM, [{ package: NAME, amount: 50_000_000n }]));
-  await sendOnce(escrow, () => escrow.claim(signer, proof));
+  sent.push(await sendOnce(escrow, () => escrow.fund(signer, XLM, [{ package: NAME, amount: 50_000_000n }])));
+  sent.push(await sendOnce(escrow, () => escrow.claim(signer, proof)));
   const claim = (await retry(() => escrow.getClaim(NAME)))!;
   await waitForLedger(escrow, claim.releaseAt);
-  await sendOnce(escrow, () => escrow.release(signer, NAME, XLM));
+  sent.push(await sendOnce(escrow, () => escrow.release(signer, NAME, XLM)));
 
   const { events } = await retry(() => escrow.history(NAME));
   if (events.map(({ type }) => type).join() !== "released,claimed,funded") {
@@ -59,11 +58,4 @@ async function main(): Promise<void> {
   const text = JSON.stringify(recorded, (_, value) => (typeof value === "bigint" ? String(value) : value), 2);
   writeFileSync(FILE, `${text}\n`);
   console.log(`Wrote ${FILE}`);
-}
-
-try {
-  await main();
-} catch (error) {
-  console.error(`Error: ${(error as Error).message}`);
-  process.exitCode = 1;
-}
+});

@@ -20,15 +20,19 @@ export async function createAccount(
   delays: readonly number[] = [2000, 5000, 10_000, 20_000],
 ): Promise<Signer> {
   const signer = keypairSigner(Keypair.random());
+  let funded = false;
   await retry(async () => {
-    const funded = await request(`${FRIENDBOT}/?addr=${signer.address}`).then(
+    funded ||= await request(`${FRIENDBOT}/?addr=${signer.address}`).then(
       ({ ok }) => ok,
       () => false,
     );
-    // Friendbot refuses an account it already funded: its answer may have been lost.
-    if (!funded && !(await escrow.accountExists(signer.address))) {
+    // Asked in every case: friendbot refuses an account it already funded, whose
+    // answer may have been lost, and the Stellar server can be a ledger late.
+    if (!(await escrow.accountExists(signer.address))) {
       throw new ConnectionError(
-        "Friendbot, the service that hands out testnet money, did not fund an account. Try again in a minute.",
+        funded
+          ? "Friendbot funded an account that the Stellar server does not show. Try again in a minute."
+          : "Friendbot, the service that hands out testnet money, did not fund an account. Try again in a minute.",
       );
     }
   }, delays);

@@ -16,7 +16,7 @@ import {
   TOKENS,
   transactionUrl,
 } from "../../cli/src/core/deployments.ts";
-import { Escrow, type ClaimProof } from "../../cli/src/core/escrow.ts";
+import { Escrow, type ClaimProof, type Receipt, type Signer } from "../../cli/src/core/escrow.ts";
 import { formatAmount, formatDuration } from "../../cli/src/core/format.ts";
 import {
   fetchPackage,
@@ -28,10 +28,10 @@ import {
 import { retry } from "../../cli/src/core/retry.ts";
 import { proveVersion } from "../../cli/src/core/signature.ts";
 import { UserError } from "../../cli/src/core/user-error.ts";
-import { readRpcUrl } from "../../cli/src/rpc-url.ts";
 import { createAccount } from "../testnet/accounts.ts";
 import { Testnet, type Resources } from "../testnet/client.ts";
 import { sendOnce, waitForLedger } from "../testnet/follow.ts";
+import { runScript } from "../testnet/script.ts";
 import { claimOperation, failsWith, formatTable, newPackageName, publishTestClaim } from "./claims.ts";
 
 const XLM = TOKENS.find(({ symbol }) => symbol === "XLM")!;
@@ -56,14 +56,13 @@ function expect(condition: boolean, expectation: string): void {
   if (!condition) throw new UserError(`Expected, but not observed: ${expectation}`);
 }
 
-const rpcUrl = readRpcUrl(process.env);
-const testnet = new Testnet(rpcUrl);
-const npmEscrow = new Escrow(NPM_DEPLOYMENT.contractId, rpcUrl);
-const escrow = new Escrow(TEST_DEPLOYMENT.contractId, rpcUrl);
-const balance = (name: string) => retry(() => escrow.balance(name, XLM.contractId));
-
 /** REAL npm data: the registry's signature on a public package, off chain then in a contract. */
-async function checkRealSignature(courier: Awaited<ReturnType<typeof createAccount>>): Promise<void> {
+async function checkRealSignature(
+  testnet: Testnet,
+  npmEscrow: Escrow,
+  courier: Signer,
+  sent: string[],
+): Promise<void> {
   const label = `${REAL_PACKAGE.name}@${REAL_PACKAGE.version}`;
   say(`REAL npm signature: ${label}, from ${NPM_REGISTRY.url}`);
   const [found, keys, trusted] = await Promise.all([
@@ -87,11 +86,21 @@ async function checkRealSignature(courier: Awaited<ReturnType<typeof createAccou
   const prepared = await testnet.simulate(courier.address, call);
   if (prepared.error !== null) throw new UserError(`A contract refused npm's signature on ${label}.`);
   const { hash, passed } = await testnet.submit(courier, prepared.transaction);
+  sent.push(hash);
   expect(passed, "a contract accepts npm's real signature");
   record("Check npm's real signature", "Accepted", hash);
 }
 
-async function main(): Promise<void> {
+await runScript(async (rpcUrl, sent) => {
+  const testnet = new Testnet(rpcUrl);
+  const escrow = new Escrow(TEST_DEPLOYMENT.contractId, rpcUrl);
+  const balance = (name: string) => retry(() => escrow.balance(name, XLM.contractId));
+  const send = async (call: () => Promise<Receipt<unknown>>) => {
+    const hash = await sendOnce(escrow, call);
+    sent.push(hash);
+    return hash;
+  };
+
   say("Creating two throwaway accounts, funded with play money by friendbot");
   const [payer, courier] = await Promise.all([createAccount(escrow), createAccount(escrow)]);
   // Only its address is kept: the author needs no account and signs nothing.
@@ -101,14 +110,14 @@ async function main(): Promise<void> {
   say(`  courier ${courier.address}, who submits transactions and could be anyone`);
   say(`  author  ${author}, which does not exist on testnet yet`);
 
-  await checkRealSignature(courier);
+  await checkRealSignature(testnet, new Escrow(NPM_DEPLOYMENT.contractId, rpcUrl), courier, sent);
 
   say("TEST DATA from here on: npm has never signed a claim, so a FAKE registry key signs these");
   const paid = newPackageName("paid");
   const target = newPackageName("target");
   say(`Paying ${formatAmount(PAID, XLM)} to each of ${paid} and ${target}`);
   const payments = [paid, target].map((name) => ({ package: name, amount: PAID }));
-  const funded = await sendOnce(escrow, () => escrow.fund(payer, XLM.contractId, payments));
+  const funded = await send(() => escrow.fund(payer, XLM.contractId, payments));
   expect((await balance(paid)) === PAID && (await balance(target)) === PAID, "both packages hold the money");
   record("Pay two packages", "Accepted", funded);
 
@@ -124,6 +133,7 @@ async function main(): Promise<void> {
     const { error } = await testnet.simulate(courier.address, operation);
     expect(failsWith(error, reason), `${step}: refused with Error(${reason})`);
     const outcome = await testnet.submit(courier, await testnet.build(courier.address, operation, resources));
+    sent.push(outcome.hash);
     expect(!outcome.passed && outcome.trapped, `${step}: stopped by the contract`);
     // Some servers keep no log: the simulation above then gives the reason alone.
     expect(outcome.reason === null || outcome.reason === reason, `${step}: recorded with Error(${reason})`);
@@ -135,7 +145,7 @@ async function main(): Promise<void> {
   expect((await retry(() => escrow.getClaim(paid))) === null, "nobody has claimed yet");
 
   say("The author's claim, submitted by the courier");
-  const claimed = await sendOnce(escrow, () => escrow.claim(courier, claim));
+  const claimed = await send(() => escrow.claim(courier, claim));
   const standing = await retry(() => escrow.getClaim(paid));
   if (standing?.payout !== author) throw new UserError("The claim does not pay the author.");
   record("Claim one of them", "Accepted", claimed);
@@ -145,7 +155,7 @@ async function main(): Promise<void> {
 
   say(`Waiting for the public delay, ${formatDuration(TEST_DEPLOYMENT.claimDelay)} on the test contract`);
   await waitForLedger(escrow, standing.releaseAt);
-  const released = await sendOnce(escrow, () => escrow.release(courier, paid, XLM.contractId));
+  const released = await send(() => escrow.release(courier, paid, XLM.contractId));
   const received = await retry(() => escrow.tokenBalance(author, XLM.contractId));
   expect(received === PAID && (await balance(paid)) === 0n, "the author received everything");
   record(`Send ${formatAmount(PAID, XLM)} to its author`, "Accepted", released);
@@ -155,15 +165,12 @@ async function main(): Promise<void> {
   console.log("\nEverything happened as expected. Every transaction can be opened, refused ones included:\n");
   console.log(formatTable(links.map(({ step, result, hash }) => [step, result, transactionUrl(hash)])));
   console.log(`
+The explorer shows a refused transaction as "Failed", without the reason. It is in the Stellar server's log:
+  ${BAD_SIGNATURE}: the signature does not cover this package name and this address
+  ${STALE_CLAIM}: a claim with this number or a larger one exists (StaleClaim)
+
 Real:       npm's signature on ${REAL_PACKAGE.name}@${REAL_PACKAGE.version}, the first transaction; the network and every transaction.
 Test data:  the two packages and their claim, signed with a FAKE key that anyone can use, on a separate contract.
 Not tested: whether npm accepts and signs a claim version. See docs/npm-spike.md.
 Done in ${formatDuration(Math.round((Date.now() - started) / 1000))}.`);
-}
-
-try {
-  await main();
-} catch (error) {
-  console.error(`\nThe demo stopped: ${error instanceof UserError ? error.message : `unexpected error, ${(error as Error).message}`}`);
-  process.exitCode = 1;
-}
+});
