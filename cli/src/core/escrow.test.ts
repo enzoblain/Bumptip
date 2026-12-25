@@ -116,6 +116,22 @@ test("sends the same transaction again only when the server turned it away", asy
   }
 });
 
+test("recognises a transaction that ended, even long after it expired", async (t) => {
+  const envelope = new TransactionBuilder(new Account(ACCOUNT, "1"), {
+    fee: "100",
+    networkPassphrase: NETWORK.passphrase,
+  })
+    .setTimeout(60)
+    .build()
+    .toXDR();
+  for (const validUntil of [NOW + 60, NOW - DAY, NOW - 11 * DAY]) {
+    const passed = await serve(t, { getTransaction: ended(envelope, nativeToScVal(null)) });
+    assert.equal(await passed.escrow.findOutcome(HASH, validUntil), "passed");
+    const failed = await serve(t, { getTransaction: ended(envelope, null) });
+    assert.equal(await failed.escrow.findOutcome(HASH, validUntil), "failed");
+  }
+});
+
 test("only calls a missing transaction expired while the server would know it", async (t) => {
   const now = NOW;
   const outcome = async (validUntil: number, keptSince: number) => {
@@ -173,6 +189,24 @@ test("returns what the contract returned, or says that the transaction failed", 
     (error) => !(error instanceof UnconfirmedError) && /[0-9a-f]{64} failed/.test(String(error)),
   );
   assert.equal(failed.sent.length, 1);
+});
+
+test("does not know the result when the server never shows the transaction", async (t) => {
+  // The SDK waits a second between two questions: 40 of them would take too long here.
+  const wait = globalThis.setTimeout;
+  t.mock.method(globalThis, "setTimeout", (done: () => void) => wait(done, 0));
+  const { escrow, asked, sent } = await serve(t, taken(() => NOT_FOUND), [], [0, 0]);
+  let announced: SignedTransaction | undefined;
+  await assert.rejects(
+    fund(escrow, (transaction) => void (announced = transaction)),
+    (error) =>
+      error instanceof UnconfirmedError &&
+      error.hash === announced?.hash &&
+      error.validUntil === announced.validUntil &&
+      /is not confirmed yet/.test(error.message),
+  );
+  assert.equal(sent.length, 1);
+  assert.equal(asked.slice(asked.indexOf("sendTransaction") + 1).length, 40);
 });
 
 test("does not know the result when the connection drops after the server took it", async (t) => {
