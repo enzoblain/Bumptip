@@ -7,7 +7,9 @@ import {
   parseClaimVersion,
 } from "./core/claim-version.ts";
 import { TOKENS, transactionUrl } from "./core/deployments.ts";
-import type { Escrow, Signer, StandingClaim } from "./core/escrow.ts";
+import type { StandingClaim } from "./core/contract-values.ts";
+import type { Escrow } from "./core/escrow.ts";
+import type { Signer } from "./core/signer.ts";
 import { parsePackageSpec, type PackageSpec } from "./core/package-spec.ts";
 import {
   fetchPackage,

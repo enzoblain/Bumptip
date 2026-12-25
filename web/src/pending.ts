@@ -1,4 +1,4 @@
-import type { SignedTransaction } from "../../cli/src/core/escrow.ts";
+import type { SignedTransaction } from "../../cli/src/core/signer.ts";
 import { UserError } from "../../cli/src/core/user-error.ts";
 
 /** A signed payment whose result was not shown to the visitor yet. */

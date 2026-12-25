@@ -1,9 +1,10 @@
 import { randomBytes } from "node:crypto";
-import { Contract, nativeToScVal, type xdr } from "@stellar/stellar-sdk/base";
+import { Contract, type xdr } from "@stellar/stellar-sdk/base";
 import { toHex } from "../../cli/src/core/bytes.ts";
 import { CLAIM_TAG, formatClaimVersion, type Claim } from "../../cli/src/core/claim-version.ts";
+import { claimArguments, type ClaimProof } from "../../cli/src/core/contract-values.ts";
 import { TEST_DEPLOYMENT } from "../../cli/src/core/deployments.ts";
-import type { ClaimProof } from "../../cli/src/core/escrow.ts";
+import { firstError } from "../../cli/src/core/escrow-errors.ts";
 import { fetchPackage, fetchRegistryKeys, readVersion } from "../../cli/src/core/registry.ts";
 import { proveVersion } from "../../cli/src/core/signature.ts";
 import { answer, emptyRegistry, publish, TEST_REGISTRY } from "../../cli/test-registry/registry.ts";
@@ -29,20 +30,12 @@ export async function publishTestClaim(name: string, claim: Claim): Promise<Clai
 
 /** The same call as `Escrow.claim`, to send even though it must fail. */
 export function claimOperation(proof: ClaimProof): xdr.Operation {
-  const text = (value: string) => nativeToScVal(value, { type: "string" });
-  return new Contract(TEST_DEPLOYMENT.contractId).call(
-    "claim",
-    text(proof.package),
-    text(proof.version),
-    text(proof.integrity),
-    nativeToScVal(proof.signature),
-  );
+  return new Contract(TEST_DEPLOYMENT.contractId).call("claim", ...claimArguments(proof));
 }
 
 /** Tells whether a simulation stopped for the expected reason, such as `Contract, #8808`. */
 export function failsWith(failure: string | null, reason: string): boolean {
-  // The first error is the one the caller gets; the log repeats inner ones after it.
-  return /Error\((\w+, #?\w+)\)/.exec(failure ?? "")?.[1] === reason;
+  return failure !== null && firstError(failure) === reason;
 }
 
 /** Aligns rows in columns. */

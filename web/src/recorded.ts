@@ -1,6 +1,7 @@
 import recorded from "../../contracts/recorded-claim.json" with { type: "json" };
 import { TOKENS } from "../../cli/src/core/deployments.ts";
-import type { PackageEvent, StandingClaim } from "../../cli/src/core/escrow.ts";
+import type { StandingClaim } from "../../cli/src/core/contract-values.ts";
+import type { PackageEvent } from "../../cli/src/core/history.ts";
 
 /**
  * TEST DATA: a claim that went through every step, on the test contract.

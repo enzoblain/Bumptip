@@ -8,7 +8,7 @@ import { writeClaimFolder } from "./claim-folder.ts";
 import { claim, release, verify, type Context } from "./commands.ts";
 import { fromHex } from "./core/bytes.ts";
 import { TEST_DEPLOYMENT, TOKENS } from "./core/deployments.ts";
-import type { ClaimProof, StandingClaim } from "./core/escrow.ts";
+import type { ClaimProof, StandingClaim } from "./core/contract-values.ts";
 import { UserError } from "./core/user-error.ts";
 import { TEST } from "./mode.ts";
 

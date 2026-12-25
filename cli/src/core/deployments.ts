@@ -24,6 +24,9 @@ export const NETWORK = deployments.network;
 /** Tokens looked for when money is counted or released. */
 export const TOKENS: Token[] = deployments.tokens;
 
+/** The token every account has, and the one network fees are paid in. */
+export const XLM: Token = TOKENS.find(({ symbol }) => symbol === "XLM")!;
+
 /** The contract that only accepts npm's real signatures. */
 export const NPM_DEPLOYMENT: Deployment = deployments.contracts.npm;
 
@@ -36,4 +39,9 @@ export const SIGNATURE_CHECK = deployments.signatureCheck;
 /** Returns the public page of a transaction. */
 export function transactionUrl(hash: string): string {
   return `${NETWORK.explorerUrl}/tx/${hash}`;
+}
+
+/** Returns the address that creates a testnet account and gives it play money. */
+export function friendbotUrl(address: string): string {
+  return `https://friendbot.stellar.org/?addr=${address}`;
 }

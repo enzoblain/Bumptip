@@ -1,6 +1,7 @@
 import { transactionUrl } from "../../cli/src/core/deployments.ts";
-import type { Escrow, Receipt } from "../../cli/src/core/escrow.ts";
+import type { Escrow } from "../../cli/src/core/escrow.ts";
 import { retry } from "../../cli/src/core/retry.ts";
+import type { Receipt } from "../../cli/src/core/transactions.ts";
 import { UnconfirmedError, UserError } from "../../cli/src/core/user-error.ts";
 
 /** In milliseconds. Waits before a busy server is asked again. */

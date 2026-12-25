@@ -17,7 +17,8 @@ import {
   type Answers,
 } from "../../test/stellar-server.ts";
 import { NETWORK, TEST_DEPLOYMENT, TOKENS } from "./deployments.ts";
-import { Escrow, type SignedTransaction } from "./escrow.ts";
+import { Escrow } from "./escrow.ts";
+import type { SignedTransaction } from "./signer.ts";
 import { ConnectionError, UnconfirmedError, UserError } from "./user-error.ts";
 
 const HASH = "a".repeat(64);

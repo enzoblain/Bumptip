@@ -1,4 +1,4 @@
-import type { Deployment } from "../../../cli/src/core/deployments.ts";
+import { XLM, type Deployment } from "../../../cli/src/core/deployments.ts";
 import { formatAmount } from "../../../cli/src/core/format.ts";
 import {
   FocusedHeading,
@@ -8,7 +8,6 @@ import {
   Time,
   TransactionProgress,
 } from "../components.tsx";
-import { XLM } from "../payment.ts";
 import type { Review } from "../review.ts";
 import { countPackages, Rounding } from "./split.tsx";
 import type { PaymentFlow } from "./use-payment.ts";

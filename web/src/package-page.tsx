@@ -1,7 +1,8 @@
 import type { ComponentChildren } from "preact";
 import { useEffect } from "preact/hooks";
 import { TOKENS, type Token } from "../../cli/src/core/deployments.ts";
-import type { Deposit, History, PackageEvent, StandingClaim } from "../../cli/src/core/escrow.ts";
+import type { Deposit, StandingClaim } from "../../cli/src/core/contract-values.ts";
+import type { History, PackageEvent } from "../../cli/src/core/history.ts";
 import { bumptipCommand, formatAmount, formatDuration } from "../../cli/src/core/format.ts";
 import { retry } from "../../cli/src/core/retry.ts";
 import { isSignedWith } from "../../cli/src/core/signature.ts";

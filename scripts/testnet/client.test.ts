@@ -13,7 +13,7 @@ import {
 import { toHex } from "../../cli/src/core/bytes.ts";
 import { NETWORK } from "../../cli/src/core/deployments.ts";
 import { ACCOUNT, NOW, READY, startStellarServer } from "../../cli/test/stellar-server.ts";
-import { keypairSigner } from "../../cli/src/signer.ts";
+import { keypairSigner } from "../../cli/src/core/signer.ts";
 import { readReason, Testnet } from "./client.ts";
 
 const signer = keypairSigner(Keypair.random());

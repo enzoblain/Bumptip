@@ -2,7 +2,7 @@ import "../test/dom.ts";
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import { cleanup, fireEvent, screen } from "@testing-library/preact";
-import { TOKENS } from "../../cli/src/core/deployments.ts";
+import { XLM } from "../../cli/src/core/deployments.ts";
 import {
   BOB,
   HASH,
@@ -16,7 +16,6 @@ import {
 } from "../test/stubs.tsx";
 import { PackagePage } from "./package-page.tsx";
 
-const XLM = TOKENS.find(({ symbol }) => symbol === "XLM")!;
 const AMOUNT = 5_0000000n;
 /** The page must not need a press on "Refresh", only the time that passes: longer than its clock's step. */
 const SOON = { timeout: 4000 };

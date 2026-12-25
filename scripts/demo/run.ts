@@ -9,14 +9,15 @@
  */
 import { Contract, Keypair, nativeToScVal } from "@stellar/stellar-sdk/base";
 import { toHex } from "../../cli/src/core/bytes.ts";
+import type { ClaimProof } from "../../cli/src/core/contract-values.ts";
 import {
   NPM_DEPLOYMENT,
   SIGNATURE_CHECK,
   TEST_DEPLOYMENT,
-  TOKENS,
   transactionUrl,
+  XLM,
 } from "../../cli/src/core/deployments.ts";
-import { Escrow, type ClaimProof, type Receipt, type Signer } from "../../cli/src/core/escrow.ts";
+import { Escrow } from "../../cli/src/core/escrow.ts";
 import { formatAmount, formatDuration } from "../../cli/src/core/format.ts";
 import {
   fetchPackage,
@@ -27,14 +28,15 @@ import {
 } from "../../cli/src/core/registry.ts";
 import { retry } from "../../cli/src/core/retry.ts";
 import { proveVersion } from "../../cli/src/core/signature.ts";
+import type { Signer } from "../../cli/src/core/signer.ts";
+import type { Receipt, Resources } from "../../cli/src/core/transactions.ts";
 import { UserError } from "../../cli/src/core/user-error.ts";
 import { createAccount } from "../testnet/accounts.ts";
-import { Testnet, type Resources } from "../testnet/client.ts";
+import { Testnet } from "../testnet/client.ts";
 import { DELAYS, sendOnce, waitForLedger } from "../testnet/follow.ts";
 import { runScript } from "../testnet/script.ts";
 import { claimOperation, failsWith, formatTable, newPackageName, publishTestClaim } from "./claims.ts";
 
-const XLM = TOKENS.find(({ symbol }) => symbol === "XLM")!;
 const PAID = 50_000_000n;
 const REAL_PACKAGE = { name: "express", version: "5.3.0" };
 const BAD_SIGNATURE = "Crypto, InvalidInput";

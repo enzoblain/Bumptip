@@ -27,12 +27,3 @@ export async function readLedgerTime(server: Server): Promise<number> {
   const { latestLedgerCloseTime } = await server.getTransaction("0".repeat(64));
   return Number(latestLedgerCloseTime);
 }
-
-/**
- * Tells whether a failed request was turned away for coming too often (429),
- * before the server looked at it. Any other failure may hide a request that
- * was taken: only its answer was lost.
- */
-export function wasTurnedAway(error: unknown): boolean {
-  return (error as { response?: { status?: unknown } } | null)?.response?.status === 429;
-}
