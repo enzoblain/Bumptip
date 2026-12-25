@@ -38,6 +38,8 @@ typechain-types/
 broadcast/*/31337/
 .anchor/
 test-ledger/
+# Written by every soroban-sdk test run
+test_snapshots/
 .aptos/
 .sui/
 

@@ -7,11 +7,11 @@
     "node": ">=22.18"
   },
   "scripts": {
-    "build": "stellar contract build",
+    "build": "cd soroban && stellar contract build",
     "typecheck": "tsc",
     "test": "npm run test:scripts && npm run test:contracts",
     "test:scripts": "node --test \"scripts/**/*.test.ts\"",
-    "test:contracts": "cargo test",
+    "test:contracts": "cd soroban && cargo test",
     "spike:build": "node scripts/npm-spike/build.ts",
     "spike:check": "node scripts/npm-spike/check.ts"
   },

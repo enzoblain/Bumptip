@@ -23,7 +23,7 @@ _Architecture overview and diagram to be added as the project is built._
 
 ## Built with Stellar
 
-- **Soroban**: [`contracts/escrow`](contracts/escrow/src/lib.rs) verifies the npm registry's P-256 signature with the host function `secp256r1_verify`.
+- **Soroban**: [`soroban/`](soroban/src/lib.rs) verifies the npm registry's P-256 signature with the host function `secp256r1_verify`.
 
 ## Getting started
 
@@ -59,7 +59,8 @@ npm test
 ## Project structure
 
 ```
-contracts/escrow/   Soroban contract; for now, the npm signature check
+soroban/            Soroban contract; for now, the npm signature check
+contracts/          Example data that the contract and the scripts are both tested on
 scripts/npm-spike/  npm test package, and registry signature check
 web/                Hosting settings of the future web app
 docs/               Roadmap, npm spike and contributor rules

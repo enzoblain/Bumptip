@@ -1,0 +1,30 @@
+{
+  "description": "Real npm registry data for express@5.3.0, and the arguments the escrow contract takes for it. Hex, except in `published` and `registryKey`, which keep the registry's own format. `highSSignature` is the same signature with s replaced by n - s: valid ECDSA, refused by Soroban.",
+  "published": {
+    "name": "express",
+    "version": "5.3.0",
+    "integrity": "sha512-qCqy1xSoaugxOD4IVHb1ZWdkvCF2W3aE2okKouWj8VwJ+ztskSiXoBnCSJqfKT+cVPJhuJqe9YLbY425+Zh00g==",
+    "tarball": "https://registry.npmjs.org/express/-/express-5.3.0.tgz",
+    "publishedAt": "2026-10-09T12:56:54.505Z",
+    "signatures": [
+      {
+        "keyid": "SHA256:DhQ8wR5APBvFHLF/+Tc+AYvPOdTpcIDqOhxsBHRwC7U",
+        "sig": "MEQCICHxm5Q3ouMkRSvPzBL4cd1e1inNV4jvmEskclN0pLl5AiAA2D5Tc8x4V1F3mmyvA+cVgJs6yQiGwONT44JG+yX29A=="
+      }
+    ],
+    "distTags": {
+      "latest": "5.3.0"
+    }
+  },
+  "registryKey": {
+    "keyid": "SHA256:DhQ8wR5APBvFHLF/+Tc+AYvPOdTpcIDqOhxsBHRwC7U",
+    "key": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEY6Ya7W++7aUPzvMTrezH6Ycx3c+HOKYCcNGybJZSCJq/fd7Qa8uuAKtdIkUQtQiEKERhAmE5lMMJhP8OkDOa2g==",
+    "expires": null
+  },
+  "contract": {
+    "publicKey": "0463a61aed6fbeeda50fcef313adecc7e98731ddcf8738a60270d1b26c9652089abf7dded06bcbae00ab5d224510b5088428446102613994c30984ff0e90339ada",
+    "message": "6578707265737340352e332e303a7368613531322d714371793178536f617567784f443449564862315a57646b7643463257336145326f6b4b6f75576a3856774a2b7a74736b5369586f426e43534a71664b542b6356504a68754a716539594c62593432352b5a683030673d3d",
+    "signature": "21f19b9437a2e324452bcfcc12f871dd5ed629cd5788ef984b24725374a4b97900d83e5373cc785751779a6caf03e715809b3ac90886c0e353e38246fb25f6f4",
+    "highSSignature": "21f19b9437a2e324452bcfcc12f871dd5ed629cd5788ef984b24725374a4b979ff27c1ab8c3387a9ae88659350fc18ea3c4bbfe49e90dda19fd6487c013d2e5d"
+  }
+}

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import {
   derToRaw,
@@ -9,33 +10,21 @@ import {
   type RegistryKey,
 } from "./registry.ts";
 
-// Real answers of the npm registry, so that the tests run offline.
-const KEY: RegistryKey = {
-  keyid: "SHA256:DhQ8wR5APBvFHLF/+Tc+AYvPOdTpcIDqOhxsBHRwC7U",
-  key: "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEY6Ya7W++7aUPzvMTrezH6Ycx3c+HOKYCcNGybJZSCJq/fd7Qa8uuAKtdIkUQtQiEKERhAmE5lMMJhP8OkDOa2g==",
-  expires: null,
+// Shared with the contract's tests, so that both sides agree on the format.
+const FIXTURE = JSON.parse(
+  readFileSync(new URL("../../contracts/npm-signature.json", import.meta.url), "utf8"),
+) as {
+  published: PublishedVersion;
+  registryKey: RegistryKey;
+  contract: Record<"publicKey" | "message" | "signature" | "highSSignature", string>;
 };
-const EXPRESS: PublishedVersion = {
-  name: "express",
-  version: "5.3.0",
-  integrity:
-    "sha512-qCqy1xSoaugxOD4IVHb1ZWdkvCF2W3aE2okKouWj8VwJ+ztskSiXoBnCSJqfKT+cVPJhuJqe9YLbY425+Zh00g==",
-  tarball: "https://registry.npmjs.org/express/-/express-5.3.0.tgz",
-  publishedAt: "2026-10-09T12:56:54.505Z",
-  signatures: [
-    {
-      keyid: KEY.keyid,
-      sig: "MEQCICHxm5Q3ouMkRSvPzBL4cd1e1inNV4jvmEskclN0pLl5AiAA2D5Tc8x4V1F3mmyvA+cVgJs6yQiGwONT44JG+yX29A==",
-    },
-  ],
-  distTags: { latest: "5.3.0" },
-};
-const HIGH_S = "ff27c1ab8c3387a9ae88659350fc18ea3c4bbfe49e90dda19fd6487c013d2e5d";
+const { published: EXPRESS, registryKey: KEY, contract: EXPECTED } = FIXTURE;
 
 test("proves a version npm signed", () => {
   const proof = proveVersion(EXPRESS, [KEY]);
-  assert.equal(proof.publicKey.length, 65);
-  assert.equal(proof.signature.length, 64);
+  assert.equal(proof.publicKey.toString("hex"), EXPECTED.publicKey);
+  assert.equal(proof.message.toString("hex"), EXPECTED.message);
+  assert.equal(proof.signature.toString("hex"), EXPECTED.signature);
   assert.ok(isValidProof(proof));
 });
 
@@ -55,7 +44,7 @@ test("refuses a key that is unknown or had expired at publication", () => {
 
 test("normalizes a high-S signature to the form Soroban accepts", () => {
   const { signature } = proveVersion(EXPRESS, [KEY]);
-  const highS = Buffer.concat([signature.subarray(0, 32), Buffer.from(HIGH_S, "hex")]);
+  const highS = Buffer.from(EXPECTED.highSSignature, "hex");
   assert.deepEqual(toLowS(highS), signature);
   assert.deepEqual(toLowS(signature), signature);
 });
