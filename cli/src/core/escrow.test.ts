@@ -194,7 +194,9 @@ test("returns what the contract returned, or says that the transaction failed", 
 test("does not know the result when the server never shows the transaction", async (t) => {
   // The SDK waits a second between two questions: 40 of them would take too long here.
   const wait = globalThis.setTimeout;
-  t.mock.method(globalThis, "setTimeout", (done: () => void) => wait(done, 0));
+  t.mock.method(globalThis, "setTimeout", (done: () => void, delay: number, ...rest: []) =>
+    wait(done, delay === 1000 ? 0 : delay, ...rest),
+  );
   const { escrow, asked, sent } = await serve(t, taken(() => NOT_FOUND), [], [0, 0]);
   let announced: SignedTransaction | undefined;
   await assert.rejects(
