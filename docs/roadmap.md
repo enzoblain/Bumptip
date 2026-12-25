@@ -28,16 +28,19 @@ Last updated: 2026-12-25. All times are Europe/Paris (UTC+1). Days are targets: 
 |---|------|------|------------|--------|-------|-----------|--------|
 | T2 | Escrow contract: fund, claim, delay, release, refund, npm key rotation (hard) | Dec 26 | T1 | `feat/escrow` | contracts/ | Unit tests cover a real npm signature, wrong name, altered address, replayed and older sequence, high-S signature, competing claim, expiry refund, scoped names | ⬜ |
 | T3 | CLI `bumptip claim` and `bumptip verify` | Dec 27 | T2 | `feat/cli` | cli/ | Claims the published test package on testnet from a clean clone | ⬜ |
-| T4 | Web app: fund from package.json, package status, claim timeline | Dec 27 | T2 | `feat/web` | web/ | A visitor funds a package.json on testnet with Freighter and follows a claim; unknown and private packages are skipped with a reason | ⬜ |
+| T4 | **UI** Web app: fund from package.json, package status, claim timeline | Dec 27 | T2 | `feat/web` | web/ | A visitor funds a package.json on testnet with Freighter and follows a claim; unknown and private packages are skipped with a reason | ⬜ |
 | T5 | Testnet deployment and one-command end-to-end demo (hard) | Dec 28 | T3, T4 | `feat/e2e` | scripts/, docs/ | `npm run demo` replays funding, claim and three refusals on testnet and prints transaction links | ⬜ |
 
 ## Assembly and submission
 | # | Task | When | Depends on | Branch | Files | Done when | Status |
 |---|------|------|------------|--------|-------|-----------|--------|
-| T6 | README, limits, evidence table, live link | Dec 28 | T5 | `docs/submission` | README.md, docs/ | Every claim in the README links to a file or a transaction; a clean clone runs with one command | ⬜ |
+| T6 | README, limits, evidence table, live link | Dec 28 | T5 | `docs/submission` | README.md, docs/ | Every claim in the README links to a file or a transaction; a clean clone runs with one command; a final `vectorlab-ux-skills:ux-audit` of every screen has no open finding | ⬜ |
 
 ## Crunch mode (from Dec 29, 09:00)
 - Only demo-path fixes on `hotfix/...` branches; merge freeze at 20:30; submission at 21:00.
+
+## Interface tasks
+Tasks marked **UI** follow [docs/agents/ui.md](agents/ui.md). Load these skills with the Skill tool before writing code: `vectorlab-ux-skills:defaults`, `vectorlab-ux-skills:anti-slop`, `ui-ux-behaves:ui-ux`, plus the ones listed there for the component. Load `vectorlab-ux-skills:page-patterns` before any new page. Run `vectorlab-ux-skills:ux-audit` before opening the pull request.
 
 ## Parallel-work rules
 - One task = one Claude Code session, in its own worktree.
