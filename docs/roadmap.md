@@ -24,12 +24,14 @@ Last updated: 2026-12-25. All times are Europe/Paris (UTC+1). Days are targets: 
 | T1 | Repository skeleton, CI, npm test package ready to publish and signature fetch script (hard) | Dec 25 | — | `feat/skeleton` | /, scripts/ | CI is green; `scripts/npm-spike` builds the test package and, once the user has published it, fetches and checks its registry signature. The go/no-go result is written in docs/npm-spike.md | ⬜ |
 
 ## Track A — build · enzoblain, single account
+Features, each merged into `main` when finished: `feature/claim` (T2, T3); `feature/app` (T4, T5). T1 and T6 go straight to `main`.
+
 | # | Task | When | Depends on | Branch | Files | Done when | Status |
 |---|------|------|------------|--------|-------|-----------|--------|
-| T2 | Escrow contract: fund, claim, delay, release, refund, npm key rotation (hard) | Dec 26 | T1 | `feat/escrow` | contracts/ | Unit tests cover a real npm signature, wrong name, altered address, replayed and older sequence, high-S signature, competing claim, expiry refund, scoped names | ⬜ |
-| T3 | CLI `bumptip claim` and `bumptip verify` | Dec 27 | T2 | `feat/cli` | cli/ | Claims the published test package on testnet from a clean clone | ⬜ |
-| T4 | **UI** Web app: fund from package.json, package status, claim timeline | Dec 27 | T2 | `feat/web` | web/ | A visitor funds a package.json on testnet with Freighter and follows a claim; unknown and private packages are skipped with a reason | ⬜ |
-| T5 | Testnet deployment and one-command end-to-end demo (hard) | Dec 28 | T3, T4 | `feat/e2e` | scripts/, docs/ | `npm run demo` replays funding, claim and three refusals on testnet and prints transaction links | ⬜ |
+| T2 | Escrow contract: fund, claim, delay, release, refund, npm key rotation (hard) | Dec 26 | T1 | `feat/claim-escrow` | soroban/ | Unit tests cover a real npm signature, wrong name, altered address, replayed and older sequence, high-S signature, competing claim, expiry refund, scoped names | ⬜ |
+| T3 | CLI `bumptip claim` and `bumptip verify` | Dec 27 | T2 | `feat/claim-cli` | cli/ | Claims the published test package on testnet from a clean clone | ⬜ |
+| T4 | **UI** Web app: fund from package.json, package status, claim timeline | Dec 27 | T2 | `feat/app-web` | web/ | A visitor funds a package.json on testnet with Freighter and follows a claim; unknown and private packages are skipped with a reason; UI skills from docs/agents/ui.md applied, ux-audit clean | ⬜ |
+| T5 | Testnet deployment and one-command end-to-end demo (hard) | Dec 28 | T3, T4 | `feat/app-e2e` | scripts/, docs/ | `npm run demo` replays funding, claim and three refusals on testnet and prints transaction links | ⬜ |
 
 ## Assembly and submission
 | # | Task | When | Depends on | Branch | Files | Done when | Status |
@@ -43,6 +45,8 @@ Last updated: 2026-12-25. All times are Europe/Paris (UTC+1). Days are targets: 
 Tasks marked **UI** follow [docs/agents/ui.md](agents/ui.md). Load these skills with the Skill tool before writing code: `vectorlab-ux-skills:defaults`, `vectorlab-ux-skills:anti-slop`, `ui-ux-behaves:ui-ux`, plus the ones listed there for the component. Load `vectorlab-ux-skills:page-patterns` before any new page. Run `vectorlab-ux-skills:ux-audit` before opening the pull request.
 
 ## Parallel-work rules
+- One root folder per component. Smart contracts live in `soroban/`; `contracts/` holds the example data exchanged between components, tested from both sides.
+- The task that creates a component adds its CI job in the same pull request and lists it in the `needs` of the final `ci` job.
 - One task = one Claude Code session, in its own worktree.
 - Two tasks run at the same time only if their files do not overlap.
 - Contract interfaces are fixed by the contract task; changing one afterwards means updating every task that depends on it first.
