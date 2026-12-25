@@ -47,7 +47,7 @@ Bumptip only works if the public npm registry accepts a version such as `0.0.0-s
    STELLAR_IDENTITY=<identity> npx --no bumptip claim bumptip-registry-test
    ```
 
-   This contract has the intended delay of 7 days: `npx --no bumptip release bumptip-registry-test` only works after it.
+   This contract has a testnet delay of 1 day: `npx --no bumptip release bumptip-registry-test` only works after it.
 
 ## Decision rule
 

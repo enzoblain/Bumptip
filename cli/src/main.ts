@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 /**
  * The `bumptip` command. Exits with 0 when the command did what was asked,
- * 1 when a check failed or something is still missing, 2 when misused.
+ * 1 when a check failed or something is still missing, 2 when an argument is
+ * missing or malformed.
  */
 import { parseArgs } from "node:util";
 import { claim, release, verify, type Context } from "./commands.ts";
 import { NETWORK } from "./core/deployments.ts";
 import { Escrow } from "./core/escrow.ts";
-import { UserError } from "./core/user-error.ts";
+import { UsageError, UserError } from "./core/user-error.ts";
 import { REAL, TEST } from "./mode.ts";
 import { loadSigner } from "./signer.ts";
 
@@ -74,7 +75,7 @@ async function main(): Promise<number> {
         ? `Error: ${error.message}`
         : `Unexpected error: ${error instanceof Error ? error.message : "unknown"}`,
     );
-    return 1;
+    return error instanceof UsageError ? 2 : 1;
   } finally {
     if (mode.warning) console.log(`\n${mode.warning}`);
   }

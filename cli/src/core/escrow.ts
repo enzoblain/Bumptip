@@ -9,8 +9,8 @@ import {
   type xdr,
 } from "@stellar/stellar-sdk/base";
 import { Api, assembleTransaction, Server } from "@stellar/stellar-sdk/rpc";
-import type { Bytes } from "./bytes.ts";
-import { NETWORK } from "./deployments.ts";
+import { toHex, type Bytes } from "./bytes.ts";
+import { NETWORK, transactionUrl } from "./deployments.ts";
 import { explainEscrowError } from "./escrow-errors.ts";
 import { UserError } from "./user-error.ts";
 
@@ -123,16 +123,22 @@ export class Escrow {
       NETWORK.passphrase,
     );
 
-    const { status, hash } = await this.#reach(() => this.#server.sendTransaction(signed));
+    // Known before sending: an answer that never comes does not mean a refusal.
+    const hash = toHex(signed.hash());
+    const lost = `The connection to ${this.#host} dropped after transaction ${hash} was sent, so it may have passed. Look at ${transactionUrl(hash)} before you try again.`;
+    const { status } = await this.#reach(() => this.#server.sendTransaction(signed), lost);
     if (status === "ERROR" || status === "TRY_AGAIN_LATER") {
       throw new UserError(
         `Testnet did not take the transaction (${status}). Nothing changed: try again in a minute.`,
       );
     }
-    const outcome = await this.#reach(() => this.#server.pollTransaction(hash, { attempts: 40 }));
+    const outcome = await this.#reach(
+      () => this.#server.pollTransaction(hash, { attempts: 40 }),
+      lost,
+    );
     if (outcome.status === Api.GetTransactionStatus.NOT_FOUND) {
       throw new UserError(
-        `Transaction ${hash} is not confirmed yet. Look at ${NETWORK.explorerUrl}/tx/${hash} before you try again.`,
+        `Transaction ${hash} is not confirmed yet. Look at ${transactionUrl(hash)} before you try again.`,
       );
     }
     if (outcome.status === Api.GetTransactionStatus.FAILED) {
@@ -185,13 +191,14 @@ export class Escrow {
   }
 
   /** The address of the server may hold an access key, so errors only name its host. */
-  async #reach<T>(request: () => Promise<T>): Promise<T> {
+  async #reach<T>(
+    request: () => Promise<T>,
+    failure = `Could not get an answer from the Stellar server ${this.#host}. Check your connection and try again.`,
+  ): Promise<T> {
     try {
       return await request();
     } catch {
-      throw new UserError(
-        `Could not get an answer from the Stellar server ${this.#host}. Check your connection and try again.`,
-      );
+      throw new UserError(failure);
     }
   }
 }

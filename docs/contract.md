@@ -114,7 +114,7 @@ The first topic is the event name. The data is a map of the other fields.
 
 ## Durations
 
-Set at deployment, in seconds, and never changed afterwards. A testnet demo can shorten them, and must say so.
+Set at deployment, in seconds, and never changed afterwards. A testnet demo can shorten them, and must say so: the testnet contract with npm's real key uses a claim delay of 1 day. A mainnet deployment should keep the intended value or a longer one.
 
 | Parameter | Bounds | Intended value |
 |---|---|---|

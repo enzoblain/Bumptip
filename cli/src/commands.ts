@@ -18,10 +18,12 @@ import {
   type PublishedClaim,
 } from "./core/registry.ts";
 import { proveVersion } from "./core/signature.ts";
-import { UserError } from "./core/user-error.ts";
+import { UsageError, UserError } from "./core/user-error.ts";
 import { CLAIM_TAG, writeClaimFolder } from "./claim-folder.ts";
 import { formatAmount, formatDuration, formatTime } from "./format.ts";
 import type { Mode } from "./mode.ts";
+
+const TOKEN_SYMBOLS = TOKENS.map(({ symbol }) => symbol);
 
 /** What a command works with; tests replace the parts that reach the outside. */
 export interface Context {
@@ -96,35 +98,32 @@ export async function verify({ mode, print }: Context, argument: string): Promis
 
   print("");
   if (!authentic) print("Result: at least one check failed.");
-  else if (claim) print(`Result: valid claim. Anyone can submit it with \`${mode.command(`claim ${name}`)}\`.`);
+  else if (claim) print(`Result: valid claim. Anyone can submit it with \`${mode.command("claim", name)}\`.`);
   else print("Result: authentic version, not a claim.");
   return authentic;
 }
 
 /**
- * Takes a claim to its next step: prepares the version to publish, or submits
- * the published one to the contract.
+ * Submits a published claim to the contract or, with `to`, only prepares the
+ * next one to publish.
  *
- * @param to - the author's address, to prepare a claim that pays it.
+ * @param to - the author's address, to prepare a claim that pays it. Nothing
+ *   is signed or sent then, whatever is already published.
  */
 export async function claim(context: Context, argument: string, to?: string): Promise<void> {
   const { name, version } = readSpec(argument);
   if (to !== undefined && version !== null) {
-    throw new UserError("Give either a published version or --to, not both.");
+    throw new UsageError("Give either a published version or --to, not both.");
   }
   if (to !== undefined && !isAccountAddress(to)) {
-    throw new UserError(
+    throw new UsageError(
       "The address after --to is not a Stellar account. Copy it again: it starts with G and has 56 characters.",
     );
   }
 
   const found = await requirePackage(context.mode, name);
   const standing = await context.escrow.getClaim(name);
-  if (to !== undefined) {
-    const [latest] = listClaims(found);
-    const isPublished = latest?.address === to && latest.sequence >= (standing?.sequence ?? 0);
-    if (!isPublished) return prepareClaim(context, found, standing, to);
-  }
+  if (to !== undefined) return prepareClaim(context, found, standing, to);
   await submitClaim(context, found, standing, selectClaim(context.mode, found, version));
 }
 
@@ -132,11 +131,11 @@ export async function claim(context: Context, argument: string, to?: string): Pr
 export async function release(context: Context, argument: string): Promise<boolean> {
   const { mode, escrow, print } = context;
   const { name, version } = readSpec(argument);
-  if (version !== null) throw new UserError("Give the package without a version.");
+  if (version !== null) throw new UsageError("Give the package without a version.");
   const standing = await escrow.getClaim(name);
   if (!standing) {
     throw new UserError(
-      `Nobody has claimed ${name} yet. Its author can start with \`${mode.command(`claim ${name} --to <address>`)}\`.`,
+      `Nobody has claimed ${name} yet. Its author can start with \`${mode.command("claim", name, " --to <address>")}\`.`,
     );
   }
   await printStanding(context, name, standing);
@@ -175,7 +174,7 @@ async function prepareClaim(
       `${name} already has a claim with the largest possible number: no other claim can replace it.`,
     );
   }
-  const folder = await writeClaimFolder(name, { sequence, address });
+  const folder = await writeClaimFolder(name, { sequence, address }, mode.warning !== null);
 
   print(`Claim ${sequence} of ${name} is ready. Nothing was published.`);
   print("");
@@ -183,6 +182,12 @@ async function prepareClaim(
   print(`  Pays     ${address}`);
   print(`  Files    ${folder}`);
   print("");
+  const [latest] = listClaims(found);
+  if (latest?.address === address && latest.sequence > (standing?.sequence ?? -1)) {
+    print(
+      `Claim ${latest.sequence} is already published and pays the same address. Try to submit it first: \`${mode.command("claim", `${name}@${latest.version}`)}\``,
+    );
+  }
   if (standing) print(`It will replace claim ${standing.sequence}, which pays ${standing.payout}.`);
   if (!(await escrow.accountExists(address))) {
     print("This account does not exist on testnet yet. Create it before the release, which could fail otherwise.");
@@ -200,7 +205,7 @@ async function prepareClaim(
   if (!mode.warning) {
     print("   We have not tested yet whether npm accepts and signs such a version.");
   }
-  print(`2. Then submit it: \`${mode.command(`claim ${name}`)}\``);
+  print(`2. Then submit it: \`${mode.command("claim", name)}\``);
 }
 
 async function submitClaim(
@@ -214,7 +219,7 @@ async function submitClaim(
   if (standing && standing.sequence >= sequence) {
     if (standing.sequence > sequence || standing.payout !== address) {
       throw new UserError(
-        `The contract already has claim ${standing.sequence}, which pays ${standing.payout}. To replace it, publish a larger number: \`${mode.command(`claim ${name} --to <address>`)}\` prepares it.`,
+        `The contract already has claim ${standing.sequence}, which pays ${standing.payout}. To replace it, publish a larger number: \`${mode.command("claim", name, " --to <address>")}\` prepares it.`,
       );
     }
     print(`Claim ${sequence} of ${name} is already recorded.`);
@@ -229,7 +234,7 @@ async function submitClaim(
   } catch (error) {
     if (error instanceof UserError) throw error;
     throw new UserError(
-      `${(error as Error).message}. Nothing was sent. See the details with \`${mode.command(`verify ${name}@${version}`)}\`.`,
+      `${(error as Error).message}. Nothing was sent. See the details with \`${mode.command("verify", `${name}@${version}`)}\`.`,
       { cause: error },
     );
   }
@@ -264,18 +269,18 @@ function selectClaim(
     const requested = claims.find((candidate) => candidate.version === version);
     if (requested) return requested;
     throw new UserError(
-      `${found.name}@${version} is not a published claim. See why with \`${mode.command(`verify ${found.name}@${version}`)}\`.`,
+      `${found.name}@${version} is not a published claim. See why with \`${mode.command("verify", `${found.name}@${version}`)}\`.`,
     );
   }
   const [latest, next] = claims;
   if (!latest) {
     throw new UserError(
-      `${found.name} has no published claim. If you are its author, prepare one with \`${mode.command(`claim ${found.name} --to <your G address>`)}\`. If you just published it, wait a minute and try again.`,
+      `${found.name} has no published claim. If you are its author, prepare one with \`${mode.command("claim", found.name, " --to <your G address>")}\`. If you just published it, wait a minute and try again.`,
     );
   }
   if (next?.sequence === latest.sequence) {
     throw new UserError(
-      `Two published claims of ${found.name} have number ${latest.sequence} but different addresses. Its author must publish a larger number: \`${mode.command(`claim ${found.name} --to <address>`)}\` prepares it.`,
+      `Two published claims of ${found.name} have number ${latest.sequence} but different addresses. Its author must publish a larger number: \`${mode.command("claim", found.name, " --to <address>")}\` prepares it.`,
     );
   }
   return latest;
@@ -292,16 +297,16 @@ async function printStanding(
     .map(({ amount, token }) => formatAmount(amount, token));
   const remaining = releaseAt - now();
   print(`  Claim    ${sequence}, pays ${payout}`);
-  print(`  Waiting  ${amounts.join(", ") || "nothing"}`);
+  print(`  Waiting  ${amounts.join(", ") || "nothing"} (only ${TOKEN_SYMBOLS.join(" and ")} are checked)`);
   print(
     remaining > 0
       ? `  Delay    ends ${formatTime(releaseAt)}, in ${formatDuration(remaining)}. Payers can take their money back until then`
       : `  Delay    over since ${formatTime(releaseAt)}`,
   );
   print("");
-  if (remaining > 0) print(`After the delay, anyone can send the money: \`${mode.command(`release ${name}`)}\``);
-  else if (amounts.length > 0) print(`Anyone can send the money now: \`${mode.command(`release ${name}`)}\``);
-  else print("There is nothing to send. Later payments will follow this claim.");
+  if (remaining > 0) print(`After the delay, anyone can send the money: \`${mode.command("release", name)}\``);
+  else if (amounts.length > 0) print(`Anyone can send the money now: \`${mode.command("release", name)}\``);
+  else print(`There is no ${TOKEN_SYMBOLS.join(" or ")} to send. Later payments will follow this claim.`);
 }
 
 function readBalances({ escrow }: Context, name: string) {
@@ -313,7 +318,7 @@ function readBalances({ escrow }: Context, name: string) {
 function readSpec(argument: string): PackageSpec {
   const spec = parsePackageSpec(argument);
   if (!spec) {
-    throw new UserError("This is not a package. Write it as express, @babel/core or express@5.3.0.");
+    throw new UsageError("This is not a package. Write it as express, @babel/core or express@5.3.0.");
   }
   return spec;
 }

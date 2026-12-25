@@ -2,3 +2,8 @@
 export class UserError extends Error {
   override name = "UserError";
 }
+
+/** An argument that is missing or malformed: nothing was attempted. */
+export class UsageError extends UserError {
+  override name = "UsageError";
+}

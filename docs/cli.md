@@ -7,11 +7,11 @@ Run it from a clone, after `npm ci`. The `--no` option makes npx use this copy o
 | Command | What it does | Signs a transaction |
 |---|---|---|
 | `npx --no bumptip verify <package[@version]>` | Checks the npm signature, the file and the claim of a version. Without a version: the latest claim, or `latest` if there is none | no |
-| `npx --no bumptip claim <package> --to <G...>` | Prepares the claim version in a temporary folder and shows the command that publishes it | no |
+| `npx --no bumptip claim <package> --to <G...>` | Prepares the claim version in a temporary folder and shows the command that publishes it. Always a new, larger number, even if a published claim already pays this address | no |
 | `npx --no bumptip claim <package[@version]>` | Checks the published claim, submits it and shows the delay. If the contract already has it, only shows its state | yes |
-| `npx --no bumptip release <package>` | Sends the waiting money to the author once the delay is over, or shows the time left | yes |
+| `npx --no bumptip release <package>` | Sends the waiting money to the author once the delay is over, or shows the time left. Looks for XLM and USDC only | yes |
 
-It exits with 0 when the command did what was asked, 1 when a check failed or the delay is not over, 2 when misused. A version that is authentic but not a claim exits with 0.
+It exits with 0 when the command did what was asked, 1 when a check failed or the delay is not over, 2 when an argument is missing or malformed. A version that is authentic but not a claim exits with 0.
 
 ## The account that signs
 
@@ -33,7 +33,7 @@ Any funded testnet account can submit a claim or release money: it only pays the
 
 ## Rehearse with test data
 
-`--test-data` replaces npm by a fake registry, a local file signed with a fake key, and uses a separate contract that trusts this key. Each command prints a `TEST DATA` line first and last. Without the option, neither is ever used.
+`--test-data` replaces npm by a fake registry, a local file signed with a fake key, and uses a separate contract that trusts this key. Each command prints a `TEST DATA` line first and last, and the folders it prepares are marked as test data and private, so that npm refuses to publish them. Without the option, neither is ever used.
 
 Anyone can sign with the fake key: it is derived from a public label in [`cli/test-registry/registry.ts`](../cli/test-registry/registry.ts). Anyone can therefore take the money held by the test contract. Its delays are short: 1 minute for a claim, 5 minutes for a refund.
 
@@ -64,8 +64,10 @@ npx --no bumptip release bumptip-example --test-data
 
 | Contract | Key | Claim delay | Refund period |
 |---|---|---|---|
-| [`npm`](https://stellar.expert/explorer/testnet/contract/CBGNI3EZYOJRXBKCI2DLIDHRGA3DLJEYXG2BOGYOXADC7BGJXFEXOFTK), the default | npm's real key | 7 days | 180 days |
+| [`npm`](https://stellar.expert/explorer/testnet/contract/CDFDQKIWYDRFBX3B5D2YFRJHPG5MS2WIN6WHCKJIULIV2DOXQLV4MO6P), the default | npm's real key | 1 day | 180 days |
 | [`test`](https://stellar.expert/explorer/testnet/contract/CABQ6BHEOGPIJZXLWDWC3AXHXBESAMHJB375REUT62PCIYWNZXEBT5KR), with `--test-data` | fake key | 1 minute | 5 minutes |
+
+The 1-day claim delay is a testnet value, chosen so that a real claim can be followed to its payment during the hackathon. It gives payers and the package's owner little time to react to a stolen npm account: a mainnet deployment should use a longer one, [7 days or more](contract.md#durations).
 
 ## Modules shared with the web app
 

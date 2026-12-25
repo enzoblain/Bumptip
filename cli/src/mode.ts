@@ -4,6 +4,7 @@ import {
   type Deployment,
 } from "./core/deployments.ts";
 import { NPM_REGISTRY, type Registry } from "./core/registry.ts";
+import { quote } from "./format.ts";
 import { TEST_REGISTRY } from "../test-registry/registry.ts";
 
 /** A registry and the contract that trusts its key: never mixed. */
@@ -15,8 +16,8 @@ export interface Mode {
   /** Printed first and last by every command, or null for the real path. */
   warning: string | null;
   publishCommand(folder: string): string;
-  /** The full command to run next, in the same mode. */
-  command(args: string): string;
+  /** The command to run next, in the same mode. `rest` is printed as it is. */
+  command(action: string, spec: string, rest?: string): string;
 }
 
 /** The default: npm's registry, and the contract that holds npm's key. */
@@ -27,7 +28,7 @@ export const REAL: Mode = {
   warning: null,
   publishCommand: (folder) => `npm publish ${quote(folder)} --tag stellar`,
   // `--no`: without the local install, npx would offer whatever package has this name on npm.
-  command: (args) => `npx --no bumptip ${args}`,
+  command: (action, spec, rest = "") => `npx --no bumptip ${action} ${quote(spec)}${rest}`,
 };
 
 /** Only with `--test-data`: a local registry, and the contract that holds its fake key. */
@@ -37,10 +38,6 @@ export const TEST: Mode = {
   signedBy: "the FAKE test registry",
   warning: `*** TEST DATA: nothing below comes from npm. Fake local registry, fake signing key, test contract ${TEST_DEPLOYMENT.contractId} ***`,
   publishCommand: (folder) => `npm run test-registry -- ${quote(folder)}`,
-  command: (args) => `npx --no bumptip ${args} --test-data`,
+  command: (action, spec, rest = "") =>
+    `npx --no bumptip ${action} ${quote(spec)}${rest} --test-data`,
 };
-
-/** Temporary folders can hold spaces, depending on the system. */
-function quote(path: string): string {
-  return /^[\w@%+=:,./-]+$/.test(path) ? path : `'${path.replaceAll("'", "'\\''")}'`;
-}

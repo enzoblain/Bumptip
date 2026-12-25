@@ -1,5 +1,5 @@
 {
-  "description": "Bumptip contracts on Stellar testnet, read by the CLI, the web app and the demo. `npm` checks claims with npm's real public key. `test` checks them with a FAKE key that anyone can use to sign (cli/test-registry): never show it as real. Keys are uncompressed P-256 points in hex, durations are in seconds.",
+  "description": "Bumptip contracts on Stellar testnet, read by the CLI, the web app and the demo. `npm` checks claims with npm's real public key. `test` checks them with a FAKE key that anyone can use to sign (cli/test-registry): never show it as real. Keys are uncompressed P-256 points in hex, durations are in seconds. The claim delay of `npm`, 1 day, is a testnet value: a mainnet deployment should use a longer one, 7 days or more.",
   "network": {
     "name": "testnet",
     "passphrase": "Test SDF Network ; September 2015",
@@ -22,10 +22,10 @@
   ],
   "contracts": {
     "npm": {
-      "contractId": "CBGNI3EZYOJRXBKCI2DLIDHRGA3DLJEYXG2BOGYOXADC7BGJXFEXOFTK",
-      "deployTransaction": "0a042c311fb8c9462b76f9b43a5c29de050b7b9a651b95433ea6a08e97c05fa4",
+      "contractId": "CDFDQKIWYDRFBX3B5D2YFRJHPG5MS2WIN6WHCKJIULIV2DOXQLV4MO6P",
+      "deployTransaction": "ca328a745f14eb829c26c70335c708c78e833800b4822e6d48d41893dd6673f6",
       "registryPublicKey": "0463a61aed6fbeeda50fcef313adecc7e98731ddcf8738a60270d1b26c9652089abf7dded06bcbae00ab5d224510b5088428446102613994c30984ff0e90339ada",
-      "claimDelay": 604800,
+      "claimDelay": 86400,
       "refundPeriod": 15552000,
       "rotationDelay": 1209600
     },

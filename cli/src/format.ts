@@ -7,6 +7,11 @@ export function formatAmount(amount: bigint, { symbol, decimals }: Token): strin
   return `${digits.slice(0, -decimals)}${fraction && `.${fraction}`} ${symbol}`;
 }
 
+/** Quotes a shell argument when it needs it: old package names can hold `'`, `(` or `!`. */
+export function quote(argument: string): string {
+  return /^[\w@%+=:,./-]+$/.test(argument) ? argument : `'${argument.replaceAll("'", "'\\''")}'`;
+}
+
 /** Writes a Unix time in seconds, such as `2026-12-29 20:00:00 UTC`. */
 export function formatTime(seconds: number): string {
   return new Date(seconds * 1000).toISOString().replace("T", " ").replace(".000Z", " UTC");

@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import examples from "../../contracts/claims.json" with { type: "json" };
 import { answer, emptyRegistry, publish, type Answers } from "../test-registry/registry.ts";
+import { writeClaimFolder } from "./claim-folder.ts";
 import { claim, release, verify, type Context } from "./commands.ts";
 import { fromHex } from "./core/bytes.ts";
 import { TEST_DEPLOYMENT, TOKENS } from "./core/deployments.ts";
@@ -84,11 +85,52 @@ test("claim prepares a version above every number ever used, without submitting"
   const manifest = JSON.parse(readFileSync(join(folder, "package.json"), "utf8"));
   assert.equal(manifest.name, NAME);
   assert.equal(manifest.version, version(8, ALICE));
-  assert.equal(manifest.publishConfig.tag, "stellar");
   assert.equal(manifest.scripts, undefined);
   assert.ok(existsSync(join(folder, "README.md")));
   assert.deepEqual(submitted, []);
   rmSync(folder, { recursive: true });
+});
+
+test("claim --to prepares a larger number even when a published claim pays that address", async () => {
+  const recorded = { sequence: 1, payout: ALICE, releaseAt: 0 };
+  const cases: [string[], StandingClaim | null, number][] = [
+    [[version(1, BOB)], null, 2],
+    // Two claims share a number, and the contract has the other one.
+    [[version(1, ALICE), version(1, BOB)], recorded, 2],
+    [[version(2, BOB)], { ...recorded, sequence: 2, payout: BOB }, 3],
+  ];
+  for (const [published, standing, expected] of cases) {
+    const { context, submitted, output } = setUp(registryWith(...published), standing);
+    // A key the contract no longer uses must not matter either.
+    context.escrow.npmKey = async () => new Uint8Array(65);
+    context.loadSigner = () => assert.fail("asked for a signer");
+    await claim(context, NAME, BOB);
+    assert.match(output(), new RegExp(`Version  ${version(expected, BOB)}`));
+    assert.deepEqual(submitted, []);
+    rmSync(/Files +(\S+)/.exec(output())![1]!, { recursive: true });
+  }
+});
+
+test("only a folder prepared for npm can be published there", async () => {
+  const read = async (isTest: boolean) => {
+    const folder = await writeClaimFolder(NAME, { sequence: 1, address: ALICE }, isTest);
+    const files = {
+      manifest: JSON.parse(readFileSync(join(folder, "package.json"), "utf8")),
+      readme: readFileSync(join(folder, "README.md"), "utf8"),
+    };
+    rmSync(folder, { recursive: true });
+    return files;
+  };
+  const fake = await read(true);
+  assert.equal(fake.manifest.private, true);
+  assert.equal(fake.manifest.publishConfig, undefined);
+  assert.match(fake.manifest.description, /TEST DATA/);
+  assert.match(fake.readme, /TEST DATA/);
+
+  const real = await read(false);
+  assert.equal(real.manifest.private, undefined);
+  assert.equal(real.manifest.publishConfig.tag, "stellar");
+  assert.doesNotMatch(real.manifest.description + real.readme, /TEST DATA/);
 });
 
 test("claim refuses a wrong address and an exhausted number", async () => {
@@ -99,12 +141,10 @@ test("claim refuses a wrong address and an exhausted number", async () => {
 });
 
 test("claim submits the published claim with the largest number", async () => {
-  for (const to of [undefined, BOB]) {
-    const { context, submitted } = setUp(registryWith(version(1, ALICE), version(2, BOB)));
-    await claim(context, NAME, to);
-    assert.deepEqual(submitted.map((proof) => proof.version), [version(2, BOB)]);
-    assert.equal(submitted[0]!.signature.length, 64);
-  }
+  const { context, submitted } = setUp(registryWith(version(1, ALICE), version(2, BOB)));
+  await claim(context, NAME);
+  assert.deepEqual(submitted.map((proof) => proof.version), [version(2, BOB)]);
+  assert.equal(submitted[0]!.signature.length, 64);
 });
 
 test("claim never submits what the contract would refuse", async () => {

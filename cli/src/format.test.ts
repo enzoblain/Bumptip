@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { formatAmount, formatDuration } from "./format.ts";
+import { formatAmount, formatDuration, quote } from "./format.ts";
 
 test("writes amounts without losing digits", () => {
   const token = { symbol: "XLM", contractId: "", decimals: 7 };
@@ -14,4 +14,10 @@ test("writes durations with two units", () => {
   assert.equal(formatDuration(3600), "1 h");
   assert.equal(formatDuration(61), "1 min 1 s");
   assert.equal(formatDuration(0), "0 s");
+});
+
+test("quotes old package names that a shell would read", () => {
+  assert.equal(quote("@babel/core@8.0.0"), "@babel/core@8.0.0");
+  assert.equal(quote("old(name)!"), "'old(name)!'");
+  assert.equal(quote("it's"), "'it'\\''s'");
 });
