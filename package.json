@@ -1,0 +1,26 @@
+{
+  "name": "bumptip-workspace",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "build": "stellar contract build",
+    "typecheck": "tsc",
+    "test": "npm run test:scripts && npm run test:contracts",
+    "test:scripts": "node --test \"scripts/**/*.test.ts\"",
+    "test:contracts": "cargo test",
+    "spike:build": "node scripts/npm-spike/build.ts",
+    "spike:check": "node scripts/npm-spike/check.ts"
+  },
+  "devDependencies": {
+    "@stellar/stellar-sdk": "^17.5.0",
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2"
+  },
+  "overrides": {
+    "axios": "^1.23.0"
+  }
+}
