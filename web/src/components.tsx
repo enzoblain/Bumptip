@@ -2,7 +2,7 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { NETWORK, transactionUrl } from "../../cli/src/core/deployments.ts";
 import { explain, useWallet, type Loaded, type TransactionState } from "./hooks.ts";
-import { COMPLETE_CLAIM } from "./mode.ts";
+import { COMPLETE_CLAIM } from "./recorded.ts";
 import { formatRoute } from "./route.ts";
 import { connectVarial, createThrowaway, type Wallet } from "./wallet.ts";
 

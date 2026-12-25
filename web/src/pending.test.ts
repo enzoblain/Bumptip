@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { PendingPayments, type PendingPayment, type Store } from "./pending.ts";
+import { PendingPayments, type Locks, type PendingPayment, type Store } from "./pending.ts";
 
 const payment = (digit: string): PendingPayment => ({
   hash: digit.repeat(64),
@@ -17,7 +17,7 @@ function browser() {
     setItem: (key, value) => void values.set(key, value),
     removeItem: (key) => void values.delete(key),
   };
-  return { values, openTab: (name = "pending") => new PendingPayments(name, () => store) };
+  return { values, store, openTab: (name = "pending") => new PendingPayments(name, () => store) };
 }
 
 test("a reload or a second tab finds the payment, and cannot send another one", () => {
@@ -63,4 +63,71 @@ test("ignores stored values that are not a payment", () => {
     values.set("bumptip:pending", value);
     assert.equal(openTab().get(), null, value);
   }
+});
+
+test("ignores an expiry that no payment can have", () => {
+  const { values, openTab } = browser();
+  const now = Math.floor(Date.now() / 1000);
+  const store = (validUntil: number) =>
+    values.set("bumptip:pending", JSON.stringify({ ...payment("a"), validUntil }));
+  store(now + 180);
+  assert.ok(openTab().get());
+  for (const validUntil of [now + 3600, 9e15]) {
+    store(validUntil);
+    assert.equal(openTab().get(), null, String(validUntil));
+  }
+  openTab().add(payment("b"));
+  assert.deepEqual(openTab().get(), payment("b"));
+});
+
+/** Locks as a browser shares them between tabs, for requests that do not wait. */
+function sharedLocks(): Locks {
+  const held = new Set<string>();
+  const request = async (name: string, _: LockOptions, work: (lock: Lock | null) => Promise<unknown>) => {
+    if (held.has(name)) return work(null);
+    held.add(name);
+    try {
+      return await work({ name, mode: "exclusive" });
+    } finally {
+      held.delete(name);
+    }
+  };
+  return { request } as Locks;
+}
+
+test("lets one tab pay at a time", async () => {
+  const locks = sharedLocks();
+  const { store } = browser();
+  const [first, second] = [0, 1].map(() => new PendingPayments("pending", () => store, locks));
+  let finish = () => {};
+  const paying = first!.exclusively(() => new Promise<void>((resolve) => (finish = resolve)));
+  let ran = false;
+  const pay = async () => void (ran = true);
+  await assert.rejects(second!.exclusively(pay), /Another tab/);
+  assert.equal(ran, false);
+  finish();
+  await paying;
+  await second!.exclusively(pay);
+  assert.equal(ran, true);
+});
+
+test("pays without locks when the browser has none or refuses them", async () => {
+  const refused = { request: () => Promise.reject(new Error("SecurityError")) } as unknown as Locks;
+  for (const locks of [undefined, refused]) {
+    let runs = 0;
+    const payments = new PendingPayments("pending", () => browser().store, locks);
+    await payments.exclusively(async () => void runs++);
+    assert.equal(runs, 1);
+  }
+});
+
+test("runs a payment that fails once only", async () => {
+  let runs = 0;
+  const payments = new PendingPayments("pending", () => browser().store, sharedLocks());
+  const fail = async () => {
+    runs++;
+    throw new Error("failed");
+  };
+  await assert.rejects(payments.exclusively(fail), /failed/);
+  assert.equal(runs, 1);
 });

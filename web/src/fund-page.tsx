@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/ho
 import { TOKENS, type Token } from "../../cli/src/core/deployments.ts";
 import { MAX_PAYMENTS } from "../../cli/src/core/escrow.ts";
 import { formatAmount } from "../../cli/src/core/format.ts";
+import { retry } from "../../cli/src/core/retry.ts";
 import {
   CompleteClaimLink,
   FocusedHeading,
@@ -13,7 +14,7 @@ import {
   TransactionProgress,
   WalletPanel,
 } from "./components.tsx";
-import { mapLimited, retry } from "./concurrency.ts";
+import { mapLimited } from "./concurrency.ts";
 import { explain, useTransaction, useWallet } from "./hooks.ts";
 import type { Mode } from "./mode.ts";
 import { readDependencies, type Dependencies, type SkipReason } from "./package-json.ts";
@@ -238,11 +239,21 @@ export function FundPage({ mode, name }: { mode: Mode; name?: string }) {
   };
 
   const pay = async (reviewed: Review) => {
-    if (busy || confirming || followOther()) return;
+    if (busy || confirming) return;
+    setStopped(null);
+    try {
+      await payments.exclusively(() => confirmAndSend(reviewed));
+    } catch (error) {
+      // The other tab may have sent its payment since: show it rather than a refusal.
+      if (!followOther()) setStopped(explain(error));
+    }
+  };
+
+  const confirmAndSend = async (reviewed: Review) => {
+    if (followOther()) return;
     const { wallet: payer, token: paidToken, amount, split } = reviewed;
     const packages = split.payments.map((payment) => payment.package);
     const isWanted = request.start();
-    setStopped(null);
     setConfirming(true);
     try {
       // The review may have been open for hours, and money follows the claim that stands when it arrives.

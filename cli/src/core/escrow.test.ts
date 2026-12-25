@@ -5,7 +5,7 @@ import { test, type TestContext } from "node:test";
 import { SorobanDataBuilder, xdr } from "@stellar/stellar-sdk/base";
 import { NETWORK, TEST_DEPLOYMENT, TOKENS } from "./deployments.ts";
 import { Escrow, type SignedTransaction } from "./escrow.ts";
-import { UnconfirmedError } from "./user-error.ts";
+import { ConnectionError, UnconfirmedError } from "./user-error.ts";
 
 /** An existing account, as testnet described it on 2026-12-25. */
 const ACCOUNT = "GCNFCPPYG6AGS2XZTKUXC2LHQN2TV2AXGD6ZIWIK7NG7Z63SZ6Z6PXJ6";
@@ -79,6 +79,15 @@ test("sends nothing when the caller stops it after the signature", async (t) => 
     refusal,
   );
   assert.equal(asked.includes("sendTransaction"), false);
+});
+
+test("tells a busy server, worth asking again, from a refusal", async (t) => {
+  const send = async (status: string) => {
+    const { escrow } = await serve(t, { ...READY, sendTransaction: { status, hash: HASH } });
+    return fund(escrow, () => {});
+  };
+  await assert.rejects(send("TRY_AGAIN_LATER"), ConnectionError);
+  await assert.rejects(send("ERROR"), (error) => !(error instanceof ConnectionError));
 });
 
 test("only calls a missing transaction expired while the server would know it", async (t) => {

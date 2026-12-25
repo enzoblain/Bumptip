@@ -1,0 +1,37 @@
+{
+  "description": "TEST DATA. A complete claim on the test contract, signed with the FAKE registry key and recorded by scripts/demo/record-example.ts. The web app shows these transactions once Stellar servers have forgotten their events. Amounts are in the smallest unit of the token named by `symbol`, times in Unix seconds.",
+  "contractId": "CABQ6BHEOGPIJZXLWDWC3AXHXBESAMHJB375REUT62PCIYWNZXEBT5KR",
+  "package": "bumptip-recorded-claim",
+  "recordedAt": 1798209504,
+  "claim": {
+    "sequence": 9007199254740991,
+    "payout": "GAWAC3HYMQ24XZ4MMOH7RMVBXO6NQRI26DHRAADN4C2XGLTCYLD3B4UZ",
+    "releaseAt": 1798209499
+  },
+  "events": [
+    {
+      "hash": "47ca81a8745f22e5172d06eb6639fe223fb6bba7c90370d866dd213fde09e729",
+      "time": 1798209504,
+      "type": "released",
+      "payout": "GAWAC3HYMQ24XZ4MMOH7RMVBXO6NQRI26DHRAADN4C2XGLTCYLD3B4UZ",
+      "symbol": "XLM",
+      "amount": "50000000"
+    },
+    {
+      "hash": "46553dd97fe4ef16495bc696bdc8c2be115a7d5e91deb6875e7881bde7e73733",
+      "time": 1798209439,
+      "type": "claimed",
+      "sequence": 9007199254740991,
+      "payout": "GAWAC3HYMQ24XZ4MMOH7RMVBXO6NQRI26DHRAADN4C2XGLTCYLD3B4UZ",
+      "releaseAt": 1798209499
+    },
+    {
+      "hash": "40624e605c551bb4f9990c580823d3de875806d3d1deaecfe9afaec21521c464",
+      "time": 1798209434,
+      "type": "funded",
+      "payer": "GCY76HURDLFGV2IF3YCAJ6J3FR2PWRBN4SJSJZSLBGZBG4UAH4FLM5UM",
+      "symbol": "XLM",
+      "amount": "50000000"
+    }
+  ]
+}

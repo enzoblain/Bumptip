@@ -17,7 +17,7 @@ import { ConnectionError, UnconfirmedError, UserError } from "./user-error.ts";
 /** In stroops: 0.01 XLM, so that a busy testnet does not delay the transaction. */
 const MAX_INCLUSION_FEE = "100000";
 /** In seconds. Someone has to read and approve it in a wallet meanwhile. */
-const TRANSACTION_TIMEOUT = 180;
+export const TRANSACTION_TIMEOUT = 180;
 /** In seconds. How wrong the clock that dated a transaction may be. */
 const CLOCK_MARGIN = 3600;
 /** The network refuses larger transactions once submitted: see docs/contract.md. */
@@ -298,9 +298,9 @@ export class Escrow {
     );
     const { status } = await this.#reach(() => this.#server.sendTransaction(signed), lost);
     if (status === "ERROR" || status === "TRY_AGAIN_LATER") {
-      throw new UserError(
-        `Testnet did not take the transaction (${status}). Nothing changed: try again in a minute.`,
-      );
+      const message = `Testnet did not take the transaction (${status}). Nothing changed: try again in a minute.`;
+      // A busy server is worth asking again; a transaction it refuses is not.
+      throw status === "ERROR" ? new UserError(message) : new ConnectionError(message);
     }
     const outcome = await this.#reach(
       () => this.#server.pollTransaction(hash, { attempts: 40 }),

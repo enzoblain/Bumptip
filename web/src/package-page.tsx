@@ -3,6 +3,7 @@ import { useEffect } from "preact/hooks";
 import { TOKENS, type Token } from "../../cli/src/core/deployments.ts";
 import type { Deposit, History, PackageEvent, StandingClaim } from "../../cli/src/core/escrow.ts";
 import { bumptipCommand, formatAmount, formatDuration } from "../../cli/src/core/format.ts";
+import { retry } from "../../cli/src/core/retry.ts";
 import { isSignedWith } from "../../cli/src/core/signature.ts";
 import {
   describeClaim,
@@ -25,9 +26,9 @@ import {
   TransactionProgress,
   WalletPanel,
 } from "./components.tsx";
-import { retry } from "./concurrency.ts";
 import { useLedgerClock, useLoad, useTransaction, useWallet, type Loaded } from "./hooks.ts";
 import type { Mode } from "./mode.ts";
+import { findMissing, findRecording, type Recording } from "./recorded.ts";
 import { formatRoute } from "./route.ts";
 
 const MAX_LISTED_EVENTS = 20;
@@ -81,6 +82,7 @@ export function PackagePage({ mode, name }: { mode: Mode; name: string }) {
     if (running && now >= releaseAt) state.reload();
   }, [running && now >= releaseAt]);
 
+  const recording = findRecording(deployment.contractId, name, claim ?? null);
   const unsubmitted =
     state.data && publishedClaim.data && isUnsubmitted(publishedClaim.data, state.data.claim)
       ? publishedClaim.data
@@ -127,7 +129,7 @@ export function PackagePage({ mode, name }: { mode: Mode; name: string }) {
                 ))}
               </p>
             )}
-            {published.data && (
+            {published.data && !recording && (
               <p>
                 <a class="button primary" href={formatRoute({ testData, page: "fund", name })}>
                   Pay this package
@@ -146,7 +148,7 @@ export function PackagePage({ mode, name }: { mode: Mode; name: string }) {
           <section aria-labelledby="claim-title">
             <h2 id="claim-title">Claim</h2>
             {claim ? (
-              <StandingClaimSummary claim={claim} />
+              <StandingClaimSummary claim={claim} recording={recording} />
             ) : (
               <p>Nobody has claimed this package yet.</p>
             )}
@@ -176,12 +178,13 @@ export function PackagePage({ mode, name }: { mode: Mode; name: string }) {
               name={name}
               mode={mode}
               now={now}
+              // A recorded claim is finished: what others paid since then does not reopen it.
               timeline={describeClaim({
                 claim: state.data.claim,
-                waiting: waiting.length > 0,
+                waiting: waiting.length > 0 && !recording,
                 now,
                 claimDelay: deployment.claimDelay,
-                history: history.data ?? null,
+                history: recording ? { since: 0, events: recording.events } : (history.data ?? null),
               })}
               history={history}
             />
@@ -198,15 +201,21 @@ export function PackagePage({ mode, name }: { mode: Mode; name: string }) {
             now={now}
             onDone={reload}
           />
-          <AuthorHelp name={name} mode={mode} />
-          <Activity history={history} />
+          {!recording && <AuthorHelp name={name} mode={mode} />}
+          <Activity history={history} recording={recording} />
         </>
       )}
     </>
   );
 }
 
-function StandingClaimSummary({ claim }: { claim: StandingClaim }) {
+function StandingClaimSummary({
+  claim,
+  recording,
+}: {
+  claim: StandingClaim;
+  recording: Recording | null;
+}) {
   return (
     <>
       <dl class="summary">
@@ -217,11 +226,19 @@ function StandingClaimSummary({ claim }: { claim: StandingClaim }) {
         <dt>Number</dt>
         <dd>{claim.sequence}</dd>
       </dl>
-      <p>
-        New payments follow this claim until a larger number replaces it. If the npm account was
-        stolen, that may never happen: check with the author that this address is theirs before you
-        pay.
-      </p>
+      {recording ? (
+        <p>
+          This is an example, recorded on <Time seconds={recording.recordedAt} />: its steps stay
+          here once Stellar servers have forgotten them, and its transactions stay in the explorer.
+          Its number is the largest the contract accepts, so nobody can replace this claim.
+        </p>
+      ) : (
+        <p>
+          New payments follow this claim until a larger number replaces it. If the npm account was
+          stolen, that may never happen: check with the author that this address is theirs before you
+          pay.
+        </p>
+      )}
     </>
   );
 }
@@ -505,51 +522,57 @@ function AuthorHelp({ name, mode: { testData } }: { name: string; mode: Mode }) 
   );
 }
 
-function Activity({ history }: { history: Loaded<History> }) {
+function Activity({ history, recording }: { history: Loaded<History>; recording: Recording | null }) {
   const { data, error } = history;
+  const listed = data?.events.slice(0, MAX_LISTED_EVENTS) ?? [];
+  // Not before the server answered: it may still have them.
+  const recorded = data || error ? findMissing(recording, listed) : [];
   return (
     <section aria-labelledby="activity-title">
       <h2 id="activity-title">Recent activity</h2>
       {error && <LoadError title="Recent activity could not be read" source={history} />}
       {!data && !error && <Skeleton lines={3} label="Reading recent activity" />}
       {data && (
-        <>
-          <p class="secondary">
-            Stellar servers only keep events for a few days: nothing before{" "}
-            <Time seconds={data.since} /> appears here.
-          </p>
-          {data.events.length === 0 ? (
-            <p>Nothing happened to this package since then.</p>
-          ) : (
-            <table class="stacked">
-              <thead>
-                <tr>
-                  <th scope="col">What happened</th>
-                  <th scope="col">When</th>
-                  <th scope="col">Proof</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.events.slice(0, MAX_LISTED_EVENTS).map((event) => (
-                  <tr>
-                    <td>{describeEvent(event)}</td>
-                    <td>
-                      <Time seconds={event.time} />
-                    </td>
-                    <td>
-                      <TransactionLink hash={event.hash} />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-          {data.events.length > MAX_LISTED_EVENTS && (
-            <p class="secondary">
-              The latest {MAX_LISTED_EVENTS} of {data.events.length} events.
-            </p>
-          )}
-        </>
+        <p class="secondary">
+          Stellar servers only keep events for a few days: they list nothing before{" "}
+          <Time seconds={data.since} />.
+          {recorded.length > 0 && " The lines marked as recorded were kept with this site."}
+        </p>
+      )}
+      {data && listed.length + recorded.length === 0 && (
+        <p>Nothing happened to this package since then.</p>
+      )}
+      {listed.length + recorded.length > 0 && (
+        <table class="stacked">
+          <thead>
+            <tr>
+              <th scope="col">What happened</th>
+              <th scope="col">When</th>
+              <th scope="col">Proof</th>
+            </tr>
+          </thead>
+          <tbody>
+            {[...listed, ...recorded].map((event) => (
+              <tr key={event.hash + event.type}>
+                <td>
+                  {describeEvent(event)}
+                  {recorded.includes(event) && " (recorded)"}
+                </td>
+                <td>
+                  <Time seconds={event.time} />
+                </td>
+                <td>
+                  <TransactionLink hash={event.hash} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {data && data.events.length > MAX_LISTED_EVENTS && (
+        <p class="secondary">
+          The latest {MAX_LISTED_EVENTS} of {data.events.length} events.
+        </p>
       )}
     </section>
   );
