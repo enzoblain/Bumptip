@@ -1,80 +1,34 @@
 import assert from "node:assert/strict";
-import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
 import { test, type TestContext } from "node:test";
-import { SorobanDataBuilder, xdr } from "@stellar/stellar-sdk/base";
+import { Account, Address, nativeToScVal, TransactionBuilder } from "@stellar/stellar-sdk/base";
+import {
+  ACCOUNT,
+  contractMap,
+  DAY,
+  ended,
+  eventPage,
+  HEALTH,
+  listedEvent,
+  NOT_FOUND,
+  NOW,
+  READY,
+  simulated,
+  startStellarServer,
+  type Answers,
+} from "../../test/stellar-server.ts";
 import { NETWORK, TEST_DEPLOYMENT, TOKENS } from "./deployments.ts";
 import { Escrow, type SignedTransaction } from "./escrow.ts";
 import { ConnectionError, UnconfirmedError, UserError } from "./user-error.ts";
 
-/** An existing account, as testnet described it on 2026-12-25. */
-const ACCOUNT = "GCNFCPPYG6AGS2XZTKUXC2LHQN2TV2AXGD6ZIWIK7NG7Z63SZ6Z6PXJ6";
-const ACCOUNT_ENTRY = {
-  key: "AAAAAAAAAACaUT34N4BpavmaqXFpZ4N1OugXMP2UWQr7Tfz7cs+z5w==",
-  xdr: "AAAAAAAAAACaUT34N4BpavmaqXFpZ4N1OugXMP2UWQr7Tfz7cs+z5wAAABdUYqmcAGI2pQAAAAEAAAABAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAIAAAAAAAAAAAAAAAAAAAADAAAAAABiNwQAAAAAay50/w==",
-  lastModifiedLedgerSeq: 1,
-};
 const HASH = "a".repeat(64);
-const DAY = 86_400;
-/** The network's time in these tests, far from this computer's. */
-const NOW = 1_800_000_000;
+const { contractId } = TEST_DEPLOYMENT;
 
-/**
- * Starts a Stellar server that gives these answers, and lists the methods it was asked.
- *
- * @param busy - methods to refuse with a 429, once for each time they are listed.
- */
-async function serve(
-  t: TestContext,
-  answers: Record<string, unknown>,
-  busy: string[] = [],
-  resendDelays: number[] = [],
-) {
-  const asked: string[] = [];
-  const sent: string[] = [];
-  const server = createServer(async (request, response) => {
-    let body = "";
-    for await (const chunk of request) body += chunk;
-    const { id, method, params } = JSON.parse(body) as {
-      id: number;
-      method: string;
-      params?: { transaction: string };
-    };
-    asked.push(method);
-    if (method === "sendTransaction") sent.push(params!.transaction);
-    if (busy.includes(method)) {
-      busy.splice(busy.indexOf(method), 1);
-      response.statusCode = 429;
-      response.end("Too Many Requests");
-      return;
-    }
-    const result = method === "getNetwork" ? { passphrase: NETWORK.passphrase } : answers[method];
-    if (result === undefined) response.destroy();
-    else response.end(JSON.stringify({ jsonrpc: "2.0", id, result }));
-  });
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  t.after(() => server.close());
-  const { port } = server.address() as AddressInfo;
-  const url = `http://127.0.0.1:${port}`;
-  return { asked, sent, escrow: new Escrow(TEST_DEPLOYMENT.contractId, url, resendDelays) };
+/** Calls the test contract through a server that gives these answers. */
+async function serve(t: TestContext, answers: Answers, busy: string[] = [], resendDelays: number[] = []) {
+  const { asked, sent, url } = await startStellarServer(t, answers, busy);
+  return { asked, sent, escrow: new Escrow(contractId, url, resendDelays) };
 }
 
-const READY = {
-  getTransaction: {
-    status: "NOT_FOUND",
-    latestLedger: 2,
-    latestLedgerCloseTime: String(NOW),
-    oldestLedger: 1,
-    oldestLedgerCloseTime: String(NOW - 7 * DAY),
-  },
-  getLedgerEntries: { entries: [ACCOUNT_ENTRY], latestLedger: 1 },
-  simulateTransaction: {
-    latestLedger: 1,
-    minResourceFee: "100",
-    transactionData: new SorobanDataBuilder().build().toXDR("base64"),
-    results: [{ auth: [], xdr: xdr.ScVal.scvVoid().toXDR("base64") }],
-  },
-};
 const fund = (escrow: Escrow, beforeSend: (transaction: SignedTransaction) => void) =>
   escrow.fund(
     { address: ACCOUNT, sign: async (transaction) => transaction, beforeSend },
@@ -165,13 +119,7 @@ test("only calls a missing transaction expired while the server would know it", 
   const now = NOW;
   const outcome = async (validUntil: number, keptSince: number) => {
     const { escrow } = await serve(t, {
-      getTransaction: {
-        status: "NOT_FOUND",
-        latestLedger: 2,
-        latestLedgerCloseTime: String(now),
-        oldestLedger: 1,
-        oldestLedgerCloseTime: String(keptSince),
-      },
+      getTransaction: { ...NOT_FOUND, oldestLedgerCloseTime: String(keptSince) },
     });
     return escrow.findOutcome(HASH, validUntil);
   };
@@ -181,4 +129,175 @@ test("only calls a missing transaction expired while the server would know it", 
   assert.equal(await outcome(9e15, now - 7 * DAY), "forgotten");
   assert.equal(await outcome(now - 11 * DAY, now - 7 * DAY), "forgotten");
   assert.equal(await outcome(now - 7 * DAY + 60, now - 7 * DAY), "forgotten");
+});
+
+/** A server that takes a transaction, then answers this about it. */
+const taken = (outcome: (transaction: string) => unknown): Answers => {
+  let transaction: string;
+  return {
+    ...READY,
+    sendTransaction: (params: { transaction: string }) => {
+      ({ transaction } = params);
+      return { status: "PENDING", hash: HASH };
+    },
+    // The network's time is read by asking for a transaction that cannot exist.
+    getTransaction: ({ hash }: { hash: string }) => (/^0+$/.test(hash) ? NOT_FOUND : outcome(transaction)),
+  };
+};
+
+test("returns what the contract returned, or says that the transaction failed", async (t) => {
+  const signer = { address: ACCOUNT, sign: async (transaction: string) => transaction };
+  const token = TOKENS[0]!.contractId;
+  const passed = await serve(t, taken((sent) => ended(sent, nativeToScVal(5n, { type: "i128" }))));
+  const { hash, value } = await passed.escrow.release(signer, "express", token);
+  assert.match(hash, /^[0-9a-f]{64}$/);
+  assert.equal(value, 5n);
+
+  const claim = contractMap({
+    payout: new Address(ACCOUNT).toScVal(),
+    release_at: nativeToScVal(NOW, { type: "u64" }),
+    sequence: nativeToScVal(2, { type: "u64" }),
+  });
+  const claimed = await serve(t, taken((sent) => ended(sent, claim)));
+  const proof = { package: "express", version: "", integrity: "", signature: new Uint8Array(64) };
+  assert.deepEqual((await claimed.escrow.claim(signer, proof)).value, {
+    sequence: 2,
+    payout: ACCOUNT,
+    releaseAt: NOW,
+  });
+
+  const failed = await serve(t, taken((sent) => ended(sent, null)));
+  await assert.rejects(
+    failed.escrow.refund(signer, "express", token),
+    (error) => !(error instanceof UnconfirmedError) && /[0-9a-f]{64} failed/.test(String(error)),
+  );
+  assert.equal(failed.sent.length, 1);
+});
+
+test("does not know the result when the connection drops after the server took it", async (t) => {
+  const { escrow, sent } = await serve(t, taken(() => undefined), [], [0, 0]);
+  await assert.rejects(fund(escrow, () => {}), UnconfirmedError);
+  assert.equal(sent.length, 1);
+});
+
+test("sends nothing when the wallet signed another transaction", async (t) => {
+  const { asked, escrow } = await serve(t, READY);
+  const other = new TransactionBuilder(new Account(ACCOUNT, "1"), {
+    fee: "100",
+    networkPassphrase: NETWORK.passphrase,
+  })
+    .setTimeout(60)
+    .build();
+  const signer = { address: ACCOUNT, sign: async () => other.toXDR() };
+  const payments = [{ package: "express", amount: 1n }];
+  await assert.rejects(escrow.fund(signer, TOKENS[0]!.contractId, payments), /signed another transaction/);
+  assert.equal(asked.includes("sendTransaction"), false);
+});
+
+test("refuses a payment to more packages than a transaction can hold, without asking anything", async (t) => {
+  const { asked, escrow } = await serve(t, READY);
+  const signer = { address: ACCOUNT, sign: async () => assert.fail("asked for a signature") };
+  const payments = Array.from({ length: 36 }, (_, index) => ({ package: `package-${index}`, amount: 1n }));
+  await assert.rejects(escrow.fund(signer, TOKENS[0]!.contractId, payments), /35 packages at most/);
+  assert.deepEqual(asked, []);
+});
+
+test("only talks to testnet, and asks again which network it is after a lost answer", async (t) => {
+  const other = await serve(t, { ...READY, getNetwork: { passphrase: "other" } });
+  await assert.rejects(other.escrow.npmKey(), /127\.0\.0\.1:\d+ is not a testnet server/);
+  await assert.rejects(fund(other.escrow, () => {}), /is not a testnet server/);
+  assert.deepEqual(new Set(other.asked), new Set(["getNetwork"]));
+
+  const busy = await serve(t, READY, ["getNetwork"]);
+  await assert.rejects(busy.escrow.ledgerTime(), ConnectionError);
+  assert.equal(await busy.escrow.ledgerTime(), NOW);
+  await busy.escrow.ledgerTime();
+  assert.equal(busy.asked.filter((method) => method === "getNetwork").length, 2);
+});
+
+test("reads what the contract stores", async (t) => {
+  const read = async (value: Parameters<typeof simulated>[0]) =>
+    (await serve(t, { simulateTransaction: simulated(value) })).escrow;
+  const none = await read(nativeToScVal(null));
+  assert.equal(await none.getClaim("express"), null);
+  assert.equal(await none.getDeposit(ACCOUNT, "express", contractId), null);
+
+  const deposit = contractMap({
+    amount: nativeToScVal(7n, { type: "i128" }),
+    funded_at: nativeToScVal(NOW, { type: "u64" }),
+  });
+  assert.deepEqual(await (await read(deposit)).getDeposit(ACCOUNT, "express", contractId), {
+    amount: 7n,
+    fundedAt: NOW,
+  });
+  const amount = await read(nativeToScVal(7n, { type: "i128" }));
+  assert.equal(await amount.balance("express", contractId), 7n);
+  assert.equal(await amount.tokenBalance(ACCOUNT, contractId), 7n);
+});
+
+test("explains a refusal of the contract, with commands for the same contract", async (t) => {
+  const refused = { simulateTransaction: { latestLedger: 1, error: "HostError: Error(Contract, #8809)" } };
+  const { escrow } = await serve(t, { ...READY, ...refused });
+  await assert.rejects(escrow.fundFee(ACCOUNT, contractId, []), /Nobody has claimed.*--test-data/);
+  const { asked, escrow: sender } = await serve(t, { ...READY, ...refused });
+  await assert.rejects(fund(sender, () => {}), /contract error 8809/);
+  assert.equal(asked.includes("sendTransaction"), false);
+});
+
+test("counts the network's fee for the resources in the fee of a payment", async (t) => {
+  const { escrow } = await serve(t, READY);
+  // 100,000 to be included, and 100 for the resources of the simulation.
+  assert.equal(await escrow.fundFee(ACCOUNT, TOKENS[0]!.contractId, [{ package: "express", amount: 1n }]), 100_100n);
+});
+
+test("lists what happened to a package from every page, the newest first", async (t) => {
+  const symbol = (name: string) => nativeToScVal(name, { type: "symbol" });
+  const name = nativeToScVal("express", { type: "string" });
+  const account = new Address(ACCOUNT).toScVal();
+  const amount = nativeToScVal(5n, { type: "i128" });
+  const money = { amount, token: new Address(contractId).toScVal() };
+  const pages = [
+    [listedEvent("1", contractId, [symbol("funded"), name, account], contractMap(money))],
+    [],
+    [
+      listedEvent(
+        "2",
+        contractId,
+        [symbol("claimed"), name],
+        contractMap({
+          payout: account,
+          release_at: nativeToScVal(NOW, { type: "u64" }),
+          sequence: nativeToScVal(3, { type: "u64" }),
+        }),
+      ),
+      listedEvent("3", contractId, [symbol("released"), name], contractMap({ ...money, payout: account })),
+    ],
+  ];
+  const starts: unknown[] = [];
+  const { escrow } = await serve(t, {
+    getHealth: HEALTH,
+    getEvents: (params: { startLedger?: number }) => {
+      starts.push(params.startLedger);
+      return eventPage([50, 99, 100][starts.length - 1]!, pages[starts.length - 1]!);
+    },
+  });
+  assert.deepEqual(await escrow.history("express"), {
+    since: NOW - 7 * DAY,
+    events: [
+      { hash: "3", time: NOW, type: "released", payout: ACCOUNT, token: contractId, amount: 5n },
+      { hash: "2", time: NOW, type: "claimed", sequence: 3, payout: ACCOUNT, releaseAt: NOW },
+      { hash: "1", time: NOW, type: "funded", payer: ACCOUNT, token: contractId, amount: 5n },
+    ],
+  });
+  // Only the first page starts at a ledger; the others follow its cursor.
+  assert.deepEqual(starts, [21, undefined, undefined]);
+});
+
+test("gives up on a package with too many pages of events", async (t) => {
+  const { asked, escrow } = await serve(t, {
+    getHealth: HEALTH,
+    getEvents: () => eventPage(50, []),
+  });
+  await assert.rejects(escrow.history("express"), /too much recent activity/);
+  assert.equal(asked.filter((method) => method === "getEvents").length, 30);
 });

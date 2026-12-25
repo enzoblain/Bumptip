@@ -188,3 +188,41 @@ test("release waits for the delay, then sends each token that has money", async 
 
   await assert.rejects(release(setUp({}).context, NAME), /Nobody has claimed/);
 });
+
+test("claim submits the version it is given, if it is a published claim", async () => {
+  const { context, submitted } = setUp(registryWith(version(1, ALICE), version(2, BOB)));
+  await claim(context, `${NAME}@${version(1, ALICE)}`);
+  assert.deepEqual(submitted.map((proof) => proof.version), [version(1, ALICE)]);
+
+  await assert.rejects(claim(context, `${NAME}@1.0.0`), /is not a published claim/);
+  await assert.rejects(claim(setUp(registryWith()).context, NAME), /has no published claim/);
+  assert.equal(submitted.length, 1);
+});
+
+test("every command says when a package or a version is not in the registry", async () => {
+  const { context } = setUp(registryWith());
+  await assert.rejects(verify(context, "missing"), /missing is not on https:/);
+  await assert.rejects(claim(context, "missing"), /missing is not on https:/);
+  await assert.rejects(verify(context, `${NAME}@9.9.9`), /@9\.9\.9 is not published/);
+});
+
+test("release sends the other tokens when an account refuses one, and reports it", async () => {
+  const { context, output } = setUp({}, { sequence: 1, payout: ALICE, releaseAt: 1 });
+  context.escrow.balance = async () => 10_000_000n;
+  const asked: string[] = [];
+  context.escrow.release = async (_signer, _name, token) => {
+    asked.push(token);
+    if (asked.length === 1) throw new UserError("no trustline");
+    return { hash: "hash", value: 10_000_000n };
+  };
+  assert.equal(await release(context, NAME), false);
+  assert.deepEqual(asked, TOKENS.map(({ contractId }) => contractId));
+  assert.match(output(), /Could not send the XLM: no trustline\nSent 1 USDC to G/);
+});
+
+test("release asks for no signature when nothing waits", async () => {
+  const { context, output } = setUp({}, { sequence: 1, payout: ALICE, releaseAt: 1 });
+  context.loadSigner = () => assert.fail("asked for a signer");
+  assert.equal(await release(context, NAME), true);
+  assert.match(output(), /There is no XLM or USDC to send/);
+});

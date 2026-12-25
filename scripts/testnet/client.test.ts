@@ -4,13 +4,15 @@ import type { AddressInfo } from "node:net";
 import { test, type TestContext } from "node:test";
 import {
   Account,
+  Asset,
   Keypair,
   Operation,
-  Asset,
+  SorobanDataBuilder,
   TransactionBuilder,
 } from "@stellar/stellar-sdk/base";
 import { toHex } from "../../cli/src/core/bytes.ts";
 import { NETWORK } from "../../cli/src/core/deployments.ts";
+import { ACCOUNT, NOW, READY, startStellarServer } from "../../cli/test/stellar-server.ts";
 import { keypairSigner } from "../../cli/src/signer.ts";
 import { readReason, Testnet } from "./client.ts";
 
@@ -107,4 +109,17 @@ test("refuses a server of another network", async () => {
   await assert.rejects(testnet.requireTestnet(), /not a testnet one/);
   testnet.server.getNetwork = async () => ({ passphrase: NETWORK.passphrase }) as never;
   await testnet.requireTestnet();
+});
+
+test("builds a transaction with the resources it is given, dated with the network's time", async (t) => {
+  const { url } = await startStellarServer(t, READY);
+  const testnet = new Testnet(url, []);
+  const operation = Operation.extendFootprintTtl({ extendTo: 10 });
+  const resources = new SorobanDataBuilder().setResourceFee(700).build();
+  const built = await testnet.build(ACCOUNT, operation, resources);
+  assert.equal(built.timeBounds?.maxTime, String(NOW + 120));
+  assert.equal(built.fee, "100700");
+  const prepared = await testnet.simulate(ACCOUNT, operation);
+  assert.ok(prepared.error === null);
+  assert.equal(prepared.transaction.fee, "100100");
 });
