@@ -1,0 +1,28 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import { explainEscrowError } from "./escrow-errors.ts";
+
+const CONTRACT = readFileSync(new URL("../../../soroban/src/lib.rs", import.meta.url), "utf8");
+
+test("explains every error of the contract", () => {
+  const codes = [...CONTRACT.matchAll(/^ {4}\w+ = (88\d\d),$/gm)].map(([, code]) => code);
+  assert.equal(codes.length, 13);
+  for (const code of codes) {
+    const { message } = explainEscrowError(`HostError: Error(Contract, #${code})`);
+    assert.match(message, new RegExp(`\\(contract error ${code}\\)$`));
+  }
+});
+
+test("reports the first error, not those of the event log", () => {
+  const failure = "HostError: Error(Contract, #8810)\n\nEvent log:\n Error(Contract, #13)";
+  assert.match(explainEscrowError(failure).message, /delay is not over/);
+});
+
+test("explains token, signature and unknown failures", () => {
+  assert.match(explainEscrowError("Error(Contract, #13)").message, /trustline/);
+  assert.match(explainEscrowError("Error(Contract, #4242)").message, /token refused.*4242/);
+  assert.match(explainEscrowError("Error(Crypto, InvalidInput)").message, /refused the signature/);
+  assert.match(explainEscrowError("Error(Budget, ExceededLimit)").message, /Budget, ExceededLimit/);
+  assert.match(explainEscrowError("nothing known").message, /stopped the call\. Try again/);
+});

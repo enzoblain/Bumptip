@@ -45,7 +45,7 @@ One component per folder, created by its own task; the folder name is the commit
 - Stack: Rust (soroban-sdk 28, stellar CLI 28.1), TypeScript CLI run by Node 22.18+ without a build step, static web app (Vite), Stellar testnet
 - Install: `npm ci`
 - Build: `npm run build` (contract; plain `cargo build` for wasm is refused by the SDK)
-- Run: no app yet; `npm run spike:build` and `npm run spike:check` for the npm test package
+- Run: `npx --no bumptip --help` for the CLI ([`docs/cli.md`](docs/cli.md)), `npm run test-registry` for its test data, `npm run spike:build` for the npm test package; no web app yet
 - Test: `npm test`; CI also runs `npm run typecheck`, `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings` in `soroban/`
 
 ## Rules

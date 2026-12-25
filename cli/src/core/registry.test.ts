@@ -1,0 +1,138 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import npm from "../../../contracts/npm-signature.json" with { type: "json" };
+import {
+  fetchPackage,
+  fetchRegistryKeys,
+  fetchTarballIntegrity,
+  integrityOf,
+  listClaims,
+  readPackage,
+  readVersion,
+  type Registry,
+} from "./registry.ts";
+import { utf8 } from "./bytes.ts";
+import { UserError } from "./user-error.ts";
+
+const { published: EXPRESS } = npm;
+const { name, version, integrity, tarball, signatures, publishedAt } = EXPRESS;
+const URL_BASE = "https://registry.npmjs.org";
+
+function document(dist: object = {}, manifest: object = {}) {
+  return {
+    name,
+    "dist-tags": { latest: version },
+    time: { created: publishedAt, [version]: publishedAt },
+    versions: {
+      [version]: { name, version, dist: { integrity, tarball, signatures, ...dist }, ...manifest },
+    },
+  };
+}
+
+function registry(respond: (url: string) => Response | Promise<Response>): Registry {
+  return { url: URL_BASE, fetch: async (url) => respond(url) };
+}
+
+test("reads a published version", async () => {
+  const urls: string[] = [];
+  const found = await fetchPackage(
+    registry((url) => {
+      urls.push(url);
+      return Response.json(document());
+    }),
+    name,
+  );
+  assert.deepEqual(readVersion(found!, version), {
+    name,
+    version,
+    integrity,
+    tarball,
+    publishedAt,
+    signatures,
+  });
+  assert.equal(readVersion(found!, "9.9.9"), null);
+  assert.equal(readVersion(found!, "constructor"), null);
+  assert.deepEqual(urls, [`${URL_BASE}/express`]);
+});
+
+test("escapes a scoped name and reports a missing package", async () => {
+  let requested = "";
+  const missing = registry((url) => {
+    requested = url;
+    return new Response("{}", { status: 404 });
+  });
+  assert.equal(await fetchPackage(missing, "@babel/core"), null);
+  assert.equal(requested, `${URL_BASE}/%40babel%2Fcore`);
+});
+
+test("refuses answers about something else or without the expected form", () => {
+  for (const body of [null, [], "text", {}, { ...document(), name: "other" }, { name, versions: [] }]) {
+    assert.throws(() => readPackage(name, body), UserError);
+  }
+  for (const [dist, manifest] of [
+    [{}, { name: "other" }],
+    [{}, { version: "5.3.1" }],
+    [{}, { dist: null }],
+    [{ tarball: 3 }],
+    [{ signatures: "none" }],
+    [{ integrity: undefined }],
+    [{ integrity: "sha1-abc=" }],
+    [{ integrity: `${integrity} ${integrity}` }],
+  ] as [object, object?][]) {
+    assert.throws(() => readVersion(readPackage(name, document(dist, manifest)), version), UserError);
+  }
+  const undated = { ...document(), time: {} };
+  assert.throws(() => readVersion(readPackage(name, undated), version), UserError);
+});
+
+test("drops tags and signatures that could not be printed or used", () => {
+  const hostile = {
+    ...document({ signatures: [null, { keyid: "\u001b[2J", sig: "AA==" }, { keyid: 1 }] }),
+    "dist-tags": { latest: "\u001b[31mfake", next: 4, stellar: version },
+  };
+  const found = readPackage(name, hostile);
+  assert.deepEqual(found.distTags, { stellar: version });
+  assert.deepEqual(readVersion(found, version)!.signatures, []);
+});
+
+test("keeps only the P-256 keys that are well formed", async () => {
+  const { registryKey } = npm;
+  const key = { ...registryKey, keytype: "ecdsa-sha2-nistp256" };
+  const keys = [key, { ...key, keytype: "rsa" }, { ...key, expires: "soon" }, { ...key, key: 1 }, null];
+  assert.deepEqual(await fetchRegistryKeys(registry(() => Response.json({ keys }))), [key]);
+  await assert.rejects(fetchRegistryKeys(registry(() => Response.json({}))), UserError);
+});
+
+test("explains a registry that fails", async () => {
+  const failing: (() => Response)[] = [
+    () => new Response("", { status: 503 }),
+    () => new Response("<html>"),
+    () => {
+      throw new TypeError("fetch failed");
+    },
+  ];
+  for (const respond of failing) {
+    await assert.rejects(fetchPackage(registry(respond), name), UserError);
+  }
+});
+
+test("computes a tarball's integrity, and only fetches it from the registry", async () => {
+  const file = utf8("contents");
+  const serving = registry(() => new Response(file));
+  assert.equal(await fetchTarballIntegrity(serving, EXPRESS), await integrityOf(file));
+  for (const elsewhere of ["https://evil.example/x.tgz", "file:///etc/passwd", "http://registry.npmjs.org/x", "x"]) {
+    await assert.rejects(
+      fetchTarballIntegrity(serving, { ...EXPRESS, tarball: elsewhere }),
+      /outside/,
+    );
+  }
+});
+
+test("lists claims by number, not by text", () => {
+  const address = "GBRWJBMGRFY6VRNMUM6EUDQYACUKCHMYBPHQ4N3WWMIAFYWF3OI3F3ZS";
+  const versions = Object.fromEntries(
+    ["1.0.0", `0.0.0-stellar.9.${address}`, `0.0.0-stellar.10.${address}`].map((key) => [key, {}]),
+  );
+  const claims = listClaims(readPackage(name, { name, versions }));
+  assert.deepEqual(claims.map(({ sequence }) => sequence), [10, 9]);
+});

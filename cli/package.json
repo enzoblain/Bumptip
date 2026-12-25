@@ -1,0 +1,17 @@
+{
+  "name": "bumptip",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Collect the money that waits for an npm package, on Stellar testnet",
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "bin": {
+    "bumptip": "src/main.ts"
+  },
+  "dependencies": {
+    "@stellar/stellar-sdk": "^17.5.0"
+  }
+}

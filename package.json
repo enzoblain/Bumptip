@@ -6,17 +6,19 @@
   "engines": {
     "node": ">=22.18"
   },
+  "workspaces": [
+    "cli"
+  ],
   "scripts": {
     "build": "cd soroban && stellar contract build",
     "typecheck": "tsc",
-    "test": "npm run test:scripts && npm run test:contracts",
-    "test:scripts": "node --test \"scripts/**/*.test.ts\"",
+    "test": "npm run test:cli && npm run test:contracts",
+    "test:cli": "node --test \"cli/**/*.test.ts\"",
     "test:contracts": "cd soroban && cargo test",
-    "spike:build": "node scripts/npm-spike/build.ts",
-    "spike:check": "node scripts/npm-spike/check.ts"
+    "test-registry": "node cli/test-registry/run.ts",
+    "spike:build": "node scripts/npm-spike/build.ts"
   },
   "devDependencies": {
-    "@stellar/stellar-sdk": "^17.5.0",
     "@types/node": "^26.6.12",
     "typescript": "^7.1.2"
   },

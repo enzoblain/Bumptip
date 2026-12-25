@@ -1,0 +1,41 @@
+{
+  "description": "Bumptip contracts on Stellar testnet, read by the CLI, the web app and the demo. `npm` checks claims with npm's real public key. `test` checks them with a FAKE key that anyone can use to sign (cli/test-registry): never show it as real. Keys are uncompressed P-256 points in hex, durations are in seconds.",
+  "network": {
+    "name": "testnet",
+    "passphrase": "Test SDF Network ; September 2015",
+    "rpcUrl": "https://soroban-testnet.stellar.org",
+    "explorerUrl": "https://stellar.expert/explorer/testnet"
+  },
+  "wasmHash": "f93170b57de457ce4544f2d87fc1a1e1de1918cfaadbb8063f311fed42671c49",
+  "admin": "GBVEVSGNKTKOVWP6MDUCWLUR5GUNGG74KIM6FPVDQKSHDVDNN3AZ5WJD",
+  "tokens": [
+    {
+      "symbol": "XLM",
+      "contractId": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+      "decimals": 7
+    },
+    {
+      "symbol": "USDC",
+      "contractId": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+      "decimals": 7
+    }
+  ],
+  "contracts": {
+    "npm": {
+      "contractId": "CBGNI3EZYOJRXBKCI2DLIDHRGA3DLJEYXG2BOGYOXADC7BGJXFEXOFTK",
+      "deployTransaction": "0a042c311fb8c9462b76f9b43a5c29de050b7b9a651b95433ea6a08e97c05fa4",
+      "registryPublicKey": "0463a61aed6fbeeda50fcef313adecc7e98731ddcf8738a60270d1b26c9652089abf7dded06bcbae00ab5d224510b5088428446102613994c30984ff0e90339ada",
+      "claimDelay": 604800,
+      "refundPeriod": 15552000,
+      "rotationDelay": 1209600
+    },
+    "test": {
+      "contractId": "CABQ6BHEOGPIJZXLWDWC3AXHXBESAMHJB375REUT62PCIYWNZXEBT5KR",
+      "deployTransaction": "0f761f5fbaafc60956f8916131c7f618c1c3de494c324131b4075c78e3ec15e9",
+      "registryPublicKey": "041ef97f2b426e7648435b22534eef9ddacd54c7feb47c5d324628c6ef1cd325fa964b251c40b538aabbb936669cf3f74da3bc0f22c012efe7626e233bf7576988",
+      "claimDelay": 60,
+      "refundPeriod": 300,
+      "rotationDelay": 60
+    }
+  }
+}

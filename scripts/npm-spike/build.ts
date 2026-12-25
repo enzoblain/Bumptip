@@ -8,7 +8,8 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
-import { formatClaimVersion } from "./claim-version.ts";
+import { formatClaimVersion } from "../../cli/src/core/claim-version.ts";
+import { npmPack } from "../../cli/test-registry/npm-pack.ts";
 import { TEST_PACKAGE } from "./test-package.ts";
 
 const { name, address, tag } = TEST_PACKAGE;
@@ -44,16 +45,8 @@ mkdirSync(source, { recursive: true });
 writeFileSync(join(source, "package.json"), `${JSON.stringify(manifest, null, 2)}\n`);
 writeFileSync(join(source, "README.md"), readme);
 
-const [packed] = Object.values(
-  JSON.parse(
-    execFileSync("npm", ["pack", source, "--json", "--pack-destination", dist], {
-      encoding: "utf8",
-    }),
-  ) as Record<string, { filename: string; integrity: string }>,
-);
-if (!packed) throw new Error("npm pack produced no tarball");
-
-const tarball = `./${relative(process.cwd(), join(dist, packed.filename))}`;
+const packed = npmPack(source, dist);
+const tarball = `./${relative(process.cwd(), packed.file)}`;
 const publish = ["publish", tarball, "--tag", tag, "--access", "public"];
 execFileSync("npm", [...publish, "--dry-run"], { stdio: "inherit" });
 

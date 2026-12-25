@@ -1,0 +1,74 @@
+# Command line tool
+
+`bumptip` checks npm versions, and takes a claim from its preparation to the payment. It runs on Stellar **testnet** only, and never publishes anything on npm. Its code is in [`cli/`](../cli/src/main.ts).
+
+Run it from a clone, after `npm ci`. The `--no` option makes npx use this copy only, and never look for a package named `bumptip` on npm.
+
+| Command | What it does | Signs a transaction |
+|---|---|---|
+| `npx --no bumptip verify <package[@version]>` | Checks the npm signature, the file and the claim of a version. Without a version: the latest claim, or `latest` if there is none | no |
+| `npx --no bumptip claim <package> --to <G...>` | Prepares the claim version in a temporary folder and shows the command that publishes it | no |
+| `npx --no bumptip claim <package[@version]>` | Checks the published claim, submits it and shows the delay. If the contract already has it, only shows its state | yes |
+| `npx --no bumptip release <package>` | Sends the waiting money to the author once the delay is over, or shows the time left | yes |
+
+It exits with 0 when the command did what was asked, 1 when a check failed or the delay is not over, 2 when misused. A version that is authentic but not a claim exits with 0.
+
+## The account that signs
+
+Any funded testnet account can submit a claim or release money: it only pays the fee, and the money always goes to the address in the version. Give it through the environment, never as an argument:
+
+- `STELLAR_IDENTITY`: the name of a stellar CLI identity. The key stays with the stellar CLI.
+- `STELLAR_SECRET_KEY`: a testnet secret key.
+
+[`.env.example`](../.env.example) lists every variable.
+
+## Claim the money of your package
+
+1. `npx --no bumptip claim <package> --to <your address>` picks a number above every one already used, and writes a package that holds only a `package.json` and a README.
+2. Check that folder, then run the command it shows: `npm publish <folder> --tag stellar`. Your own files and your `latest` tag do not change.
+3. `npx --no bumptip claim <package>` submits it.
+4. After the delay, anyone runs `npx --no bumptip release <package>`.
+
+**Not tested yet:** whether the npm registry accepts and signs such a version. See [npm-spike.md](npm-spike.md).
+
+## Rehearse with test data
+
+`--test-data` replaces npm by a fake registry, a local file signed with a fake key, and uses a separate contract that trusts this key. Each command prints a `TEST DATA` line first and last. Without the option, neither is ever used.
+
+Anyone can sign with the fake key: it is derived from a public label in [`cli/test-registry/registry.ts`](../cli/test-registry/registry.ts). Anyone can therefore take the money held by the test contract. Its delays are short: 1 minute for a claim, 5 minutes for a refund.
+
+```bash
+export STELLAR_IDENTITY=<a funded testnet identity>
+
+# A fake registry with one package, bumptip-example
+npm run test-registry
+
+# Someone pays 4 XLM
+stellar contract invoke --network testnet --source "$STELLAR_IDENTITY" --send=yes \
+  --id CABQ6BHEOGPIJZXLWDWC3AXHXBESAMHJB375REUT62PCIYWNZXEBT5KR \
+  -- fund --payer "$STELLAR_IDENTITY" --token CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC \
+  --payments '[{"package":"bumptip-example","amount":"40000000"}]'
+
+# The author claims
+npx --no bumptip claim bumptip-example --to <address> --test-data
+npm run test-registry -- <folder shown by the previous command>
+npx --no bumptip claim bumptip-example --test-data
+
+# A minute later
+npx --no bumptip release bumptip-example --test-data
+```
+
+## Contracts on testnet
+
+[`contracts/deployments.json`](../contracts/deployments.json) records the network, the contracts, their code hash, keys and durations, and the tokens. The CLI, the web app and the demo all read it.
+
+| Contract | Key | Claim delay | Refund period |
+|---|---|---|---|
+| [`npm`](https://stellar.expert/explorer/testnet/contract/CBGNI3EZYOJRXBKCI2DLIDHRGA3DLJEYXG2BOGYOXADC7BGJXFEXOFTK), the default | npm's real key | 7 days | 180 days |
+| [`test`](https://stellar.expert/explorer/testnet/contract/CABQ6BHEOGPIJZXLWDWC3AXHXBESAMHJB375REUT62PCIYWNZXEBT5KR), with `--test-data` | fake key | 1 minute | 5 minutes |
+
+## Modules shared with the web app
+
+[`cli/src/core/`](../cli/src/core) uses only web APIs and the Stellar SDK, and bundles for a browser: `registry.ts` reads npm, `signature.ts` checks and converts signatures, `escrow.ts` calls the contract with any signer, `escrow-errors.ts` explains failures and `deployments.ts` gives the addresses.
+
+In a browser, `fetchRegistryKeys` fails on npm: its key list has no CORS header, unlike its packages and files (checked on 2026-12-25). Compare with the contract's `npm_key()` or `registryPublicKey` in `contracts/deployments.json` instead.

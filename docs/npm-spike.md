@@ -9,7 +9,7 @@ Bumptip only works if the public npm registry accepts a version such as `0.0.0-s
 | Question | Result | Evidence |
 |---|---|---|
 | Does the npm client accept the version format? | Yes | `npm run spike:build` ends with `npm publish --dry-run` |
-| Can the registry signature of a real package be checked off chain? | Yes | `npm run spike:check -- express@5.3.0` |
+| Can the registry signature of a real package be checked off chain? | Yes | `npx --no bumptip verify express@5.3.0` |
 | Does a Soroban contract accept that signature on testnet? | Yes | [transaction](https://stellar.expert/explorer/testnet/tx/2e2c1d1919504f6a5f71f24ab62abd619baed02185b1dbf1683b7346bda3c671), contract `CAQJKLUPBB4PMKMALARDLO4EX2FXLNYTL4PIHLL7L7HA7IQW6PT256YQ` |
 | Does it refuse the same signature over altered text? | Yes | Simulation fails with `Error(Crypto, InvalidInput)`; unit tests in [`soroban/src/test.rs`](../soroban/src/test.rs) |
 | Does the npm registry accept the version format? | **Pending** | Needs the publication below |
@@ -35,21 +35,19 @@ Bumptip only works if the public npm registry accepts a version such as `0.0.0-s
 
    npm shows the publishing account's username and email address on the public registry.
 
-3. Check what the registry signed:
+3. Check what the registry signed. This looks at the npm signature, the file and the address in the version, and exits with 0 when everything passes:
 
    ```bash
-   npm run spike:check
+   npx --no bumptip verify bumptip-registry-test
    ```
 
-   It checks the signature against npm's public key, the tarball against the signed integrity, the address in the version, and that changing one letter of the address breaks the signature. It exits with 0 when everything passes, 1 on a failure and 2 while the version is not published.
-
-4. Check the same signature on testnet, with the arguments printed by step 3 and any funded testnet identity. This contract was deployed for the spike and only checks signatures; the [escrow contract](contract.md) has since replaced it in the code:
+4. Submit it to the contract that holds npm's real key, with any funded testnet identity:
 
    ```bash
-   stellar contract invoke --network testnet --source <identity> --send=yes \
-     --id CAQJKLUPBB4PMKMALARDLO4EX2FXLNYTL4PIHLL7L7HA7IQW6PT256YQ \
-     -- verify_npm_signature --public_key <hex> --message <hex> --signature <hex>
+   STELLAR_IDENTITY=<identity> npx --no bumptip claim bumptip-registry-test
    ```
+
+   This contract has the intended delay of 7 days: `npx --no bumptip release bumptip-registry-test` only works after it.
 
 ## Decision rule
 
@@ -58,4 +56,4 @@ Bumptip only works if the public npm registry accepts a version such as `0.0.0-s
 
 ## To observe at publication
 
-`npm run spike:check` prints the package's tags. This package has no earlier version, so the registry may also point `latest` at the claim. That says nothing about a package that already has a `latest` version, which `--tag stellar` should leave alone; this spike does not test that case.
+This package has no earlier version, so the registry may also point `latest` at the claim: step 3 says so if it does. That says nothing about a package that already has a `latest` version, which `--tag stellar` should leave alone; this spike does not test that case.

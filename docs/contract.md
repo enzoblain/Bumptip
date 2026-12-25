@@ -129,6 +129,8 @@ stellar contract deploy --network testnet --source <identity> \
   --claim_delay 604800 --refund_period 15552000 --rotation_delay 1209600
 ```
 
+The contracts in use are recorded in [`contracts/deployments.json`](../contracts/deployments.json).
+
 npm's current key is in [`contracts/npm-signature.json`](../contracts/npm-signature.json), in the form the contract takes (`contract.publicKey`), and at <https://registry.npmjs.org/-/npm/v1/keys>.
 
 ## Storage lifetimes
