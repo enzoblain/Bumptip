@@ -30,6 +30,9 @@ export const NPM_DEPLOYMENT: Deployment = deployments.contracts.npm;
 /** TEST DATA: a contract that accepts signatures by a fake key anyone can use. */
 export const TEST_DEPLOYMENT: Deployment = deployments.contracts.test;
 
+/** A contract that only checks a P-256 signature: it accepts versions that are not claims. */
+export const SIGNATURE_CHECK = deployments.signatureCheck;
+
 /** Returns the public page of a transaction. */
 export function transactionUrl(hash: string): string {
   return `${NETWORK.explorerUrl}/tx/${hash}`;

@@ -1,0 +1,21 @@
+{
+  "name": "bumptip-web",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Pay npm packages and follow their claims, on Stellar testnet",
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@stellar/stellar-sdk": "^17.5.0",
+    "@stellar/varial-sdk": "^7.0.0",
+    "preact": "^11.3.0"
+  },
+  "devDependencies": {
+    "vite": "^8.4.6"
+  }
+}

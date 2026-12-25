@@ -32,7 +32,11 @@ function secretKeySigner(secret: string): Signer {
   if (!StrKey.isValidEd25519SecretSeed(secret)) {
     throw new UserError("STELLAR_SECRET_KEY is not a Stellar secret key: it starts with S and has 56 characters.");
   }
-  const keypair = Keypair.fromSecret(secret);
+  return keypairSigner(Keypair.fromSecret(secret));
+}
+
+/** Signs with a key held in memory. */
+export function keypairSigner(keypair: Keypair): Signer {
   return {
     address: keypair.publicKey(),
     async sign(envelope) {

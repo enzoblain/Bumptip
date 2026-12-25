@@ -1,5 +1,6 @@
 import { toHex } from "./core/bytes.ts";
 import {
+  CLAIM_TAG,
   formatClaimVersion,
   isAccountAddress,
   looksLikeClaim,
@@ -19,8 +20,8 @@ import {
 } from "./core/registry.ts";
 import { proveVersion } from "./core/signature.ts";
 import { UsageError, UserError } from "./core/user-error.ts";
-import { CLAIM_TAG, writeClaimFolder } from "./claim-folder.ts";
-import { formatAmount, formatDuration, formatTime } from "./format.ts";
+import { writeClaimFolder } from "./claim-folder.ts";
+import { formatAmount, formatDuration, formatTime } from "./core/format.ts";
 import type { Mode } from "./mode.ts";
 
 const TOKEN_SYMBOLS = TOKENS.map(({ symbol }) => symbol);
@@ -30,7 +31,7 @@ export interface Context {
   mode: Mode;
   escrow: Pick<
     Escrow,
-    "npmKey" | "getClaim" | "balance" | "claim" | "release" | "accountExists"
+    "npmKey" | "getClaim" | "balance" | "claim" | "release" | "accountExists" | "ledgerTime"
   >;
   /** Only called when a transaction has to be signed. */
   loadSigner(): Promise<Signer>;
@@ -138,8 +139,7 @@ export async function release(context: Context, argument: string): Promise<boole
       `Nobody has claimed ${name} yet. Its author can start with \`${mode.command("claim", name, " --to <address>")}\`.`,
     );
   }
-  await printStanding(context, name, standing);
-  if (standing.releaseAt > now()) return false;
+  if (!(await printStanding(context, name, standing))) return false;
 
   const waiting = (await readBalances(context, name)).filter(({ amount }) => amount > 0n);
   if (waiting.length === 0) return true;
@@ -223,7 +223,8 @@ async function submitClaim(
       );
     }
     print(`Claim ${sequence} of ${name} is already recorded.`);
-    return printStanding(context, name, standing);
+    await printStanding(context, name, standing);
+    return;
   }
 
   // `selectClaim` only returns published versions.
@@ -286,16 +287,17 @@ function selectClaim(
   return latest;
 }
 
+/** Shows a claim and what waits for it. Returns whether its delay is over, by the network's time. */
 async function printStanding(
   context: Context,
   name: string,
   { sequence, payout, releaseAt }: StandingClaim,
-): Promise<void> {
-  const { mode, print } = context;
+): Promise<boolean> {
+  const { mode, escrow, print } = context;
   const amounts = (await readBalances(context, name))
     .filter(({ amount }) => amount > 0n)
     .map(({ amount, token }) => formatAmount(amount, token));
-  const remaining = releaseAt - now();
+  const remaining = releaseAt - (await escrow.ledgerTime());
   print(`  Claim    ${sequence}, pays ${payout}`);
   print(`  Waiting  ${amounts.join(", ") || "nothing"} (only ${TOKEN_SYMBOLS.join(" and ")} are checked)`);
   print(
@@ -307,6 +309,7 @@ async function printStanding(
   if (remaining > 0) print(`After the delay, anyone can send the money: \`${mode.command("release", name)}\``);
   else if (amounts.length > 0) print(`Anyone can send the money now: \`${mode.command("release", name)}\``);
   else print(`There is no ${TOKEN_SYMBOLS.join(" or ")} to send. Later payments will follow this claim.`);
+  return remaining <= 0;
 }
 
 function readBalances({ escrow }: Context, name: string) {
@@ -329,8 +332,4 @@ async function requirePackage({ registry }: Mode, name: string): Promise<Package
   throw new UserError(
     `${name} is not on ${registry.url}. Check its spelling; private packages cannot be used.`,
   );
-}
-
-function now(): number {
-  return Math.floor(Date.now() / 1000);
 }

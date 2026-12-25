@@ -10,6 +10,7 @@ import { NETWORK } from "./core/deployments.ts";
 import { Escrow } from "./core/escrow.ts";
 import { UsageError, UserError } from "./core/user-error.ts";
 import { REAL, TEST } from "./mode.ts";
+import { readRpcUrl } from "./rpc-url.ts";
 import { loadSigner } from "./signer.ts";
 
 const HELP = `Collect the money that waits for an npm package, on Stellar testnet.
@@ -61,7 +62,7 @@ async function main(): Promise<number> {
   try {
     const context: Context = {
       mode,
-      escrow: new Escrow(mode.deployment.contractId, readRpcUrl()),
+      escrow: new Escrow(mode.deployment.contractId, readRpcUrl(process.env)),
       loadSigner: () => loadSigner(process.env),
       print: (line) => console.log(line),
     };
@@ -79,20 +80,6 @@ async function main(): Promise<number> {
   } finally {
     if (mode.warning) console.log(`\n${mode.warning}`);
   }
-}
-
-function readRpcUrl(): string {
-  const { STELLAR_RPC_URL: url, STELLAR_NETWORK_PASSPHRASE: passphrase } = process.env;
-  if (passphrase && passphrase !== NETWORK.passphrase) {
-    throw new UserError(
-      `STELLAR_NETWORK_PASSPHRASE is not testnet's. Bumptip only runs on testnet: unset it or set it to "${NETWORK.passphrase}".`,
-    );
-  }
-  if (!url) return NETWORK.rpcUrl;
-  if (!URL.canParse(url) || !/^https?:$/.test(new URL(url).protocol)) {
-    throw new UserError("STELLAR_RPC_URL is not a web address. Unset it to use the default server.");
-  }
-  return url;
 }
 
 function misuse(message: string): number {

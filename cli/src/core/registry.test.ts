@@ -4,6 +4,7 @@ import npm from "../../../contracts/npm-signature.json" with { type: "json" };
 import {
   fetchPackage,
   fetchRegistryKeys,
+  fetchTaggedClaim,
   fetchTarballIntegrity,
   integrityOf,
   listClaims,
@@ -135,4 +136,26 @@ test("lists claims by number, not by text", () => {
   );
   const claims = listClaims(readPackage(name, { name, versions }));
   assert.deepEqual(claims.map(({ sequence }) => sequence), [10, 9]);
+});
+
+test("reads the claim a tag points to, without the whole package", async () => {
+  const address = "GCNFCPPYG6AGS2XZTKUXC2LHQN2TV2AXGD6ZIWIK7NG7Z63SZ6Z6PXJ6";
+  const claimVersion = `0.0.0-stellar.3.${address}`;
+  const manifest = { name, version: claimVersion, dist: { integrity, tarball, signatures } };
+  let requested = "";
+  const answer = (body: unknown, status = 200) =>
+    registry((url) => {
+      requested = url;
+      return Response.json(body, { status });
+    });
+  assert.deepEqual(await fetchTaggedClaim(answer(manifest), name, "stellar"), {
+    claim: { sequence: 3, address, version: claimVersion },
+    manifest: { name, version: claimVersion, integrity, tarball, signatures },
+  });
+  assert.equal(requested, `${URL_BASE}/express/stellar`);
+  assert.equal(await fetchTaggedClaim(answer("version not found", 404), name, "stellar"), null);
+  assert.equal(await fetchTaggedClaim(answer({ ...manifest, version }), name, "stellar"), null);
+  for (const body of [[], {}, { ...manifest, name: "other" }]) {
+    await assert.rejects(fetchTaggedClaim(answer(body), name, "stellar"), UserError);
+  }
 });

@@ -10,7 +10,7 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { CLAIM_TAG } from "../src/claim-folder.ts";
+import { CLAIM_TAG } from "../src/core/claim-version.ts";
 import { UserError } from "../src/core/user-error.ts";
 import { npmPack } from "./npm-pack.ts";
 import { emptyRegistry, publish, readAnswers, writeAnswers, type PackedVersion } from "./registry.ts";
