@@ -144,12 +144,14 @@ npm's current key is in [`contracts/npm-signature.json`](../contracts/npm-signat
 
 Each call that writes an entry extends it to the longest lifetime the network allows, about 180 days. Funding a package also extends its claim, and every call except the read-only ones extends the contract itself.
 
+The balance of the escrow in a token belongs to the token contract, which keeps Stellar assets' balances for about 30 days after they change. `npm run lifetimes -- --extend` extends it with the rest: see [testnet.md](testnet.md#until-when-the-contracts-last).
+
 An entry nobody touched for longer is archived, not deleted. The money and the last `n` are still there: the next transaction that needs the entry restores it, for a fee, when it is prepared by simulation. An archived entry is never read as missing, so an old claim cannot be replayed that way.
 
 ## Who is trusted
 
 - **The admin** chooses npm's key at deployment and is the only one who can announce another. A dishonest admin could announce their own key and sign false claims. The announcement is public and waits for the rotation delay, then each false claim waits for the claim delay, during which payers can leave. A false claim nobody can replace has the lasting effect described below. The admin cannot touch the money, change the durations, replace the code or name another admin.
-- **npm** signs what is published. Whoever controls a package's npm account can claim its money.
+- **npm** is trusted to sign only what the owners of a package publish. Whether it accepts and signs a claim version [has not been tried yet](npm-spike.md). Whoever controls a package's npm account can claim its money.
 - **A hijacked claim can be permanent.** If the hijacker publishes the largest `n`, no claim can replace theirs. Since a claim stands, every later payment to that package goes to them, without delay, even after the owner recovers the npm account. Nobody can reset it. Interfaces must show the address and the date of the standing claim, and warn payers, before any payment.
 - **The token and its issuer.** The issuer of a Stellar asset can freeze the escrow's balance, or take it back when the asset allows clawback. Releases and refunds then fail; after a partial clawback, the first ones pass and the last ones fail, because the recorded amounts exceed what is held. A token contract that misreports transfers has the same effect. Only the money held in that token is affected.
 

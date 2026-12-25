@@ -15,11 +15,15 @@
     "typecheck": "tsc && tsc -p web",
     "dev": "npm run dev -w web",
     "build:web": "npm run build -w web",
-    "test": "npm run test:cli && npm run test:web && npm run test:contracts",
+    "test": "npm run test:cli && npm run test:scripts && npm run test:web && npm run test:contracts",
     "test:cli": "node --test \"cli/**/*.test.ts\"",
+    "test:scripts": "node --test \"scripts/**/*.test.ts\"",
     "test:web": "node --test \"web/src/**/*.test.ts\"",
     "test:contracts": "cd soroban && cargo test",
     "test-registry": "node cli/test-registry/run.ts",
+    "demo": "node scripts/demo/run.ts",
+    "lifetimes": "node scripts/lifetimes/run.ts",
+    "record-example": "node scripts/demo/record-example.ts",
     "spike:build": "node scripts/npm-spike/build.ts"
   },
   "devDependencies": {

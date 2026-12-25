@@ -2,7 +2,7 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { NETWORK, transactionUrl } from "../../cli/src/core/deployments.ts";
 import { explain, useWallet, type Loaded, type TransactionState } from "./hooks.ts";
-import { COMPLETE_CLAIM } from "./mode.ts";
+import { COMPLETE_CLAIM } from "./recorded.ts";
 import { formatRoute } from "./route.ts";
 import { connectVarial, createThrowaway, type Wallet } from "./wallet.ts";
 
@@ -282,8 +282,9 @@ export function TransactionProgress({
       {state.status === "forgotten" && (
         <Notice tone="warning" title="Nobody can tell from here whether it passed">
           <p>
-            Testnet servers only keep transactions for a few days, and this one is older. Look at it
-            before you pay again: <TransactionLink hash={state.hash} />
+            Testnet servers have no trace of it. They only keep transactions for a few days, or what
+            this browser noted about it was altered. Look at it before you pay again:{" "}
+            <TransactionLink hash={state.hash} />
           </p>
         </Notice>
       )}

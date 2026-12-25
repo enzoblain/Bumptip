@@ -7,9 +7,6 @@ import { Escrow } from "../../cli/src/core/escrow.ts";
 import { CLAIM_TAG } from "../../cli/src/core/claim-version.ts";
 import { fetchTaggedClaim, isPublished, NPM_REGISTRY } from "../../cli/src/core/registry.ts";
 
-/** A package of the test contract whose claim went through every step. */
-export const COMPLETE_CLAIM = "bumptip-complete-claim";
-
 /** A contract and where its packages are published: never mixed. */
 export interface Mode {
   testData: boolean;

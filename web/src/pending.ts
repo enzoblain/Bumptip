@@ -8,6 +8,9 @@ export interface PendingPayment extends SignedTransaction {
   packages: string[];
 }
 
+/** The part of the browser's locks that is used; tests replace it. */
+export type Locks = Pick<LockManager, "request">;
+
 /** The part of `localStorage` that is used; tests replace it. */
 export type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
@@ -23,10 +26,45 @@ export class PendingPayments {
   /** Stands in for the store when it is blocked or full: other pages of this tab still see it. */
   #memory: PendingPayment | null = null;
 
-  /** @param store - a function, because reading `localStorage` itself fails when it is blocked. */
-  constructor(name: string, store: () => Store = () => localStorage) {
+  readonly #locks: Locks | undefined;
+
+  /**
+   * @param store - a function, because reading `localStorage` itself fails when it is blocked.
+   * @param locks - undefined where the browser has none, such as on a page without HTTPS.
+   */
+  constructor(
+    name: string,
+    store: () => Store = () => localStorage,
+    locks: Locks | undefined = globalThis.navigator?.locks,
+  ) {
     this.#key = `bumptip:${name}`;
     this.#store = store;
+    this.#locks = locks;
+  }
+
+  /**
+   * Runs `pay` while no other tab can: two tabs could otherwise both find that
+   * no payment is under way. Without locks, only {@link add} stands between them.
+   *
+   * @throws UserError if another tab is paying: `pay` was not run.
+   */
+  async exclusively(pay: () => Promise<void>): Promise<void> {
+    let asked = false;
+    try {
+      await this.#locks?.request(this.#key, { ifAvailable: true }, async (lock) => {
+        asked = true;
+        if (!lock) {
+          throw new UserError(
+            "Another tab of this browser is paying. Nothing was sent from here: finish or close that tab, then try again.",
+          );
+        }
+        await pay();
+      });
+    } catch (error) {
+      if (asked) throw error;
+      // The browser refuses locks here, as it does when storage is blocked.
+    }
+    if (!asked) await pay();
   }
 
   /** Returns the payment under way, if any. */
@@ -83,7 +121,12 @@ export class PendingPayments {
   }
 }
 
-/** Other sites of the same host share the storage: what is there may be anything. */
+/**
+ * Other sites of the same host share the storage: what is there may be
+ * anything. An impossible expiry is not refused here, since this computer's
+ * clock may be the one that is wrong: `Escrow.findOutcome` compares it with
+ * the network's time.
+ */
 function readPending(value: unknown): PendingPayment | null {
   if (typeof value !== "object" || value === null) return null;
   const { hash, validUntil, total, packages } = value as Record<string, unknown>;

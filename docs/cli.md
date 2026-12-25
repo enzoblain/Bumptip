@@ -69,6 +69,8 @@ npx --no bumptip release bumptip-example --test-data
 | [`npm`](https://stellar.expert/explorer/testnet/contract/CDFDQKIWYDRFBX3B5D2YFRJHPG5MS2WIN6WHCKJIULIV2DOXQLV4MO6P), the default | npm's real key | 1 day | 180 days |
 | [`test`](https://stellar.expert/explorer/testnet/contract/CABQ6BHEOGPIJZXLWDWC3AXHXBESAMHJB375REUT62PCIYWNZXEBT5KR), with `--test-data` | fake key | 1 minute | 5 minutes |
 
+A third contract, `signatureCheck`, holds no money: [the demo](testnet.md) uses it to check a real npm signature. [testnet.md](testnet.md#until-when-the-contracts-last) says until when testnet keeps them.
+
 The 1-day claim delay is a testnet value, chosen so that a real claim can be followed to its payment during the hackathon. It gives payers and the package's owner little time to react to a stolen npm account: a mainnet deployment should use a longer one, [7 days or more](contract.md#durations).
 
 ## Modules shared with the web app
@@ -79,4 +81,4 @@ In a browser, `fetchRegistryKeys` fails on npm: its key list has no CORS header,
 
 A whole package document can weigh over 25 MB, so the web app reads one version: `fetchTaggedClaim` returns the claim that the `stellar` tag points to. It does not see a claim published under another tag, but shows it like any other once it is submitted.
 
-After a transaction is sent, a lost connection does not mean that it failed. `escrow.ts` then throws an `UnconfirmedError` with the hash, and `findOutcome` tells later whether it passed, or that the server no longer keeps that period. A signer's `beforeSend` gives the hash before anything is sent: the web app records it there, so that a reload or another tab follows the payment instead of offering it again.
+After a transaction is sent, a lost connection does not mean that it failed. `escrow.ts` then throws an `UnconfirmedError` with the hash, and `findOutcome` tells later whether it passed, or that nobody can tell because the server no longer keeps that period. Transactions are dated with the network's time, so this does not depend on the computer's clock. A signer's `beforeSend` gives the hash before anything is sent: the web app records it there, so that a reload or another tab follows the payment instead of offering it again.

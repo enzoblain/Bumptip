@@ -1,8 +1,9 @@
 import type { Token } from "../../cli/src/core/deployments.ts";
 import type { Escrow, StandingClaim } from "../../cli/src/core/escrow.ts";
 import { formatAmount } from "../../cli/src/core/format.ts";
+import { retry } from "../../cli/src/core/retry.ts";
 import { UserError } from "../../cli/src/core/user-error.ts";
-import { mapLimited, retry } from "./concurrency.ts";
+import { mapLimited } from "./concurrency.ts";
 import { splitAmount, type Split } from "./payment.ts";
 import type { Wallet } from "./wallet.ts";
 

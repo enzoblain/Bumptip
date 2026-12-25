@@ -12,14 +12,16 @@ import { Api, assembleTransaction, Server } from "@stellar/stellar-sdk/rpc";
 import { toHex, type Bytes } from "./bytes.ts";
 import { NETWORK, TEST_DEPLOYMENT, transactionUrl } from "./deployments.ts";
 import { explainEscrowError } from "./escrow-errors.ts";
+import { readAccount, readLedgerTime, wasTurnedAway } from "./ledger.ts";
+import { retry } from "./retry.ts";
 import { ConnectionError, UnconfirmedError, UserError } from "./user-error.ts";
 
 /** In stroops: 0.01 XLM, so that a busy testnet does not delay the transaction. */
 const MAX_INCLUSION_FEE = "100000";
 /** In seconds. Someone has to read and approve it in a wallet meanwhile. */
 const TRANSACTION_TIMEOUT = 180;
-/** In seconds. How wrong the clock that dated a transaction may be. */
-const CLOCK_MARGIN = 3600;
+/** In seconds. How far behind each other the servers that answer may be. */
+const CLOCK_MARGIN = 300;
 /** The network refuses larger transactions once submitted: see docs/contract.md. */
 export const MAX_PAYMENTS = 35;
 /** Servers read about 10,000 ledgers per request and keep about 121,000. */
@@ -102,9 +104,19 @@ export class Escrow {
   readonly #server: Server;
   readonly #host: string;
   readonly #testData: boolean;
+  readonly #resendDelays: readonly number[];
   #checkedNetwork: Promise<void> | undefined;
 
-  constructor(contractId: string, rpcUrl: string = NETWORK.rpcUrl) {
+  /**
+   * @param resendDelays - waits, in milliseconds, before the same signed
+   * transaction is sent again when the server refuses it because it is busy.
+   */
+  constructor(
+    contractId: string,
+    rpcUrl: string = NETWORK.rpcUrl,
+    resendDelays: readonly number[] = [],
+  ) {
+    this.#resendDelays = resendDelays;
     this.#contract = new Contract(contractId);
     this.#testData = contractId === TEST_DEPLOYMENT.contractId;
     const { host, protocol } = new URL(rpcUrl);
@@ -142,8 +154,7 @@ export class Escrow {
   /** Returns what the network's latest ledger says the time is, in Unix seconds. */
   async ledgerTime(): Promise<number> {
     await this.#requireTestnet();
-    const { closeTime } = await this.#reach(() => this.#server.getLatestLedger());
-    return Number(closeTime);
+    return this.#reach(() => readLedgerTime(this.#server));
   }
 
   /** Returns what an account can pay in a token. Fails if the account or its trustline is missing. */
@@ -189,7 +200,8 @@ export class Escrow {
    *
    * @param validUntil - from {@link UnconfirmedError}.
    * @returns `expired` when it did not pass and never will, `forgotten` when
-   * the server no longer keeps that period, so that nobody can tell from it.
+   * nobody can tell from this server: it no longer keeps that period, or no
+   * transaction can have this expiry, which was then altered.
    */
   async findOutcome(
     hash: string,
@@ -199,7 +211,10 @@ export class Escrow {
     const found = await this.#reach(() => this.#server.getTransaction(hash));
     if (found.status === Api.GetTransactionStatus.SUCCESS) return "passed";
     if (found.status === Api.GetTransactionStatus.FAILED) return "failed";
-    if (Number(found.latestLedgerCloseTime) <= validUntil) return "unknown";
+    // Transactions are dated with the network's time, never with this computer's.
+    const now = Number(found.latestLedgerCloseTime);
+    if (validUntil > now + TRANSACTION_TIMEOUT + CLOCK_MARGIN) return "forgotten";
+    if (now <= validUntil) return "unknown";
     const signedAfter = validUntil - TRANSACTION_TIMEOUT - CLOCK_MARGIN;
     return Number(found.oldestLedgerCloseTime) <= signedAfter ? "expired" : "forgotten";
   }
@@ -278,7 +293,10 @@ export class Escrow {
         `The signing account ${signer.address} does not exist on testnet. Create it at https://friendbot.stellar.org/?addr=${signer.address}`,
       );
     }
-    const draft = this.#build(account, this.#contract.call(method, ...args));
+    // The computer's clock may be wrong: the network would refuse the transaction,
+    // or could still take it after this program believes that it expired.
+    const validUntil = (await this.ledgerTime()) + TRANSACTION_TIMEOUT;
+    const draft = this.#build(account, this.#contract.call(method, ...args), validUntil);
     const prepared = assembleTransaction(draft, await this.#simulate(draft)).build();
     const signed = TransactionBuilder.fromXDR(
       await signer.sign(prepared.toXDR()),
@@ -290,18 +308,36 @@ export class Escrow {
     if (hash !== toHex(prepared.hash())) {
       throw new UserError("The wallet signed another transaction than this one. Nothing was sent.");
     }
-    const validUntil = Number(prepared.timeBounds!.maxTime);
     signer.beforeSend?.({ hash, validUntil });
     const unconfirmed = (message: string) => new UnconfirmedError(message, hash, validUntil);
     const lost = unconfirmed(
       `The connection to ${this.#host} dropped after transaction ${hash} was sent, so it may have passed. Look at ${transactionUrl(hash)} before you try again.`,
     );
-    const { status } = await this.#reach(() => this.#server.sendTransaction(signed), lost);
-    if (status === "ERROR" || status === "TRY_AGAIN_LATER") {
-      throw new UserError(
-        `Testnet did not take the transaction (${status}). Nothing changed: try again in a minute.`,
-      );
-    }
+    // Only a busy server throws a ConnectionError here, and it took nothing. The
+    // same envelope goes again: whatever happens, it can only pass once.
+    const send = async () => {
+      let status: Api.SendTransactionStatus | "429";
+      try {
+        ({ status } = await this.#server.sendTransaction(signed));
+      } catch (error) {
+        if (!wasTurnedAway(error)) throw lost;
+        status = "429";
+      }
+      if (status === "429" || status === "TRY_AGAIN_LATER") {
+        throw new ConnectionError(
+          `Testnet is busy and did not take transaction ${hash} (${status}). Nothing changed: try again in a minute.`,
+        );
+      }
+      if (status === "ERROR") {
+        throw new UserError(
+          `Testnet refused transaction ${hash} (${status}). Nothing changed: try again in a minute.`,
+        );
+      }
+    };
+    await retry(send, this.#resendDelays).catch((error: UserError) => {
+      // It was sent again enough: callers must not start over with a new transaction.
+      throw error instanceof ConnectionError ? new UserError(error.message) : error;
+    });
     const outcome = await this.#reach(
       () => this.#server.pollTransaction(hash, { attempts: 40 }),
       lost,
@@ -319,13 +355,14 @@ export class Escrow {
     return { hash, value: scValToNative(outcome.returnValue!) as T };
   }
 
-  #build(source: Account, operation: xdr.Operation): Transaction {
+  /** @param validUntil - 0, for no limit, is enough for what is only simulated. */
+  #build(source: Account, operation: xdr.Operation, validUntil = 0): Transaction {
     return new TransactionBuilder(source, {
       fee: MAX_INCLUSION_FEE,
       networkPassphrase: NETWORK.passphrase,
     })
       .addOperation(operation)
-      .setTimeout(TRANSACTION_TIMEOUT)
+      .setTimebounds(0, validUntil)
       .build();
   }
 
@@ -340,14 +377,7 @@ export class Escrow {
 
   async #findAccount(address: string): Promise<Account | null> {
     await this.#requireTestnet();
-    return this.#reach(async () => {
-      try {
-        return await this.#server.getAccount(address);
-      } catch (error) {
-        if (error instanceof Error && /not found/i.test(error.message)) return null;
-        throw error;
-      }
-    });
+    return this.#reach(() => readAccount(this.#server, address));
   }
 
   #requireTestnet(): Promise<void> {
