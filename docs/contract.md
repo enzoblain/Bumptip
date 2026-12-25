@@ -80,7 +80,7 @@ The name rules are those of npm's [`validate-npm-package-name`](https://github.c
 | Code | Name | Meaning |
 |---|---|---|
 | 8801 | `InvalidConfig` | A duration given at deployment is out of bounds |
-| 8802 | `InvalidKey` | The npm key does not start with `04`. A key that is not a point of the curve stops the call in the host instead, with `Error(Crypto, InvalidInput)` |
+| 8802 | `InvalidKey` | The npm key does not start with `04`. A key that is not a point of the curve stops the call in the host instead: `Error(Crypto, InvalidInput)` from `announce_key`, `Error(Context, InvalidAction)` at deployment |
 | 8803 | `InvalidPackage` | Not a package name |
 | 8804 | `InvalidVersion` | Not a claim version |
 | 8805 | `InvalidIntegrity` | Not a SHA-512 integrity |
