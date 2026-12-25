@@ -1,0 +1,49 @@
+# Roadmap
+
+Who builds what, and when, until the Stellar Hacks: Full Orbit submission. Every agent picks its task here and works only on it.
+
+Last updated: 2026-12-25. All times are Europe/Paris (UTC+1). Days are targets: one Claude account is shared by four projects.
+
+## Who is who
+| Person | Role | Claude accounts | Time zone | Owns (folders) |
+|--------|------|-----------------|-----------|----------------|
+| enzoblain | Decisions, device tests, accounts, submission | 1 (shared) | Europe/Paris | everything |
+
+## Milestones
+| When | Milestone |
+|------|-----------|
+| Dec 25 | T1: riskiest assumption tested, go or no-go |
+| Dec 28 | End-to-end demo on testnet |
+| Dec 29, 09:00 | Crunch start |
+| Dec 29, 20:30 | Merge freeze |
+| Dec 29, 21:00 | Submission deadline |
+
+## Shared groundwork (blocks everything else)
+| # | Task | When | Depends on | Branch | Files | Done when | Status |
+|---|------|------|------------|--------|-------|-----------|--------|
+| T1 | Repository skeleton, CI, npm test package ready to publish and signature fetch script (hard) | Dec 25 | — | `feat/skeleton` | /, scripts/ | CI is green; `scripts/npm-spike` builds the test package and, once the user has published it, fetches and checks its registry signature. The go/no-go result is written in docs/npm-spike.md | ⬜ |
+
+## Track A — build · enzoblain, single account
+| # | Task | When | Depends on | Branch | Files | Done when | Status |
+|---|------|------|------------|--------|-------|-----------|--------|
+| T2 | Escrow contract: fund, claim, delay, release, refund, npm key rotation (hard) | Dec 26 | T1 | `feat/escrow` | contracts/ | Unit tests cover a real npm signature, wrong name, altered address, replayed and older sequence, high-S signature, competing claim, expiry refund, scoped names | ⬜ |
+| T3 | CLI `bumptip claim` and `bumptip verify` | Dec 27 | T2 | `feat/cli` | cli/ | Claims the published test package on testnet from a clean clone | ⬜ |
+| T4 | Web app: fund from package.json, package status, claim timeline | Dec 27 | T2 | `feat/web` | web/ | A visitor funds a package.json on testnet with Freighter and follows a claim; unknown and private packages are skipped with a reason | ⬜ |
+| T5 | Testnet deployment and one-command end-to-end demo (hard) | Dec 28 | T3, T4 | `feat/e2e` | scripts/, docs/ | `npm run demo` replays funding, claim and three refusals on testnet and prints transaction links | ⬜ |
+
+## Assembly and submission
+| # | Task | When | Depends on | Branch | Files | Done when | Status |
+|---|------|------|------------|--------|-------|-----------|--------|
+| T6 | README, limits, evidence table, live link | Dec 28 | T5 | `docs/submission` | README.md, docs/ | Every claim in the README links to a file or a transaction; a clean clone runs with one command | ⬜ |
+
+## Crunch mode (from Dec 29, 09:00)
+- Only demo-path fixes on `hotfix/...` branches; merge freeze at 20:30; submission at 21:00.
+
+## Parallel-work rules
+- One task = one Claude Code session, in its own worktree.
+- Two tasks run at the same time only if their files do not overlap.
+- Contract interfaces are fixed by the contract task; changing one afterwards means updating every task that depends on it first.
+- When a task changes status, update its row here in the same pull request.
+
+## If we fall behind
+Cut in this order: visual polish, secondary screens, then any case that is not in the demo script. Never cut the one-command launch, the refusal tests or the written limits.
