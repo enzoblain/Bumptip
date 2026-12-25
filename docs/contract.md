@@ -144,6 +144,8 @@ npm's current key is in [`contracts/npm-signature.json`](../contracts/npm-signat
 
 Each call that writes an entry extends it to the longest lifetime the network allows, about 180 days. Funding a package also extends its claim, and every call except the read-only ones extends the contract itself.
 
+The balance of the escrow in a token belongs to the token contract, which keeps Stellar assets' balances for about 30 days after they change. `npm run lifetimes -- --extend` extends it with the rest: see [testnet.md](testnet.md#until-when-the-contracts-last).
+
 An entry nobody touched for longer is archived, not deleted. The money and the last `n` are still there: the next transaction that needs the entry restores it, for a fee, when it is prepared by simulation. An archived entry is never read as missing, so an old claim cannot be replayed that way.
 
 ## Who is trusted

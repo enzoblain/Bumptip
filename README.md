@@ -54,13 +54,21 @@ Open the web app on http://localhost:5173. Without a wallet, choose **Create a t
 npm run dev
 ```
 
-`npm run build:web` writes the static site to `web/dist`. It works from any folder of a web server.
+`npm run build:web` writes the static site to `web/dist`. It works from any folder of a web server. Each push to `main` publishes it on GitHub Pages ([`pages.yml`](.github/workflows/pages.yml)).
 
 Check the npm signature of any package. This needs neither Rust nor a Stellar account:
 
 ```bash
 npx --no bumptip verify express@5.3.0
 ```
+
+Run the whole life of a payment on testnet, with three refused claims and a link to every transaction. This takes about 1 min 40 s and needs neither a key nor an account:
+
+```bash
+npm run demo
+```
+
+The demo checks a real npm signature, then uses test data signed with a fake key for the claims: [docs/testnet.md](docs/testnet.md) says which part is which.
 
 [docs/cli.md](docs/cli.md) shows how to claim a package's money, and how to rehearse a whole claim on testnet with test data. No claim signed by npm has run yet: [docs/npm-spike.md](docs/npm-spike.md) explains what remains to be tested.
 
@@ -76,10 +84,10 @@ npm test
 ```
 soroban/            Soroban escrow contract
 cli/                The `bumptip` command, and a fake npm registry for test data
-contracts/          Testnet deployments, and example data shared by the contract and the CLI
-scripts/npm-spike/  npm test package
+contracts/          Testnet deployments, example data shared by the components, and a recorded claim
+scripts/            Testnet demo, contract lifetimes, and the npm test package
 web/                Web app: pay a package.json, follow a claim, take money back
-docs/               Contract reference, roadmap, npm spike and contributor rules
+docs/               Contract reference, testnet guide, roadmap, npm spike and contributor rules
 ```
 
 ## Roadmap
