@@ -135,6 +135,11 @@ footer {
   color: inherit;
 }
 
+/* The banner stays on top and is tall on a phone: what gets the focus must not scroll under it. */
+html:has(.test-banner) {
+  scroll-padding-top: 128px;
+}
+
 header {
   border-bottom: 1px solid var(--border);
   background: var(--surface);
@@ -237,6 +242,17 @@ footer {
 .links a {
   display: inline-block;
   padding-block: 10px;
+}
+
+/* Links alone on their line or cell: a finger needs more than the height of the text. */
+.standalone,
+td > a,
+dd > a,
+.wallet a,
+.success a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
 }
 
 .title-row {
@@ -429,6 +445,7 @@ dialog::backdrop {
 .summary {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
+  align-items: baseline;
   gap: 8px 24px;
 }
 

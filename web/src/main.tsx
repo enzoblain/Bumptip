@@ -85,7 +85,7 @@ function App() {
             <h1>Page not found</h1>
             <p>This address leads to no page, or to a name that npm does not allow.</p>
             <p>
-              <a href={formatRoute({ testData, page: "find" })}>Find a package</a>
+              <a class="standalone" href={formatRoute({ testData, page: "find" })}>Find a package</a>
             </p>
           </>
         )}

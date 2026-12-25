@@ -100,7 +100,7 @@ export function PackagePage({ mode, name }: { mode: Mode; name: string }) {
       </div>
       {!testData && published.data && (
         <p>
-          <ExternalLink href={`https://www.npmjs.com/package/${name}`}>View on npm</ExternalLink>
+          <ExternalLink standalone href={`https://www.npmjs.com/package/${name}`}>View on npm</ExternalLink>
         </p>
       )}
       {published.data === false && (

@@ -38,9 +38,18 @@ export function Time({ seconds }: { seconds: number }) {
 }
 
 /** A link that leaves the app. */
-export function ExternalLink({ href, children }: { href: string; children: ComponentChildren }) {
+export function ExternalLink({
+  href,
+  standalone = false,
+  children,
+}: {
+  href: string;
+  /** For a link alone on its line, which needs a full-size touch target. */
+  standalone?: boolean;
+  children: ComponentChildren;
+}) {
   return (
-    <a href={href} target="_blank" rel="noreferrer">
+    <a href={href} class={standalone ? "standalone" : undefined} target="_blank" rel="noreferrer">
       {children}
       <span class="visually-hidden"> (opens in a new tab)</span>
     </a>
@@ -331,7 +340,7 @@ export function CompleteClaimLink() {
   const href = formatRoute({ testData: true, page: "package", name: COMPLETE_CLAIM });
   return (
     <p>
-      <a href={href}>See how it ends: a complete claim, made with test data</a>
+      <a class="standalone" href={href}>See how it ends: a complete claim, made with test data</a>
     </p>
   );
 }
