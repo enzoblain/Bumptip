@@ -1,5 +1,5 @@
 {
-  "description": "Bumptip contracts on Stellar testnet, read by the CLI, the web app and the demo. `npm` checks claims with npm's real public key. `test` checks them with a FAKE key that anyone can use to sign (cli/test-registry): never show it as real. Keys are uncompressed P-256 points in hex, durations are in seconds. The claim delay of `npm`, 1 day, is a testnet value: a mainnet deployment should use a longer one, 7 days or more.",
+  "description": "Bumptip contracts on Stellar testnet, read by the CLI, the web app and the demo. `npm` checks claims with npm's real public key. `test` checks them with a FAKE key that anyone can use to sign (cli/test-registry): never show it as real. Keys are uncompressed P-256 points in hex, durations are in seconds. The claim delay of `npm`, 1 day, is a testnet value: a mainnet deployment should use a longer one, 7 days or more. `signatureCheck` holds no money: it only tells whether a P-256 signature is valid, with the same check as `npm`. Its source is soroban/src/lib.rs at commit 962be9b.",
   "network": {
     "name": "testnet",
     "passphrase": "Test SDF Network ; September 2015",
@@ -20,6 +20,9 @@
       "decimals": 7
     }
   ],
+  "signatureCheck": {
+    "contractId": "CAQJKLUPBB4PMKMALARDLO4EX2FXLNYTL4PIHLL7L7HA7IQW6PT256YQ"
+  },
   "contracts": {
     "npm": {
       "contractId": "CDFDQKIWYDRFBX3B5D2YFRJHPG5MS2WIN6WHCKJIULIV2DOXQLV4MO6P",

@@ -173,6 +173,9 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run typecheck
+      # No network: `npm run demo` and `npm run lifetimes` call testnet, so they
+      # stay out of the required checks.
+      - run: npm run test:scripts
       # A rehearsal only: this script never publishes.
       - run: npm run spike:build
 

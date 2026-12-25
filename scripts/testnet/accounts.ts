@@ -1,0 +1,36 @@
+import { Keypair } from "@stellar/stellar-sdk/base";
+import type { Escrow, Signer } from "../../cli/src/core/escrow.ts";
+import { retry } from "../../cli/src/core/retry.ts";
+import { ConnectionError } from "../../cli/src/core/user-error.ts";
+import { keypairSigner } from "../../cli/src/signer.ts";
+
+const FRIENDBOT = "https://friendbot.stellar.org";
+const TIMEOUT = 30_000;
+
+/**
+ * Creates a testnet account with friendbot's play money. Its key only exists
+ * in memory: it is never written or printed.
+ *
+ * @param delays - waits between two attempts, in milliseconds.
+ */
+export async function createAccount(
+  escrow: Pick<Escrow, "accountExists">,
+  request: (url: string) => Promise<Response> = (url) =>
+    fetch(url, { signal: AbortSignal.timeout(TIMEOUT) }),
+  delays: readonly number[] = [2000, 5000, 10_000, 20_000],
+): Promise<Signer> {
+  const signer = keypairSigner(Keypair.random());
+  await retry(async () => {
+    const funded = await request(`${FRIENDBOT}/?addr=${signer.address}`).then(
+      ({ ok }) => ok,
+      () => false,
+    );
+    // Friendbot refuses an account it already funded: its answer may have been lost.
+    if (!funded && !(await escrow.accountExists(signer.address))) {
+      throw new ConnectionError(
+        "Friendbot, the service that hands out testnet money, did not fund an account. Try again in a minute.",
+      );
+    }
+  }, delays);
+  return signer;
+}
