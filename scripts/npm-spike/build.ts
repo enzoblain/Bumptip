@@ -48,7 +48,9 @@ writeFileSync(join(source, "README.md"), readme);
 const packed = npmPack(source, dist);
 const tarball = `./${relative(process.cwd(), packed.file)}`;
 const publish = ["publish", tarball, "--tag", tag, "--access", "public"];
-execFileSync("npm", [...publish, "--dry-run"], { stdio: "inherit" });
+// `--dry-run` sends nothing. `--force` only stops npm 11 and later from comparing
+// the version with the published ones, so that this also runs after the publication.
+execFileSync("npm", [...publish, "--dry-run", "--force"], { stdio: "inherit" });
 
 console.log(`
 Built ${name}@${version}
