@@ -139,7 +139,49 @@ test("a claim that npm signed and nobody submitted comes with its command", asyn
   await screen.findByText("A newer claim is published and not submitted yet");
   const claim = await region("Claim");
   assert.ok(within(claim).getByText(BOB));
-  assert.ok(within(claim).getByText("npx --no bumptip claim express"));
+  assert.ok(within(claim).getByText(`npx --no bumptip claim express@0.0.0-stellar.3.${BOB}`));
+  assert.ok(!within(claim).queryByText(/instead of the one above/));
+});
+
+test("a published claim for another address says that it would redirect the payments", async () => {
+  openPackagePage(
+    { npmKey: async () => fromHex(npm.contract.publicKey), getClaim: async () => ({ ...RIPE_CLAIM, payout: ALICE }) },
+    { findClaim },
+  );
+  await screen.findByText("A newer claim is published and not submitted yet");
+  assert.ok(within(await region("Claim")).getByText(/go to this address instead of the one above/));
+});
+
+test("a signed claim whose number is out of reach is not to be submitted", async () => {
+  const far = async (sequence: number) => ({
+    ...(await findClaim()),
+    claim: { sequence, address: BOB, version: `0.0.0-stellar.${sequence}.${BOB}` },
+  });
+  const open = (sequence: number, getClaim: () => Promise<typeof RIPE_CLAIM | null>) =>
+    openPackagePage({ npmKey: async () => fromHex(npm.contract.publicKey), getClaim }, { findClaim: () => far(sequence) });
+
+  // RIPE_CLAIM has number 1.
+  const page = open(102, async () => RIPE_CLAIM);
+  await screen.findByText("A newer claim is published, but the contract would refuse it");
+  const claim = await region("Claim");
+  assert.ok(within(claim).getByText(/only accepts numbers from 2 to 101 now/));
+  assert.ok(!within(claim).queryByRole("button", { name: "Copy command" }));
+  assert.ok(!within(claim).queryByText(/Anyone can submit it/));
+  page.unmount();
+
+  const first = open(101, async () => null);
+  await screen.findByText(/only accepts numbers from 0 to 100 now/);
+  first.unmount();
+
+  open(101, async () => RIPE_CLAIM);
+  await screen.findByText("A newer claim is published and not submitted yet");
+});
+
+test("the author learns which numbers are accepted and how to take a claim back", async () => {
+  openPackagePage();
+  const help = await region("Are you the author?");
+  assert.ok(within(help).getByText(/a first claim up to 100, then at most 100 above the claim that stands/));
+  assert.match(within(help).getByRole("link", { name: /^take the claim back/ }).getAttribute("href")!, /contract\.md#take-a-claim-back$/);
 });
 
 test("a published claim that the contract would refuse is not to be submitted", async () => {

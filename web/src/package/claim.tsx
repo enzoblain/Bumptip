@@ -1,4 +1,4 @@
-import { isStanding } from "../../../cli/src/core/claim-rule.ts";
+import { describeAccepted, isStanding } from "../../../cli/src/core/claim-rule.ts";
 import type { StandingClaim } from "../../../cli/src/core/contract-values.ts";
 import { bumptipCommand } from "../../../cli/src/core/format.ts";
 import type { History } from "../../../cli/src/core/history.ts";
@@ -43,15 +43,15 @@ export function Claim({
         <>
           <ClaimSummary claim={claim} />
           <p>
-            New payments follow this claim until a larger number replaces it. If the npm account was
-            stolen, that may never happen: check with the author that this address is theirs before
-            you pay.
+            New payments follow this claim until one with a larger number replaces it. If the npm
+            account was stolen, this address can be the thief's: check with the author that it is
+            theirs before you pay.
           </p>
         </>
       ) : (
         <p>Nobody has claimed this package yet.</p>
       )}
-      {unsubmitted && <Unsubmitted name={name} claim={unsubmitted} />}
+      {unsubmitted && <Unsubmitted name={name} claim={unsubmitted} standing={claim} />}
       <ClaimTimeline
         name={name}
         mode={mode}
@@ -119,13 +119,22 @@ function RecordedClaim({
   );
 }
 
-/** A claim published on npm that the contract does not know: how to submit it, or why not to. */
-function Unsubmitted({ name, claim }: { name: string; claim: UnsubmittedClaim }) {
+/** A claim published on npm that the contract does not have: how to submit it, or why not to. */
+function Unsubmitted({
+  name,
+  claim,
+  standing,
+}: {
+  name: string;
+  claim: UnsubmittedClaim;
+  standing: StandingClaim | null;
+}) {
+  const accepted = claim.signed && claim.placement === "accepted";
   return (
     <Notice
-      tone={claim.signed ? "info" : "warning"}
+      tone={accepted ? "info" : "warning"}
       title={
-        claim.signed
+        accepted
           ? "A newer claim is published and not submitted yet"
           : "A newer claim is published, but the contract would refuse it"
       }
@@ -133,11 +142,21 @@ function Unsubmitted({ name, claim }: { name: string; claim: UnsubmittedClaim })
       <p>
         Claim {claim.sequence} pays <FullAddress address={claim.address} />.
       </p>
-      {claim.signed ? (
+      {accepted ? (
         <>
-          <p>Its npm signature matches the contract's key. Anyone can submit it:</p>
-          <Command text={bumptipCommand("claim", name)} />
+          <p>
+            Its npm signature matches the contract's key. Anyone can submit it
+            {standing && standing.payout !== claim.address
+              ? ", and new payments would then go to this address instead of the one above. Check with the author which one is theirs:"
+              : ":"}
+          </p>
+          <Command text={bumptipCommand("claim", `${name}@${claim.version}`)} />
         </>
+      ) : claim.signed ? (
+        <p>
+          Its number is too large: for this package, the contract only accepts numbers{" "}
+          {describeAccepted(standing)} now.
+        </p>
       ) : (
         <p>Its signature does not match the npm key the contract trusts.</p>
       )}

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { History } from "../../cli/src/core/history.ts";
-import { describeClaim, describeRefund, isUnsubmitted, type ClaimFacts } from "./claim-status.ts";
+import { describeClaim, describeRefund, type ClaimFacts } from "./claim-status.ts";
 
 const DELAY = 100;
 const claim = { sequence: 2, payout: "G", releaseAt: 1100 };
@@ -49,12 +49,4 @@ test("applies the refund rule of the contract", () => {
   assert.deepEqual(describeRefund(deposit, claim, 1099, 200), { open: true, until: 1100 });
   assert.deepEqual(describeRefund(deposit, claim, 1100, 200), { open: false, from: 1300 });
   assert.deepEqual(describeRefund({ amount: 1n, fundedAt: 1250 }, claim, 1300, 200), { open: false, from: 1450 });
-});
-
-test("finds a published claim that nobody submitted", () => {
-  const published = (sequence: number) => ({ version: "", sequence, address: "G" });
-  assert.equal(isUnsubmitted(published(3), claim), true);
-  assert.equal(isUnsubmitted(published(2), claim), false);
-  assert.equal(isUnsubmitted(published(1), claim), false);
-  assert.equal(isUnsubmitted(published(0), null), true);
 });

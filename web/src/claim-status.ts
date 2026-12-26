@@ -1,6 +1,5 @@
 import type { Deposit, StandingClaim } from "../../cli/src/core/contract-values.ts";
 import type { History } from "../../cli/src/core/history.ts";
-import type { PublishedClaim } from "../../cli/src/core/registry.ts";
 
 /** What is known about a package's claim. Times are Unix seconds. */
 export interface ClaimFacts {
@@ -85,9 +84,4 @@ export function describeRefund(
   if (now < releaseAt) return { open: true, until: releaseAt };
   const from = Math.max(fundedAt, releaseAt) + refundPeriod;
   return now >= from ? { open: true, until: null } : { open: false, from };
-}
-
-/** Tells whether a published claim would replace the one that stands: nobody brought it to the contract yet. */
-export function isUnsubmitted(published: PublishedClaim, claim: StandingClaim | null): boolean {
-  return published.sequence > (claim?.sequence ?? -1);
 }
