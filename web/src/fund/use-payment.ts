@@ -4,7 +4,7 @@ import { formatAmount } from "../../../cli/src/core/format.ts";
 import { explain, isUnderWay, useTransaction, useWallet } from "../hooks.ts";
 import type { Mode } from "../mode.ts";
 import { parseAmount, splitAmount } from "../payment.ts";
-import { PendingPayments, type PendingPayment } from "../pending.ts";
+import { PendingTransactions, type PendingTransaction } from "../pending.ts";
 import {
   findChangedClaims,
   InsufficientBalance,
@@ -15,7 +15,7 @@ import {
 } from "../review.ts";
 
 /** One payment under way for each contract, whatever the page that sent it. */
-const PENDING = { real: new PendingPayments("pending"), test: new PendingPayments("test-pending") };
+const PENDING = { real: new PendingTransactions("pending"), test: new PendingTransactions("test-pending") };
 
 /** What the form asks for now. */
 export interface PaymentForm {
@@ -44,7 +44,7 @@ export function usePayment(
   const [confirming, setConfirming] = useState(false);
   /** Why the last press on "Pay" sent nothing. */
   const [stopped, setStopped] = useState<string | null>(null);
-  const [paid, setPaid] = useState<PendingPayment | null>(() => payments.get());
+  const [paid, setPaid] = useState<PendingTransaction | null>(() => payments.get());
   const request = useRef(new LatestRequest()).current;
   /** Known at once, when the page has not shown yet that "Pay" was pressed. */
   const beingPaid = useRef<Review | null>(null);

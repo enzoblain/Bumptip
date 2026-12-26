@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createLocks } from "../test/locks.ts";
-import { PendingPayments, type Locks, type PendingPayment, type Store } from "./pending.ts";
+import { PendingTransactions, type Locks, type PendingTransaction, type Store } from "./pending.ts";
 
-const payment = (digit: string): PendingPayment => ({
+const payment = (digit: string): PendingTransaction => ({
   hash: digit.repeat(64),
   validUntil: 1000,
   total: "10 XLM",
@@ -18,7 +18,7 @@ function browser() {
     setItem: (key, value) => void values.set(key, value),
     removeItem: (key) => void values.delete(key),
   };
-  return { values, store, openTab: (name = "pending") => new PendingPayments(name, () => store) };
+  return { values, store, openTab: (name = "pending") => new PendingTransactions(name, () => store) };
 }
 
 test("a reload or a second tab finds the payment, and cannot send another one", () => {
@@ -28,6 +28,17 @@ test("a reload or a second tab finds the payment, and cannot send another one", 
   assert.deepEqual(other.get(), payment("a"));
   assert.throws(() => other.add(payment("b")), /not sent/);
   assert.deepEqual(other.get(), payment("a"));
+});
+
+test("reads what an earlier version of the site stored, and stores the same", () => {
+  const { values, openTab } = browser();
+  const stored = `{"hash":"${"a".repeat(64)}","validUntil":1000,"total":"10 XLM","packages":["express","react"]}`;
+  values.set("bumptip:pending", stored);
+  assert.deepEqual(openTab().get(), payment("a"));
+  openTab().settle(payment("a").hash);
+  assert.deepEqual([...values], []);
+  openTab().add(payment("a"));
+  assert.deepEqual([...values], [["bumptip:pending", stored]]);
 });
 
 test("keeps the payment until its own result was shown", () => {
@@ -48,7 +59,7 @@ test("keeps test data apart", () => {
 });
 
 test("still blocks a second payment in the tab when storage is blocked", () => {
-  const blocked = new PendingPayments("pending", () => {
+  const blocked = new PendingTransactions("pending", () => {
     throw new Error("SecurityError");
   });
   blocked.add(payment("a"));
@@ -78,7 +89,7 @@ test("keeps a payment whatever the computer's clock says", (t) => {
 test("lets one tab pay at a time", async () => {
   const locks = createLocks();
   const { store } = browser();
-  const [first, second] = [0, 1].map(() => new PendingPayments("pending", () => store, locks));
+  const [first, second] = [0, 1].map(() => new PendingTransactions("pending", () => store, locks));
   let finish = () => {};
   const paying = first!.exclusively(() => new Promise<void>((resolve) => (finish = resolve)));
   let ran = false;
@@ -95,7 +106,7 @@ test("pays without locks when the browser has none or refuses them", async () =>
   const refused = { request: () => Promise.reject(new Error("SecurityError")) } as unknown as Locks;
   for (const locks of [undefined, refused]) {
     let runs = 0;
-    const payments = new PendingPayments("pending", () => browser().store, locks);
+    const payments = new PendingTransactions("pending", () => browser().store, locks);
     await payments.exclusively(async () => void runs++);
     assert.equal(runs, 1);
   }
@@ -103,7 +114,7 @@ test("pays without locks when the browser has none or refuses them", async () =>
 
 test("runs a payment that fails once only", async () => {
   let runs = 0;
-  const payments = new PendingPayments("pending", () => browser().store, createLocks());
+  const payments = new PendingTransactions("pending", () => browser().store, createLocks());
   const fail = async () => {
     runs++;
     throw new Error("failed");

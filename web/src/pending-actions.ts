@@ -1,7 +1,7 @@
 import { isAccountAddress } from "../../cli/src/core/claim-version.ts";
 import { TOKENS, type Token } from "../../cli/src/core/deployments.ts";
 import type { Mode } from "./mode.ts";
-import { PendingPayments, STORAGE_PREFIX } from "./pending.ts";
+import { PendingTransactions, STORAGE_PREFIX } from "./pending.ts";
 
 /** A package's money in one token, in one of the two contracts. */
 export interface Pot {
@@ -12,16 +12,16 @@ export interface Pot {
 }
 
 /** Shared by every component: when storage is blocked, what is pending is only known here. */
-const known = new Map<string, PendingPayments>();
+const known = new Map<string, PendingTransactions>();
 const listeners = new Set<() => void>();
 
 /** Remembers the refund that one account asked for: another account has its own money there. */
-export function pendingRefund({ mode, name, token }: Pot, account: string): PendingPayments {
+export function pendingRefund({ mode, name, token }: Pot, account: string): PendingTransactions {
   return find(`${refundsOf(mode, name)}${token.contractId}:${account}`);
 }
 
 /** Remembers the release of a pot, whoever sent it: it empties the pot for everyone. */
-export function pendingRelease({ mode, name, token }: Pot): PendingPayments {
+export function pendingRelease({ mode, name, token }: Pot): PendingTransactions {
   return find(`${prefix(mode)}release:${name}:${token.contractId}`);
 }
 
@@ -58,10 +58,10 @@ export function watchPendingRefunds(listener: () => void): () => void {
 const prefix = ({ testData }: Pot["mode"]) => `${testData ? "test-" : ""}pending:`;
 const refundsOf = (mode: Pot["mode"], name: string) => `${prefix(mode)}refund:${name}:`;
 
-function find(key: string): PendingPayments {
+function find(key: string): PendingTransactions {
   const existing = known.get(key);
   if (existing) return existing;
-  const pending = new PendingPayments(key);
+  const pending = new PendingTransactions(key);
   known.set(key, pending);
   // Kept as long as the tab, as `known` is.
   pending.watch(() => listeners.forEach((listener) => listener()));
