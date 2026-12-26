@@ -1,3 +1,4 @@
+import { isStanding } from "../../../cli/src/core/claim-rule.ts";
 import type { StandingClaim } from "../../../cli/src/core/contract-values.ts";
 import { bumptipCommand } from "../../../cli/src/core/format.ts";
 import type { History } from "../../../cli/src/core/history.ts";
@@ -36,8 +37,17 @@ export function Claim({
   return (
     <section aria-labelledby="claim-title">
       <h2 id="claim-title">Claim</h2>
-      {claim ? (
-        <StandingClaimSummary claim={claim} recording={recording} />
+      {recording ? (
+        <RecordedClaim recording={recording} standing={claim} />
+      ) : claim ? (
+        <>
+          <ClaimSummary claim={claim} />
+          <p>
+            New payments follow this claim until a larger number replaces it. If the npm account was
+            stolen, that may never happen: check with the author that this address is theirs before
+            you pay.
+          </p>
+        </>
       ) : (
         <p>Nobody has claimed this package yet.</p>
       )}
@@ -46,13 +56,17 @@ export function Claim({
         name={name}
         mode={mode}
         now={now}
-        // A recorded claim is finished: what others paid since then does not reopen it.
         timeline={describeClaim({
-          claim,
-          waiting: waiting && !recording,
-          now,
           claimDelay: mode.deployment.claimDelay,
-          history: recording ? { since: 0, events: recording.events } : (history.data ?? null),
+          // A recorded claim is finished: what others did since then does not change its steps.
+          ...(recording
+            ? {
+                claim: recording.claim,
+                waiting: false,
+                now: recording.recordedAt,
+                history: { since: 0, events: recording.events },
+              }
+            : { claim, waiting, now, history: history.data ?? null }),
         })}
         history={history}
       />
@@ -60,36 +74,47 @@ export function Claim({
   );
 }
 
-function StandingClaimSummary({
-  claim,
-  recording,
+function ClaimSummary({ claim }: { claim: StandingClaim }) {
+  return (
+    <dl class="summary">
+      <dt>Pays</dt>
+      <dd>
+        <FullAddress address={claim.payout} />
+      </dd>
+      <dt>Number</dt>
+      <dd>{claim.sequence}</dd>
+    </dl>
+  );
+}
+
+/** Shows the example as it went, and what the contract holds now: anyone can sign another claim with the fake key. */
+function RecordedClaim({
+  recording: { claim, recordedAt },
+  standing,
 }: {
-  claim: StandingClaim;
-  recording: Recording | null;
+  recording: Recording;
+  standing: StandingClaim | null;
 }) {
   return (
     <>
-      <dl class="summary">
-        <dt>Pays</dt>
-        <dd>
-          <FullAddress address={claim.payout} />
-        </dd>
-        <dt>Number</dt>
-        <dd>{claim.sequence}</dd>
-      </dl>
-      {recording ? (
-        <p>
-          This is an example, recorded on <Time seconds={recording.recordedAt} />: its steps stay
-          here once Stellar servers have forgotten them, and its transactions stay in the explorer.
-          Its number is the largest the contract accepts, so nobody can replace this claim.
-        </p>
-      ) : (
-        <p>
-          New payments follow this claim until a larger number replaces it. If the npm account was
-          stolen, that may never happen: check with the author that this address is theirs before you
-          pay.
-        </p>
-      )}
+      <p>
+        This is an example, recorded on <Time seconds={recordedAt} />. The claim and the steps below
+        are what happened then, and their transactions stay in the explorer. Anyone can sign with
+        the fake key, so another claim can stand today.
+      </p>
+      <ClaimSummary claim={claim} />
+      <p>
+        {standing === null ? (
+          "Now, the contract holds no claim for this package."
+        ) : isStanding({ sequence: claim.sequence, address: claim.payout }, standing) ? (
+          "Now, this claim still stands."
+        ) : (
+          <>
+            Now, another claim stands: number {standing.sequence}, which pays{" "}
+            <FullAddress address={standing.payout} />.
+          </>
+        )}
+      </p>
     </>
   );
 }

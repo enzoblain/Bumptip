@@ -152,10 +152,11 @@ test("a published claim that the contract would refuse is not to be submitted", 
   assert.ok(!within(await region("Claim")).queryByRole("button", { name: "Copy command" }));
 });
 
-test("the recorded example keeps its steps once servers have forgotten them", async () => {
+/** Opens the recorded example a month later, with the claim that the contract holds then. */
+function openExample(standing: typeof RIPE_CLAIM | null) {
   const mode = stubMode(
     stubEscrow({
-      getClaim: async () => recorded.claim,
+      getClaim: async () => standing,
       // Someone paid it since: this does not reopen the recorded claim.
       balance: async () => AMOUNT,
       ledgerTime: async () => recorded.recordedAt + 30 * 86_400,
@@ -163,10 +164,31 @@ test("the recorded example keeps its steps once servers have forgotten them", as
     }),
     { testData: true, deployment: TEST_DEPLOYMENT },
   );
-  renderPage(<PackagePage mode={mode} name={recorded.package} />, null);
+  return renderPage(<PackagePage mode={mode} name={recorded.package} />, null);
+}
+
+test("the recorded example keeps its steps once servers have forgotten them", async () => {
+  openExample(recorded.claim);
   const activity = await region("Recent activity");
   await waitFor(() => assert.equal(within(activity).getAllByRole("row").length, 1 + recorded.events.length));
   assert.ok(within(activity).getByText(/sent to the claimed address.*\(recorded\)$/));
-  assert.ok(within(await region("Claim")).getByText(/^The money was sent to the claimed address\./));
+  const claim = await region("Claim");
+  assert.ok(within(claim).getByText(/^The money was sent to the claimed address\./));
+  assert.ok(within(claim).getByText("Now, this claim still stands."));
   assert.ok(!screen.queryByRole("link", { name: "Pay this package" }));
+});
+
+test("the recorded example stays a record of what happened once another claim stands", async () => {
+  // Its delay is running: the recorded steps must not follow it.
+  const taken = { sequence: 57, payout: BOB, releaseAt: recorded.recordedAt + 31 * 86_400 };
+  const page = openExample(taken);
+  const claim = await region("Claim");
+  assert.ok(within(claim).getByText(recorded.claim.payout));
+  assert.ok(within(claim).getByText(/^The money was sent to the claimed address\./));
+  assert.equal(currentStep(claim), undefined);
+  assert.match(claim.textContent!, new RegExp(`Now, another claim stands: number 57, which pays ${BOB}`));
+  page.unmount();
+
+  openExample(null);
+  assert.ok(within(await region("Claim")).getByText("Now, the contract holds no claim for this package."));
 });

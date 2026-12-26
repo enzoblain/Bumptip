@@ -71,6 +71,6 @@ stellar contract extend --network testnet --source <identity> --ledgers-to-exten
 
 The web app links to a complete claim, `bumptip-recorded-claim`, made with test data. Stellar servers forget its events after 7 days, so [`contracts/recorded-claim.json`](../contracts/recorded-claim.json) keeps its transactions. The site shows its steps from this file, says so, and marks as "recorded" the activity that servers no longer list.
 
-Anyone can sign with the fake key, so the claim uses the largest number the contract accepts: nobody can replace it. Others can still pay this package and send that money to the same address, which adds lines to its activity without hiding the recorded ones. If the contract does not hold exactly the recorded claim, the site ignores the file.
+It is a record of what happened, not of what the contract holds. Anyone can sign with the fake key, so anyone can replace this claim, pay the package or send its money. The site shows the recorded claim and its steps whatever claim stands now, and says beside them which one does. What others do adds lines to the activity without hiding the recorded ones. The file only counts for the contract it was recorded on.
 
-`npm run record-example` makes the example and writes the file. It works once per test contract.
+`npm run record-example` makes the example and writes the file. It works once per test contract, while nobody has claimed the package there.

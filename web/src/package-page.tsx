@@ -20,7 +20,7 @@ export function PackagePage({ mode, name }: { mode: Mode; name: string }) {
   const { state, history, published, publishedClaim, unsubmitted, waiting, now, reload } =
     usePackage(mode, name);
   const claim = state.data?.claim ?? null;
-  const recording = findRecording(deployment.contractId, name, claim);
+  const recording = findRecording(deployment.contractId, name);
   return (
     <>
       <div class="title-row">

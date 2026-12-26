@@ -1,5 +1,5 @@
 {
-  "description": "TEST DATA. A complete claim on the test contract, signed with the FAKE registry key and recorded by scripts/demo/record-example.ts. The web app shows these transactions once Stellar servers have forgotten their events. Amounts are in the smallest unit of the token named by `symbol`, times in Unix seconds.",
+  "description": "TEST DATA. A complete claim on the test contract, signed with the FAKE registry key and recorded by scripts/demo/record-example.ts. The web app shows it as a record of what happened, whatever claim stands now. Amounts are in the smallest unit of the token named by `symbol`, times in Unix seconds.",
   "contractId": "CABQ6BHEOGPIJZXLWDWC3AXHXBESAMHJB375REUT62PCIYWNZXEBT5KR",
   "package": "bumptip-recorded-claim",
   "recordedAt": 1798209504,
