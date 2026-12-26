@@ -45,11 +45,21 @@ From the main folder of the repository, on `main`, with npm 11.
 git pull
 npm ci
 npm run spike:build
+git status -sb
 npm login
 npm whoami
 ```
 
-`spike:build` publishes nothing: it writes both versions in `scripts/npm-spike/dist/`, rehearses them and prints the two commands below. `npm login` opens the browser; the session lasts two hours. `npm whoami` prints your username.
+`spike:build` publishes nothing: it writes both versions in `scripts/npm-spike/dist/`, rehearses them and prints the two commands below. `npm login` opens the browser; the session lasts two hours.
+
+| Command | Expected |
+|---|---|
+| `spike:build`, first version | `bumptip-claim-version@1.0.0`, 5 files: `LICENSE`, `README.md`, `claim-version.d.ts`, `claim-version.js`, `package.json`. Then `with tag latest` |
+| `spike:build`, second version | `bumptip-claim-version@0.0.0-stellar.1.GDDY…JTPR`, 2 files: `README.md`, `package.json`. Then `with tag stellar` |
+| `git status -sb` | `## main...origin/main` and nothing else: npm makes the current commit public (`gitHead`), so it must be one that is on GitHub |
+| `npm whoami` | Your username |
+
+**Do not go on if anything differs.**
 
 ### 2. Publish A, the code
 
@@ -80,6 +90,14 @@ cd -
 Also open <https://www.npmjs.com/package/bumptip-claim-version>: it shows the README. **Do not go on until all of this passes.**
 
 ### 3. Publish B, the claim
+
+First check that you hold the key of the address, which is about to become permanent. `bumptip-npm-spike` is its identity in the stellar CLI on the owner's computer:
+
+```bash
+stellar keys address bumptip-npm-spike
+```
+
+It must print the address at the end of the version, `GDDYGAQKTKCUXBC6JWHA3K3H7GA24ONDJEW4HVUCZGARO7A5LVORJTPR`. If not, stop: the money released could not be used. Then:
 
 ```bash
 npm publish ./scripts/npm-spike/dist/claim --tag stellar
@@ -156,13 +174,13 @@ Read on 2026-12-26.
 | `--access public` | Not needed: new packages are public by default, and an unscoped one cannot be anything else ([`npm publish`](https://docs.npmjs.com/cli/v11/commands/npm-publish)) |
 | Scan | Each version is scanned before it can be installed: about 5 minutes, "up to 15 minutes or more", without guarantee. It is then published, held for a manual review or blocked ([changelog](https://github.blog/changelog/2026-07-28-npm-publish-time-malware-scanning-and-dual-use-metadata/)) |
 | Removal | Within 72 hours if no other package depends on it; later, only with a single owner and under 300 downloads a week too. A number is never free again ([policy](https://docs.npmjs.com/policies/unpublish)) |
-| Public data | The username and the email address ([docs](https://docs.npmjs.com/creating-a-new-npm-user-account)). npm 11 also sends the versions of Node and npm |
+| Public data | The username and the email address ([docs](https://docs.npmjs.com/creating-a-new-npm-user-account)). npm 11 also sends the versions of Node and npm, and the current commit of a normal clone (`gitHead`, [`normalize.js`](https://github.com/npm/package-json/blob/main/lib/normalize.js)) |
 
 One thing we measured, with npm 11.21.3 and a fake local registry: publishing a **tarball** also sends its full path on your computer (`_resolved`), which holds the name of your session. Publishing a **folder** does not, so the commands above name folders.
 
 Still unknown, because we found nothing about it:
 
 - whether the registry accepts and signs a version that holds an address: the purpose of this test;
-- whether npm sees a claim, which has a README and no code, as acceptable content;
+- whether npm sees a claim, which has a README and no code, as acceptable content. This is a risk, not a ban: the [terms](https://docs.npmjs.com/policies/open-source-terms) refuse packages "not functionally compatible with the npm command-line client", such as "a text document uploaded directly to the registry". A claim is a valid package that npm installs, but this is the closest rule;
 - how long a manual review lasts, and whether a new account is checked more;
 - where `latest` goes when the **first** version of a package has another tag. Publishing A first avoids the question.

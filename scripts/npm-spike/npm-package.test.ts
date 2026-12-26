@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { formatClaimVersion, parseClaimVersion } from "../../cli/src/core/claim-version.ts";
+import { formatClaimVersion } from "../../cli/src/core/claim-version.ts";
 import { npmPack } from "../../cli/test-registry/npm-pack.ts";
 import { CLAIM, PACKAGE_NAME, TYPESCRIPT, writeClaim, writeCode } from "./npm-package.ts";
 
@@ -53,6 +53,8 @@ test("the code works from plain JavaScript once installed, with its types", () =
     stdio: "inherit",
   });
 
+  const files = readdirSync(join(project, "node_modules", PACKAGE_NAME)).sort();
+  assert.deepEqual(files, ["LICENSE", "README.md", "claim-version.d.ts", "claim-version.js", "package.json"]);
   const manifest = readManifest(project);
   assert.equal(manifest["version"], "1.0.0");
   for (const field of ["scripts", "dependencies", "bin", "private"]) assert.ok(!(field in manifest), field);
@@ -61,7 +63,8 @@ test("the code works from plain JavaScript once installed, with its types", () =
 test("the claim is the version that an author would publish, under its own tag", async () => {
   await writeClaim(join(work, "claim"));
   const manifest = readManifest(install("claim"));
-  assert.deepEqual(parseClaimVersion(String(manifest["version"])), CLAIM);
+  // Written out: once published, neither the number nor the address can be corrected.
+  assert.equal(manifest["version"], "0.0.0-stellar.1.GDDYGAQKTKCUXBC6JWHA3K3H7GA24ONDJEW4HVUCZGARO7A5LVORJTPR");
   assert.equal((manifest["publishConfig"] as { tag: string }).tag, "stellar");
   for (const field of ["scripts", "dependencies", "bin", "private"]) assert.ok(!(field in manifest), field);
 });
