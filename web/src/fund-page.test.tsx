@@ -114,6 +114,38 @@ test("the form says what stops a review", async () => {
   assert.match((await screen.findByRole("alert")).textContent!, /^This account has 0\.0000001 XLM\./);
 });
 
+test("a share under 1 XLM is explained next to the amount, and can still be paid", async () => {
+  openFundPage();
+  await listPackages();
+  const amount = screen.getByLabelText("Total to share equally");
+  const help = () => document.getElementById(amount.getAttribute("aria-describedby")!)!.textContent!;
+  const hint = /less than 1 XLM per package, an author without a Stellar account must create one/;
+  const chooseToken = (value: string) =>
+    fireEvent.change(screen.getByLabelText("Token"), { target: { value } });
+  type("Total to share equally", "2");
+  assert.equal(help(), "Testnet XLM, worth nothing.");
+  type("Total to share equally", "1.9999998");
+  assert.match(help(), hint);
+  assert.ok(!screen.queryByRole("alert"));
+  assert.equal(amount.getAttribute("aria-invalid"), "false");
+
+  chooseToken("USDC");
+  assert.match(help(), /needs a Stellar account with a trustline for USDC/);
+  assert.doesNotMatch(help(), hint);
+  chooseToken("XLM");
+
+  fireEvent.click(button("Review payment"));
+  await heading("Review your payment");
+  fireEvent.click(button("Pay 1.9999998 XLM"));
+  await heading("1.9999998 XLM set aside for 2 packages");
+  assert.deepEqual(sent[0]!.payments.map((payment) => payment.amount), [9_999_999n, 9_999_999n]);
+});
+
+test("before a file is chosen, the page says that someone has to send the money", () => {
+  openFundPage();
+  assert.ok(screen.getByText(/After a public delay of 1 day, anyone can then send the money to that address\./));
+});
+
 test("an amount that leaves nothing for the fee is refused next to the amount, before any review", async () => {
   openFundPage({
     fundFee: async () => {

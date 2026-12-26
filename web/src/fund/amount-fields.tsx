@@ -1,10 +1,12 @@
 import { TOKENS, XLM, type Token } from "../../../cli/src/core/deployments.ts";
 import { FieldHelp } from "../components/field-help.tsx";
+import { isUnderNewAccountMinimum, type Split } from "../payment.ts";
 
 /** Asks how much to pay, and in which token. */
 export function AmountFields({
   amount,
   token,
+  split,
   error,
   onAmount,
   onToken,
@@ -12,6 +14,8 @@ export function AmountFields({
 }: {
   amount: string;
   token: Token;
+  /** Null while the amount cannot be shared. */
+  split: Split | null;
   error: string | undefined;
   onAmount(amount: string): void;
   onToken(symbol: string): void;
@@ -49,9 +53,13 @@ export function AmountFields({
         </div>
       </div>
       <FieldHelp id="amount-help" error={error}>
-        {token === XLM
-          ? "Testnet XLM, worth nothing."
-          : `Testnet ${token.symbol}, worth nothing. An author needs a trustline for ${token.symbol} to collect it; XLM needs none.`}
+        Testnet {token.symbol}, worth nothing.
+        {token !== XLM &&
+          ` An author needs a Stellar account with a trustline for ${token.symbol} to collect it.`}
+        {token === XLM &&
+          split &&
+          isUnderNewAccountMinimum(split) &&
+          " With less than 1 XLM per package, an author without a Stellar account must create one to collect, or wait until the package has 1 XLM: the network's minimum to open an account."}
       </FieldHelp>
     </section>
   );
