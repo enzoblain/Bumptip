@@ -1,4 +1,6 @@
 [toolchain]
-channel = "stable"
+# The SDK writes the Rust version into the Wasm: another one gives another hash
+# than the contracts on testnet.
+channel = "1.97.1"
 targets = ["wasm32v1-none"]
 components = ["rustfmt", "clippy"]
