@@ -272,7 +272,47 @@ for (const [outcome, message] of Object.entries(ENDINGS)) {
   });
 }
 
+for (const from of ["here", "another tab"]) {
+  test(`a late answer about an old payment changes nothing for the next one, sent from ${from}`, async () => {
+    const next = "cd".repeat(32);
+    const hashes = [HASH, next];
+    const late = deferred<LateOutcome>();
+    const answers: (LateOutcome | Promise<LateOutcome>)[] = [late.promise, "expired"];
+    openFundPage({
+      fund: async (signer) => {
+        const hash = hashes.shift()!;
+        signer.beforeSend?.({ ...SIGNED, hash });
+        throw new UnconfirmedError("The connection dropped.", hash, SIGNED.validUntil);
+      },
+      findOutcome: async (hash) => (hash === HASH ? answers.shift()! : "unknown"),
+    });
+    await openReview();
+    fireEvent.click(button("Pay 10 XLM"));
+    fireEvent.click(await screen.findByRole("button", { name: "Check again" }));
+    await screen.findByText(/did not pass: no money moved/);
+    await waitFor(() => assert.equal(localStorage.getItem(PENDING_KEY), null));
+    if (from === "here") fireEvent.click(button("Pay 10 XLM"));
+    else {
+      act(() => {
+        localStorage.setItem(PENDING_KEY, JSON.stringify({ ...PENDING, hash: next }));
+        dispatchEvent(new StorageEvent("storage", { key: PENDING_KEY }));
+      });
+    }
+    await screen.findByText(next);
+    await settle();
+
+    late.resolve("expired");
+    await settle();
+    assert.ok(screen.getByText("Sent, but not confirmed yet"));
+    assert.ok(!screen.queryByRole("button", { name: /^Pay/ }));
+    assert.equal(JSON.parse(localStorage.getItem(PENDING_KEY)!).hash, next);
+    assert.equal(sent.length, from === "here" ? 2 : 1);
+  });
+}
+
 test("the page asks again by itself about a payment whose result is not known", async (t) => {
+  // The page of the previous test stops its timer after a paint, and must reach the real one.
+  await new Promise((resolve) => setTimeout(resolve, 100));
   t.mock.timers.enable({ apis: ["setInterval"] });
   localStorage.setItem(PENDING_KEY, JSON.stringify(PENDING));
   const outcomes: LateOutcome[] = ["unknown", "unknown", "passed"];

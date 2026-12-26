@@ -3,11 +3,13 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { act, fireEvent, screen, waitFor } from "@testing-library/preact";
 import { XLM } from "../../../cli/src/core/deployments.ts";
-import type { Receipt } from "../../../cli/src/core/transactions.ts";
+import type { LateOutcome, Receipt } from "../../../cli/src/core/transactions.ts";
+import { UnconfirmedError } from "../../../cli/src/core/user-error.ts";
 import { AMOUNT, LOST, openPackagePage, paidAt, RIPE_CLAIM } from "../../test/package-page.tsx";
 import {
   ALICE,
   BOB,
+  deferred,
   HASH,
   settle,
   SIGNED,
@@ -106,6 +108,43 @@ for (const [action, { key, button, otherToken, done, about, state }] of Object.e
       );
       await screen.findByRole("button", { name: button });
       await waitFor(() => assert.equal(localStorage.getItem(key), null));
+    });
+  }
+
+  for (const from of ["here", "another tab"]) {
+    test(`a late answer about an old ${action} changes nothing for the next one, sent from ${from}`, async () => {
+      const next = { ...SIGNED, hash: "cd".repeat(32) };
+      const transactions = [SIGNED, next];
+      const late = deferred<LateOutcome>();
+      const answers: (LateOutcome | Promise<LateOutcome>)[] = [late.promise, "expired"];
+      openPackagePage({
+        ...state,
+        [action]: async (signer: Parameters<EscrowStub["refund"]>[0]) => {
+          const transaction = transactions.shift()!;
+          signer.beforeSend?.(transaction);
+          throw new UnconfirmedError("The connection dropped.", transaction.hash, transaction.validUntil);
+        },
+        findOutcome: async (hash) => (hash === HASH ? answers.shift()! : "unknown"),
+      });
+      fireEvent.click(await screen.findByRole("button", { name: button }));
+      fireEvent.click(await screen.findByRole("button", { name: "Check again" }));
+      await screen.findByText(/did not pass: no money moved/);
+      await waitFor(() => assert.equal(localStorage.getItem(key), null));
+      if (from === "here") fireEvent.click(await screen.findByRole("button", { name: button }));
+      else {
+        act(() => {
+          localStorage.setItem(key, JSON.stringify({ ...JSON.parse(PENDING), ...next }));
+          dispatchEvent(new StorageEvent("storage", { key }));
+        });
+      }
+      await screen.findByText(next.hash);
+      await settle();
+
+      late.resolve("expired");
+      await settle();
+      assert.ok(screen.getByText(NOT_CONFIRMED));
+      assert.ok(!offered(button));
+      assert.equal(JSON.parse(localStorage.getItem(key)!).hash, next.hash);
     });
   }
 

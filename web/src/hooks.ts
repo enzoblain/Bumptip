@@ -58,7 +58,8 @@ export function useLoad<T>(read: () => Promise<T>, dependencies: unknown[]): Loa
 /** Where a transaction is. */
 export type TransactionState =
   | { status: "idle" | "signing" | "sending" }
-  | { status: "failed"; message: string }
+  /** `hash` is absent when nothing was sent. */
+  | { status: "failed"; message: string; hash?: string }
   | ({ status: "unconfirmed" } & SignedTransaction)
   /** Too old for the server: nobody can tell from here whether it passed. */
   | { status: "forgotten"; hash: string }
@@ -79,6 +80,8 @@ export function useTransaction(escrow: Escrow, onDone?: () => void, sent?: Signe
     sent ? { status: "unconfirmed", ...sent } : { status: "idle" },
   );
   const busy = useRef(false);
+  /** The transaction whose result is awaited: an answer about any other one comes too late. */
+  const awaited = useRef(sent?.hash);
 
   /** Has `wallet` sign and sends. `beforeSend` is told what is about to be sent, and stops it by throwing. */
   const run = async (
@@ -88,6 +91,8 @@ export function useTransaction(escrow: Escrow, onDone?: () => void, sent?: Signe
   ) => {
     if (busy.current) return;
     busy.current = true;
+    awaited.current = undefined;
+    let sentHash: string | undefined;
     setState({ status: "signing" });
     try {
       const { hash } = await send({
@@ -95,17 +100,17 @@ export function useTransaction(escrow: Escrow, onDone?: () => void, sent?: Signe
         sign: (transaction) => wallet.sign(transaction),
         beforeSend(transaction) {
           beforeSend?.(transaction);
+          sentHash = transaction.hash;
           setState({ status: "sending" });
         },
       });
       setState({ status: "done", hash });
       onDone?.();
     } catch (error) {
-      setState(
-        error instanceof UnconfirmedError
-          ? { status: "unconfirmed", hash: error.hash, validUntil: error.validUntil }
-          : { status: "failed", message: explain(error) },
-      );
+      if (error instanceof UnconfirmedError) {
+        awaited.current = error.hash;
+        setState({ status: "unconfirmed", hash: error.hash, validUntil: error.validUntil });
+      } else setState({ status: "failed", message: explain(error), hash: sentHash });
     } finally {
       busy.current = false;
     }
@@ -116,7 +121,9 @@ export function useTransaction(escrow: Escrow, onDone?: () => void, sent?: Signe
     if (state.status !== "unconfirmed") return;
     const { hash, validUntil } = state;
     const outcome = await escrow.findOutcome(hash, validUntil);
-    if (outcome === "unknown") return;
+    // Several questions can be under way, and another transaction may have been sent since.
+    if (outcome === "unknown" || awaited.current !== hash) return;
+    awaited.current = undefined;
     if (outcome === "passed") {
       setState({ status: "done", hash });
       onDone?.();
@@ -128,16 +135,24 @@ export function useTransaction(escrow: Escrow, onDone?: () => void, sent?: Signe
     }
     setState({
       status: "failed",
+      hash,
       message: `The network confirms that transaction ${hash} did not pass: no money moved. You can try again.`,
     });
   };
 
   /** Follows a transaction sent elsewhere, unless one is under way here. */
   const follow = ({ hash, validUntil }: SignedTransaction) => {
-    if (!busy.current) setState({ status: "unconfirmed", hash, validUntil });
+    if (busy.current) return;
+    awaited.current = hash;
+    setState({ status: "unconfirmed", hash, validUntil });
   };
 
-  return { state, run, check, follow, busy, reset: () => setState({ status: "idle" }) };
+  const reset = () => {
+    awaited.current = undefined;
+    setState({ status: "idle" });
+  };
+
+  return { state, run, check, follow, busy, reset };
 }
 
 /**

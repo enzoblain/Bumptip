@@ -35,8 +35,8 @@ export function useEscrowAction(escrow: Escrow, pending: PendingPayments, onDone
   }, []);
   useEffect(() => {
     // `forgotten` too: it can no longer pass, and the page shows what the contract holds now.
-    const isSettled = ["done", "failed", "forgotten"].includes(state.status);
-    if (sent && isSettled) pending.settle(sent.hash);
+    // Only the one the result is about: another may have been stored since.
+    if (state.status !== "unconfirmed" && "hash" in state && state.hash) pending.settle(state.hash);
   }, [state]);
 
   /** Has `wallet` sign and sends, unless it was already sent. `about` is what to remember of it. */
