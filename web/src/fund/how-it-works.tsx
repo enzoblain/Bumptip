@@ -13,8 +13,8 @@ export function HowItWorks({ mode: { testData, deployment } }: { mode: Mode }) {
           contract checks the npm registry's signature on it.
         </li>
         <li>
-          After a public delay of {inWords(deployment.claimDelay)}, the money goes to that address.
-          If nobody claims it, you take it back after {inWords(deployment.refundPeriod)}.
+          After a public delay of {inWords(deployment.claimDelay)}, anyone can then send the money to
+          that address. If nobody claims it, you can take it back after {inWords(deployment.refundPeriod)}.
         </li>
       </ol>
       {!testData && (

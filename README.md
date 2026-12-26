@@ -32,7 +32,7 @@ It needs Node 22.18 or later: no key, account, Rust or wallet. It takes about 2 
 | A Soroban contract accepts npm's real P-256 signature, on `express@5.3.0` (on a separate contract without money, with the same host function as the escrow) | Real | [transaction](https://stellar.expert/explorer/testnet/tx/759f6793a32e0499a086f95d07829ac04fb598cceaea861c53bb8ad838ceab3a), [that contract's source](https://github.com/enzoblain/Bumptip/blob/962be9bdfc9c53b458492ae8cba4d4935774cede/soroban/src/lib.rs), [`npm.rs`](soroban/src/npm.rs) in the escrow |
 | One transaction pays four packages from the web app | Real names, play money | [transaction](https://stellar.expert/explorer/testnet/tx/95ded9e6cd00dbc0d9ba1d026ac60b1d798594d2746b2b024472ff0ee9c81296), [`fund`](soroban/src/escrow.rs) |
 | A claim records the address in the version | Test data | [transaction](https://stellar.expert/explorer/testnet/tx/620bd28267ebbef61c440f4da5b9bcdb268eba7ff04f99848b88df4f43a151d4) |
-| After the delay the money reaches an address that had no account before | Test data | [transaction](https://stellar.expert/explorer/testnet/tx/a18dde888994401ff31726336c13c6f17796d05c0b7e0e5dc80c8280214f0974), [the check](scripts/demo/run.ts) |
+| After the delay, a transaction that anyone can send brings the money to an address that had no account before | Test data | [transaction](https://stellar.expert/explorer/testnet/tx/a18dde888994401ff31726336c13c6f17796d05c0b7e0e5dc80c8280214f0974), [the check](scripts/demo/run.ts) |
 | A claimed address receives testnet USDC | Test data | [transaction](https://stellar.expert/explorer/testnet/tx/258867e2a7ca4140c27b79945fee823ea2630f3cb90a6a4167535a0f91d57f7c) |
 | Refused: the address in the version was replaced | Test data | [failed transaction](https://stellar.expert/explorer/testnet/tx/334097cd3e93537af35edce9664582e5e13ee9454455db159a683e91764441b7) |
 | Refused: the signature is for another package | Test data | [failed transaction](https://stellar.expert/explorer/testnet/tx/c37195ed93837d5f4316f9fa0996f531c3d2ee5debc2a8d80c40dbb9695c06af) |
@@ -59,7 +59,7 @@ Figures read on 2026-12-26. They show a need, not demand for Bumptip: we have no
 1. Drop a `package.json` in the web app and choose an amount. It is split between the public npm packages the file lists, up to 35, and sent in one transaction. The packages left out are shown with the reason. The page of each unclaimed package then has a message to copy for its author.
 2. The money waits in a Soroban contract, under each package's name.
 3. Someone who can publish the package, normally its author, publishes a small version, `0.0.0-stellar.<n>.<address>`, under a separate tag.
-4. Anyone brings npm's signature on it to the contract. After a public delay, the money goes to that address. If nobody claims the package, its payer can take the money back after 180 days.
+4. Anyone brings npm's signature on it to the contract. After a public delay, anyone can then send the money to that address. If nobody claims the package, its payer can take the money back after 180 days.
 
 ## How it works
 

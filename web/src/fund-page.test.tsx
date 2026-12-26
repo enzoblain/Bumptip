@@ -141,6 +141,11 @@ test("a share under 1 XLM is explained next to the amount, and can still be paid
   assert.deepEqual(sent[0]!.payments.map((payment) => payment.amount), [9_999_999n, 9_999_999n]);
 });
 
+test("before a file is chosen, the page says that someone has to send the money", () => {
+  openFundPage();
+  assert.ok(screen.getByText(/After a public delay of 1 day, anyone can then send the money to that address\./));
+});
+
 test("an amount that leaves nothing for the fee is refused next to the amount, before any review", async () => {
   openFundPage({
     fundFee: async () => {
