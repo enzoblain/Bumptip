@@ -30,7 +30,7 @@ export interface OtherClaim extends PublishedClaim {
 }
 
 /** Reads everything the page of a package shows, each part on its own: one that fails does not hide the others. */
-export function usePackage({ escrow, isPublic, findClaim }: Mode, name: string) {
+export function usePackage({ escrow, findPackage, findClaim }: Mode, name: string) {
   const state = useLoad<PackageState>(async () => {
     const [claim, now, ...amounts] = await Promise.all([
       retry(() => escrow.getClaim(name)),
@@ -40,7 +40,7 @@ export function usePackage({ escrow, isPublic, findClaim }: Mode, name: string) 
     return { claim, now, balances: TOKENS.map((token, index) => ({ token, amount: amounts[index]! })) };
   }, []);
   const history = useLoad(() => retry(() => escrow.history(name)), []);
-  const published = useLoad(() => retry(() => isPublic(name)), []);
+  const published = useLoad(() => retry(() => findPackage(name)), []);
   const publishedClaim = useLoad(async () => {
     const found = await retry(() => findClaim(name));
     if (!found) return null;
@@ -67,7 +67,7 @@ export function usePackage({ escrow, isPublic, findClaim }: Mode, name: string) 
   return {
     state,
     history,
-    /** Whether npm has the package. */
+    /** The package on npm, or null when it has none. */
     published,
     publishedClaim,
     otherClaim: state.data ? describeOther(publishedClaim.data, state.data.claim) : null,

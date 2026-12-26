@@ -73,7 +73,7 @@ The contract, the command line tool, the web app and the scripts have tests, run
 
 - Publishing a claim version on npm has not been tried; claims use test data. If npm refuses or does not sign such a version, the design does not work.
 - The Varial wallet (formerly Freighter) has only been tested with a stand-in.
-- Someone has to tell the author.
+- The app writes a message for the author, but a person still has to find them and send it.
 - The proof is the right to publish: any maintainer, or a stolen npm account or token, can claim. One address takes all, and later payments follow that claim until another one replaces it.
 - After a theft, the owner can take the claim back for good, because a claim's number can be at most 100 above the one that stands. It can take one publication for each version the thief kept, each within the public delay. Money already sent is lost.
 - If a package is removed from npm and someone else gets its name, they could claim what waits.

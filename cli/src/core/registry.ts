@@ -70,14 +70,20 @@ export async function fetchRegistryKeys(registry: Registry): Promise<RegistryKey
 }
 
 /**
- * Tells whether a package can be installed from the registry, private ones excluded.
+ * Reads the latest version of a package, as its publisher wrote it. Returns
+ * null when it cannot be installed from the registry, private ones included.
  *
- * Reads one small version document. It also has CORS headers when the package
+ * Only one small version document. It also has CORS headers when the package
  * is missing, unlike the full document of a scoped package, whose 404 a
  * browser cannot tell from a lost connection (checked on 2026-12-25).
  */
-export async function isPublished(registry: Registry, name: string): Promise<boolean> {
-  return (await fetchBody(registry, `${registry.url}/${encodeURIComponent(name)}/latest`)) !== null;
+export async function fetchLatest(
+  registry: Registry,
+  name: string,
+): Promise<Record<string, unknown> | null> {
+  const body = await fetchJson(registry, `${registry.url}/${encodeURIComponent(name)}/latest`);
+  if (body !== null && !isRecord(body)) throw malformed(name);
+  return body;
 }
 
 /**

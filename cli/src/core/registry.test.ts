@@ -4,6 +4,7 @@ import type { AddressInfo } from "node:net";
 import { test } from "node:test";
 import npm from "../../../contracts/npm-signature.json" with { type: "json" };
 import {
+  fetchLatest,
   fetchPackage,
   fetchRegistryKeys,
   fetchTaggedClaim,
@@ -193,4 +194,18 @@ test("reads the claim a tag points to, without the whole package", async () => {
   for (const body of [[], {}, { ...manifest, name: "other" }]) {
     await assert.rejects(fetchTaggedClaim(answer(body), name, "stellar"), UserError);
   }
+});
+
+test("reads the latest version as it was published, and tells a missing package from a bad answer", async () => {
+  let requested = "";
+  const answer = (body: unknown, status = 200) =>
+    registry((url) => {
+      requested = url;
+      return Response.json(body, { status });
+    });
+  const manifest = { name: "@scope/name", bugs: { url: "https://github.com/scope/name/issues" } };
+  assert.deepEqual(await fetchLatest(answer(manifest), "@scope/name"), manifest);
+  assert.equal(requested, `${URL_BASE}/%40scope%2Fname/latest`);
+  assert.equal(await fetchLatest(answer("not found", 404), name), null);
+  await assert.rejects(fetchLatest(answer([]), name), UserError);
 });

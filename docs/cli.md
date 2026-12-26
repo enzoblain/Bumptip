@@ -99,7 +99,7 @@ The 1-day claim delay is a testnet value, chosen so that a real claim can be fol
 
 Each command has its file in [`cli/src/commands/`](../cli/src/commands).
 
-In a browser, `fetchRegistryKeys` fails on npm: its key list has no CORS header, unlike its packages and files (checked on 2026-12-25). Compare with the contract's `npm_key()` or `registryPublicKey` in `contracts/deployments.json` instead. The "not found" answer for a scoped package has no CORS header either, so a browser cannot tell it from a lost connection: `isPublished` asks for `/<name>/latest`, which has one.
+In a browser, `fetchRegistryKeys` fails on npm: its key list has no CORS header, unlike its packages and files (checked on 2026-12-25). Compare with the contract's `npm_key()` or `registryPublicKey` in `contracts/deployments.json` instead. The "not found" answer for a scoped package has no CORS header either, so a browser cannot tell it from a lost connection: `fetchLatest` asks for `/<name>/latest`, which has one.
 
 A whole package document can weigh over 25 MB, so the web app reads one version: `fetchTaggedClaim` returns the claim that the `stellar` tag points to. It does not see a claim published under another tag, but shows it like any other once it is submitted.
 

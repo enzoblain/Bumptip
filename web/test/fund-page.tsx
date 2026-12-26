@@ -3,7 +3,6 @@ import { afterEach, beforeEach } from "node:test";
 import { cleanup, fireEvent, screen } from "@testing-library/preact";
 import type { Payment, StandingClaim } from "../../cli/src/core/contract-values.ts";
 import { FundPage } from "../src/fund-page.tsx";
-import type { Mode } from "../src/mode.ts";
 import type { Wallet } from "../src/wallet.ts";
 import {
   BOB,
@@ -14,6 +13,7 @@ import {
   stubMode,
   stubWallet,
   type EscrowStub,
+  type ModeStub,
 } from "./stubs.tsx";
 
 /** Where the browser keeps the payment under way. */
@@ -41,7 +41,7 @@ export function openFundPage(
     wallet = stubWallet(),
     name,
     ...mode
-  }: Partial<Mode> & { wallet?: Wallet | null; name?: string } = {},
+  }: ModeStub & { wallet?: Wallet | null; name?: string } = {},
 ) {
   const escrow = stubEscrow(replaced);
   const { fund } = escrow;
