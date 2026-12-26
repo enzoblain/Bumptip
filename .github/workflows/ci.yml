@@ -89,14 +89,15 @@ jobs:
                 max=$MAX_TEST_AND_STYLE_LINES ;;
               *) max=$MAX_SOURCE_LINES ;;
             esac
-            lines=$(wc -l < "$file")
+            # Unlike `wc -l`, counts a last line without a newline.
+            lines=$(awk 'END { print NR }' < "$file")
             [ "$lines" -le "$max" ] && continue
             if [ -f .github/large-files.txt ] && sed 's/[[:space:]]*#.*//' .github/large-files.txt | grep -Fxq -- "$file"; then
               continue
             fi
             echo "::error file=$file::$file has $lines lines (limit $max). Split it by responsibility."
             failed=1
-          done < <(git ls-files -z -- '*.ts' '*.tsx' '*.js' '*.jsx' '*.mjs' '*.cjs' '*.css' '*.rs' '*.sh')
+          done < <(git --icase-pathspecs ls-files -z -- '*.ts' '*.tsx' '*.mts' '*.cts' '*.js' '*.jsx' '*.mjs' '*.cjs' '*.html' '*.css' '*.rs' '*.sh' '.githooks/*')
           exit "$failed"
 
   # Decides which component jobs run.
