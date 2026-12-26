@@ -3,11 +3,18 @@ import "../test/dom.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { fireEvent, screen, waitFor, within } from "@testing-library/preact";
+import npm from "../../contracts/npm-signature.json" with { type: "json" };
+import { UserError } from "../../cli/src/core/user-error.ts";
 import { button, CLAIM, heading, openFundPage, openReview, PENDING, PENDING_KEY } from "../test/fund-page.tsx";
 import { AMOUNT, openPackagePage, RIPE_CLAIM } from "../test/package-page.tsx";
-import { settle } from "../test/stubs.tsx";
+import { BOB, settle } from "../test/stubs.tsx";
 import { parseRoute } from "./route.ts";
 
+/** A claim published on npm. Its signature does not matter here. */
+const findClaim = async () => ({
+  claim: { sequence: 3, address: BOB, version: `0.0.0-stellar.3.${BOB}` },
+  manifest: npm.published,
+});
 const TITLE = "Tell the author";
 const ISSUES = "https://github.com/babel/babel/issues";
 const findSection = () => screen.findByRole("region", { name: TITLE });
@@ -50,9 +57,9 @@ This is Stellar TESTNET play money: it has no value.
 The package's page: https://enzoblain.github.io/Bumptip/#/package/%40babel%2Fcore
 How to collect: https://github.com/enzoblain/Bumptip/blob/main/docs/cli.md#claim-the-money-of-your-package
 
-Nobody has to sign up. Whoever can publish the package collects by publishing an extra version, whose number holds their Stellar address. Whether npm accepts such a version has not been tried yet.
+Nobody has to sign up. Whoever can publish the package collects by publishing an extra version, whose number holds their Stellar address, then submitting it to the contract. The money can be sent to them after a public delay. Whether npm accepts such a version has not been tried yet.
 
-You can ignore this message: if nobody claims the package, payers can take their money back after 180 days.`;
+You can ignore this message: if nobody claims the package, payers can take their money back 180 days after their latest payment.`;
   assert.equal(readMessage(section), message);
   assert.deepEqual(parseRoute(/#\S+core/.exec(message)![0]), { testData: false, page: "package", name: "@babel/core" });
 
@@ -101,6 +108,8 @@ for (const [why, ...page] of [
   ["is claimed", { getClaim: async () => RIPE_CLAIM }],
   ["has no money", { balance: async () => 0n }],
   ["is test data", {}, { testData: true }],
+  ["has a claim on npm that nobody submitted", {}, { findClaim }],
+  ["may have a claim that npm did not show", {}, { findClaim: () => Promise.reject(new UserError("No answer.")) }],
   ["is not on npm", {}, { findPackage: async () => null }],
 ] as [string, ...Parameters<typeof openPackagePage>][]) {
   test(`the page of a package that ${why} has no message`, async () => {
@@ -114,7 +123,7 @@ test("a payment to one package gives the message with what was just paid", async
   const copied = stubClipboard();
   await payOne("@babel/core", {}, { findPackage: async () => ({ authorPage: ISSUES }) });
   const section = await findSection();
-  assert.match(readMessage(section), /^Hello,\n\nThe npm package `@babel\/core` has 10 XLM waiting on Bumptip/);
+  assert.match(readMessage(section), /^Hello,\n\nThe npm package `@babel\/core` has at least 10 XLM waiting on Bumptip/);
   assert.equal(within(section).getByRole("link").getAttribute("href"), ISSUES);
   fireEvent.click(within(section).getByRole("button", { name: "Copy message" }));
   await within(section).findByText("Copied");

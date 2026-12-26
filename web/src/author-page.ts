@@ -1,9 +1,15 @@
 import { isRecord } from "../../cli/src/core/json.ts";
 
-/** Sites where a project has a public page. Any other host could be made to look like one of them. */
-const HOSTS = new Set(["github.com", "gitlab.com", "bitbucket.org", "codeberg.org"]);
-/** An owner and a project at least, without anything that needs escaping. */
-const PROJECT_PATH = /^(?:\/[\w.~-]+){2,}\/?$/;
+/** An owner and a project, then its issues or nothing: any other page could be a file to download. */
+const PROJECT = /^(?:\/[\w.~-]+){2}(?:\/issues)?$/;
+/** The paths of a project on each known site. Any other host could be made to look like one of them. */
+const PROJECT_PATHS = new Map([
+  ["github.com", PROJECT],
+  ["bitbucket.org", PROJECT],
+  ["codeberg.org", PROJECT],
+  // Groups can hold groups. `/-/` starts the pages of a project.
+  ["gitlab.com", /^(?:\/(?!-\/)[\w.~-]+){2,}?(?:(?:\/-)?\/issues)?$/],
+]);
 
 /**
  * Finds where the author of a package can be written to: its issues, else its
@@ -24,8 +30,9 @@ function readProjectLink(field: unknown): string | null {
   const address = link.replace(/^git\+(?=https:)/, "");
   if (!URL.canParse(address)) return null;
   const { protocol, username, password, host, pathname } = new URL(address);
-  if (protocol !== "https:" || username || password || !HOSTS.has(host)) return null;
-  if (!PROJECT_PATH.test(pathname)) return null;
+  if (protocol !== "https:" || username || password) return null;
+  const path = pathname.replace(/(?:\.git)?\/?$/, "");
+  if (!PROJECT_PATHS.get(host)?.test(path)) return null;
   // Written again from what was checked: the search and the fragment are left out.
-  return `https://${host}${pathname.replace(/(?:\.git)?\/?$/, "")}`;
+  return `https://${host}${path}`;
 }

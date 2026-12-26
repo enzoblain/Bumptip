@@ -18,6 +18,8 @@ test("the issues come first, then the repository, in each form that npm gives", 
     findAuthorPage({ bugs: { url: "http://github.com/a/b" }, repository: "https://gitlab.com/group/team/project" }),
     "https://gitlab.com/group/team/project",
   );
+  const issues = "https://gitlab.com/group/team/project/-/issues";
+  assert.equal(findAuthorPage({ bugs: issues }), issues);
 });
 
 test("a link that is not a project's public page is not shown", () => {
@@ -37,6 +39,9 @@ test("a link that is not a project's public page is not shown", () => {
     "https://192.0.2.1/a/b",
     "https://github.com/a/%E2%80%AEb",
     "https://github.com/a",
+    "https://github.com/a/b/releases/download/v1/x.exe",
+    "https://github.com/a/b/wiki",
+    "https://gitlab.com/a/b/-/releases/v1/downloads/x.exe",
     "github:a/b",
     "a/b",
     "",

@@ -71,7 +71,8 @@ export function PackagePage({ mode, name }: { mode: Mode; name: string }) {
             history={history}
             recording={recording}
           />
-          {!testData && published.data && !claim && waiting.length > 0 && (
+          {/* An author who published a claim knows already: the message waits for npm's answer. */}
+          {!testData && published.data && !claim && publishedClaim.data === null && waiting.length > 0 && (
             <TellAuthor
               name={name}
               amounts={waiting.map(({ amount, token }) => formatAmount(amount, token))}

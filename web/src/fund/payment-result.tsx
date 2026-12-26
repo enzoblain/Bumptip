@@ -37,7 +37,8 @@ export function PaymentDone({
       {showsMessage && (
         <TellAuthor
           name={packages[0]!}
-          amounts={[total]}
+          // Others may have paid it before: this page did not read the total.
+          amounts={[`at least ${total}`]}
           authorPage={findAuthorPage(packages[0]!)}
           deployment={deployment}
         />
