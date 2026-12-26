@@ -143,4 +143,5 @@ function useSinglePress<T extends object>(act: (about: T) => Promise<void>) {
   };
 }
 
+/** What {@link usePayment} gives to the components that show the payment. */
 export type PaymentFlow = ReturnType<typeof usePayment>;

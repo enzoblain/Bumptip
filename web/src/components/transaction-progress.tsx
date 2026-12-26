@@ -1,8 +1,10 @@
 import type { Ref } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { explain, useWallet, type TransactionState } from "../hooks.ts";
+import { TRANSACTION_TIMEOUT } from "../../../cli/src/core/transactions.ts";
+import { explain, isUnderWay, useWallet, type TransactionState } from "../hooks.ts";
 import { TransactionLink } from "./links.tsx";
 import { Notice } from "./notice.tsx";
+import { inWords } from "./time.tsx";
 
 const CHECK_INTERVAL = 5000;
 
@@ -61,10 +63,10 @@ export function TransactionResult({
   done: string;
 }) {
   const panel = useRef<HTMLDivElement>(null);
-  const previous = useRef(state.status);
+  const previous = useRef(state);
   useEffect(() => {
-    const wasUnderWay = previous.current === "signing" || previous.current === "sending";
-    previous.current = state.status;
+    const wasUnderWay = isUnderWay(previous.current);
+    previous.current = state;
     // The button that was pressed is gone, and the focus with it. Not when the visitor moved on.
     if (wasUnderWay && state.status === "unconfirmed" && document.activeElement === document.body) {
       panel.current?.focus();
@@ -113,7 +115,8 @@ function Unconfirmed({
     <Notice tone="warning" title="Sent, but not confirmed yet" panel={panel}>
       <p>
         The transaction may have passed. Do not send it again: this page asks testnet every few
-        seconds, and it is settled one way or the other within 3 minutes.
+        seconds, and it is settled one way or the other within{" "}
+        {inWords(TRANSACTION_TIMEOUT)}.
       </p>
       <p>
         Transaction <TransactionLink hash={hash}><code>{hash}</code></TransactionLink>

@@ -53,6 +53,21 @@ test("paying one package does not change the draft", async () => {
   assert.equal(value(AMOUNT), "12.5");
 });
 
+test("a stored value that is not a draft leaves an empty form that works", async () => {
+  const draft = { text: TEXT, amount: "12.5", symbol: "USDC" };
+  for (const stored of [42, [], { ...draft, text: 1 }, { ...draft, amount: null }, { text: TEXT, amount: "1" }]) {
+    sessionStorage.setItem("bumptip:draft", JSON.stringify(stored));
+    openFundPage();
+    assert.equal(value(FILE), "", JSON.stringify(stored));
+    await listPackages(TEXT);
+    assert.equal(value("Token"), "XLM");
+    cleanup();
+  }
+  sessionStorage.setItem("bumptip:draft", JSON.stringify(draft));
+  openFundPage();
+  assert.equal(value(FILE), TEXT);
+});
+
 test("a draft that cannot be read, or a blocked storage, leaves an empty form that works", async (t) => {
   sessionStorage.setItem("bumptip:draft", "{");
   openFundPage();

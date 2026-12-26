@@ -1,34 +1,22 @@
 /** What reaches the contract: a wrong method or two swapped arguments would send money elsewhere, or nowhere. */
 import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
-import { Address, scValToNative, TransactionBuilder, xdr } from "@stellar/stellar-sdk/base";
+import { scValToNative, xdr } from "@stellar/stellar-sdk/base";
 import {
   ACCOUNT,
   eventPage,
   HEALTH,
+  readCall,
   READY,
   simulated,
   startStellarServer,
 } from "../../test/stellar-server.ts";
-import { NETWORK, TEST_DEPLOYMENT, TOKENS } from "./deployments.ts";
+import { TEST_DEPLOYMENT, TOKENS } from "./deployments.ts";
 import { Escrow } from "./escrow.ts";
 import { UnconfirmedError } from "./user-error.ts";
 
 const { contractId } = TEST_DEPLOYMENT;
 const TOKEN = TOKENS[1]!.contractId;
-
-/** Reads the call that a transaction makes. */
-function readCall(envelope: string) {
-  const [operation] = TransactionBuilder.fromXDR(envelope, NETWORK.passphrase).operations;
-  assert.ok(operation?.type === "invokeHostFunction");
-  assert.ok(operation.func.type === "hostFunctionTypeInvokeContract");
-  const { contractAddress, functionName, args } = operation.func.invokeContract;
-  return {
-    contract: Address.fromScAddress(contractAddress).toString(),
-    method: functionName.toString(),
-    args: args.map((argument) => scValToNative(argument) as unknown),
-  };
-}
 
 /** Returns the calls that were signed and sent. The server never tells their result. */
 async function sentBy(t: TestContext, send: (escrow: Escrow, signer: Parameters<Escrow["fund"]>[0]) => Promise<unknown>) {

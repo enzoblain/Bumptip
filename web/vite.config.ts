@@ -1,15 +1,17 @@
 import { defineConfig } from "vite";
-import deployments from "../contracts/deployments.json" with { type: "json" };
+import { friendbotUrl, NETWORK } from "../cli/src/core/deployments.ts";
+import { NPM_REGISTRY } from "../cli/src/core/registry.ts";
 
 // The page handles files and registry answers nobody vouches for, and
 // sometimes a throwaway key: it may only talk to these servers. Left out of the
 // dev server, which needs inline styles.
+const SERVERS = [NPM_REGISTRY.url, friendbotUrl(""), NETWORK.rpcUrl].map((url) => new URL(url).origin);
 const CONTENT_SECURITY_POLICY = [
   "default-src 'none'",
   "script-src 'self'",
   "style-src 'self'",
   "img-src 'self' data:",
-  `connect-src https://registry.npmjs.org https://friendbot.stellar.org ${deployments.network.rpcUrl}`,
+  `connect-src ${SERVERS.join(" ")}`,
   "base-uri 'none'",
   "form-action 'none'",
 ].join("; ");

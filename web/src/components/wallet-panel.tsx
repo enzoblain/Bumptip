@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { explain, useWallet } from "../hooks.ts";
+import { LatestRequest } from "../review.ts";
 import { connectVarial, createThrowaway, type Wallet } from "../wallet.ts";
 import { FullAddress, shortAddress } from "./links.tsx";
 import { Notice } from "./notice.tsx";
@@ -111,29 +112,28 @@ function AccountChoices({
   const [pending, setPending] = useState<Wallet["kind"] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  /** The latest request: the answer to any other one, given up or left behind, is dropped. */
-  const latest = useRef(0);
+  const requests = useRef(new LatestRequest()).current;
   const createButton = useRef<HTMLButtonElement>(null);
-  useEffect(() => () => void latest.current++, []);
+  useEffect(() => () => requests.cancel(), []);
 
   const connect = async (kind: Wallet["kind"]) => {
     // Varial can replace an account that is slow to come, not the other way round.
     if (pending === "varial" || pending === kind) return;
-    const request = ++latest.current;
+    const isLatest = requests.start();
     setPending(kind);
     setError(null);
     try {
       const wallet = await (kind === "varial" ? connectVarial() : createAccount());
-      if (request === latest.current) onConnect(wallet);
+      if (isLatest()) onConnect(wallet);
     } catch (failure) {
-      if (request === latest.current) setError(explain(failure));
+      if (isLatest()) setError(explain(failure));
     } finally {
-      if (request === latest.current) setPending(null);
+      if (isLatest()) setPending(null);
     }
   };
 
   const giveUp = () => {
-    latest.current++;
+    requests.cancel();
     setPending(null);
     // The button that was pressed goes away.
     createButton.current?.focus();

@@ -4,6 +4,7 @@ import { mapLimited } from "../concurrency.ts";
 import type { Mode } from "../mode.ts";
 import type { Dependencies, Skipped, SkipReason } from "../package-json.ts";
 import { selectPackages, type Availability } from "../payment.ts";
+import { LatestRequest } from "../review.ts";
 
 /** Enough to fill a payment, without asking npm about thousands of names. */
 export const MAX_CHECKED = 300;
@@ -20,7 +21,7 @@ export function usePackageList({ isPublic }: Pick<Mode, "isPublic">) {
   const [availability, setAvailability] = useState<ReadonlyMap<string, Availability>>(new Map());
   const [checking, setChecking] = useState(false);
   const [leftOut, setLeftOut] = useState<ReadonlySet<string>>(new Set());
-  const latestRun = useRef(0);
+  const requests = useRef(new LatestRequest()).current;
 
   const selection = useMemo(
     () => selectPackages(dependencies?.names ?? [], availability, leftOut),
@@ -37,14 +38,14 @@ export function usePackageList({ isPublic }: Pick<Mode, "isPublic">) {
    * @returns false if another list replaced this one meanwhile.
    */
   const check = async (found: Dependencies, known = new Map<string, Availability>()) => {
-    const run = ++latestRun.current;
+    const isLatest = requests.start();
     setDependencies(found);
     setAvailability(known);
     setChecking(true);
     const answers = new Map(known);
     const names = found.names.slice(0, MAX_CHECKED).filter((name) => !answers.has(name));
     await mapLimited(names, NPM_REQUESTS, async (name) => {
-      if (run !== latestRun.current) return;
+      if (!isLatest()) return;
       let answer: Availability;
       try {
         answer = (await retry(() => isPublic(name), [1000])) ? "public" : "not-public";
@@ -52,9 +53,9 @@ export function usePackageList({ isPublic }: Pick<Mode, "isPublic">) {
         answer = "unchecked";
       }
       answers.set(name, answer);
-      if (run === latestRun.current) setAvailability(new Map(answers));
+      if (isLatest()) setAvailability(new Map(answers));
     });
-    if (run !== latestRun.current) return false;
+    if (!isLatest()) return false;
     setChecking(false);
     return true;
   };
@@ -93,11 +94,12 @@ export function usePackageList({ isPublic }: Pick<Mode, "isPublic">) {
     },
     /** Drops the list, to choose another file. */
     close() {
-      latestRun.current++;
+      requests.cancel();
       setChecking(false);
       setDependencies(null);
     },
   };
 }
 
+/** What {@link usePackageList} gives to the components that show the list. */
 export type PackageList = ReturnType<typeof usePackageList>;

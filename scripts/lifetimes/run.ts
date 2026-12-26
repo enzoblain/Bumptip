@@ -7,6 +7,7 @@
  * `--extend` sends transactions, signed as the CLI does (docs/cli.md). Any
  * account can extend an entry: it only pays the fee.
  */
+import { parseArgs } from "node:util";
 import { Operation, SorobanDataBuilder, xdr } from "@stellar/stellar-sdk/base";
 import {
   NPM_DEPLOYMENT,
@@ -116,11 +117,21 @@ async function extend(
   }
 }
 
+/** Tells whether to extend. A misspelled option stops the script: it would only show the dates, as if all was done. */
+function readOptions(): boolean {
+  try {
+    return parseArgs({ options: { extend: { type: "boolean", default: false } } }).values.extend;
+  } catch {
+    throw new UserError("The only option is `--extend`. Usage: npm run lifetimes [-- --extend]");
+  }
+}
+
 await runScript(async (rpcUrl, sent) => {
+  const isExtending = readOptions();
   const testnet = new Testnet(rpcUrl);
   const [entries, maximum] = await Promise.all([listEntries(testnet), readMaximum(testnet)]);
   let lifetimes = await readLifetimes(testnet, entries);
-  if (process.argv.includes("--extend")) {
+  if (isExtending) {
     const short = lifetimes.filter(({ left }) => left < maximum - SLACK).map(({ entry }) => entry);
     if (short.length === 0) console.log("Everything already has the longest lifetime: nothing to extend.");
     else await extend(testnet, short, maximum, sent);

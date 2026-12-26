@@ -1,0 +1,135 @@
+/** `npm run lifetimes` as a whole: `--extend` sends transactions, and nothing else may. */
+import assert from "node:assert/strict";
+import { test, type TestContext } from "node:test";
+import { Address, Contract, TransactionBuilder, xdr } from "@stellar/stellar-sdk/base";
+import { toHex } from "../../cli/src/core/bytes.ts";
+import { NETWORK, NPM_DEPLOYMENT, SIGNATURE_CHECK, TEST_DEPLOYMENT } from "../../cli/src/core/deployments.ts";
+import {
+  ACCOUNT_ENTRY,
+  ended,
+  eventPage,
+  HEALTH,
+  NOT_FOUND,
+  READY,
+  startStellarServer,
+} from "../../cli/test/stellar-server.ts";
+import { runAgainst } from "../test/run-script.ts";
+
+/** In ledgers, as on testnet. */
+const MAXIMUM = 3_110_400;
+const base64 = (contractId: string) => new Contract(contractId).getFootprint().toXDR("base64");
+const SHORT = base64(SIGNATURE_CHECK.contractId);
+
+/** The instance of a contract, which names its code. */
+function instanceOf(contractId: string): string {
+  const instance = new xdr.ScContractInstance({
+    executable: xdr.ContractExecutable.contractExecutableWasm(new Uint8Array(32).fill(7)),
+    storage: null,
+  });
+  return xdr.LedgerEntryData.contractData(
+    new xdr.ContractDataEntry({
+      ext: xdr.ExtensionPoint.v0(),
+      contract: new Address(contractId).toScAddress(),
+      key: xdr.ScVal.scvLedgerKeyContractInstance(),
+      durability: xdr.ContractDataDurability.persistent,
+      val: xdr.ScVal.scvContractInstance(instance),
+    }),
+  ).toXDR("base64");
+}
+
+/**
+ * Starts a testnet where only the signature check needs an extension, unless
+ * `left` says otherwise, and runs the script on it.
+ *
+ * @param passes - whether the network accepts the extension.
+ */
+async function run(t: TestContext, args: string[], { left = 1000, passes = true } = {}) {
+  const instances = new Map(
+    [NPM_DEPLOYMENT, TEST_DEPLOYMENT, SIGNATURE_CHECK].map(({ contractId }) => [base64(contractId), instanceOf(contractId)]),
+  );
+  const archival = xdr.LedgerEntryData.configSetting(
+    xdr.ConfigSettingEntry.configSettingStateArchival(
+      new xdr.StateArchivalSettings({
+        maxEntryTtl: MAXIMUM,
+        minTemporaryTtl: 1,
+        minPersistentTtl: 1,
+        persistentRentRateDenominator: 1n,
+        tempRentRateDenominator: 1n,
+        maxEntriesToArchive: 1,
+        liveSorobanStateSizeWindowSampleSize: 1,
+        liveSorobanStateSizeWindowSamplePeriod: 1,
+        evictionScanSize: 1,
+        startingEvictionScanLevel: 1,
+      }),
+    ),
+  ).toXDR("base64");
+  const extended: string[][] = [];
+  const results = new Map<string, object>();
+  const server = await startStellarServer(t, {
+    ...READY,
+    getHealth: HEALTH,
+    getEvents: () => eventPage(100, []),
+    getLedgerEntries: ({ keys }: { keys: string[] }) => ({
+      latestLedger: 1,
+      entries: keys.map((key) => {
+        const { type } = xdr.LedgerKey.fromXDR(key, "base64");
+        return {
+          ...ACCOUNT_ENTRY,
+          key,
+          xdr: instances.get(key) ?? (type === "configSetting" ? archival : ACCOUNT_ENTRY.xdr),
+          liveUntilLedgerSeq: 1 + (key === SHORT ? left : MAXIMUM - 1),
+        };
+      }),
+    }),
+    simulateTransaction: ({ transaction }: { transaction: string }) => {
+      const envelope = xdr.TransactionEnvelope.fromXDR(transaction, "base64");
+      assert.ok(envelope.type === "envelopeTypeTx" && envelope.v1.tx.ext.type === "sorobanData");
+      extended.push(envelope.v1.tx.ext.sorobanData.resources.footprint.readOnly.map((key) => key.toXDR("base64")));
+      return READY["simulateTransaction"];
+    },
+    sendTransaction: ({ transaction }: { transaction: string }) => {
+      const hash = toHex(TransactionBuilder.fromXDR(transaction, NETWORK.passphrase).hash());
+      results.set(hash, ended(transaction, passes ? xdr.ScVal.scvVoid() : null));
+      return { status: "PENDING", hash };
+    },
+    getTransaction: ({ hash }: { hash: string }) => results.get(hash) ?? NOT_FOUND,
+  });
+  return { ...(await runAgainst(server.url, "lifetimes/run.ts", args)), ...server, extended, hashes: [...results.keys()] };
+}
+
+test("shows the dates and sends nothing without --extend", async (t) => {
+  const { code, output, asked, sent } = await run(t, []);
+  assert.equal(code, 0, output);
+  assert.match(output, /signature check: instance +\d{4}-\d\d-\d\d, in 0 days/);
+  assert.match(output, /npm escrow: instance +\d{4}-\d\d-\d\d, in 179 days/);
+  assert.deepEqual(sent, []);
+  assert.ok(!asked.includes("simulateTransaction"));
+});
+
+test("extends only what needs it", async (t) => {
+  const { code, output, sent, extended, hashes } = await run(t, ["--extend"]);
+  assert.equal(code, 0, output);
+  assert.equal(sent.length, 1);
+  assert.deepEqual(extended, [[SHORT]]);
+  assert.match(output, new RegExp(`Extended 1 entries: .*${hashes[0]}`));
+
+  const full = await run(t, ["--extend"], { left: MAXIMUM - 1000 });
+  assert.equal(full.code, 0, full.output);
+  assert.match(full.output, /nothing to extend/);
+  assert.deepEqual(full.sent, []);
+});
+
+test("exits with 1 and names the transaction when an extension fails", async (t) => {
+  const { code, output, hashes } = await run(t, ["--extend"], { passes: false });
+  assert.equal(code, 1, output);
+  assert.match(output, new RegExp(`Stopped: The extension failed: .*${hashes[0]}`));
+});
+
+test("refuses an option it does not know, before any request", async (t) => {
+  for (const args of [["--extends"], ["extend"], ["--extend=no"]]) {
+    const { code, output, asked } = await run(t, args);
+    assert.equal(code, 1, output);
+    assert.match(output, /The only option is `--extend`/);
+    assert.deepEqual(asked, []);
+  }
+});

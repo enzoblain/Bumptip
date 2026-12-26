@@ -142,7 +142,7 @@ npm's current key is in [`contracts/npm-signature.json`](../contracts/npm-signat
 | Money waiting | package hash, token | persistent |
 | Deposit | package hash, token, payer | persistent |
 
-Each call that writes an entry extends it to the longest lifetime the network allows, about 180 days. Funding a package also extends its claim, and every call except the read-only ones extends the contract itself.
+Each call that writes an entry extends it to the longest lifetime the network allows, about 180 days, unless it already has that to within a day. Funding or releasing a package also extends its claim; a refund does not. Every call that succeeds, except the read-only ones, extends the contract itself: its instance and its code.
 
 The balance of the escrow in a token belongs to the token contract, which keeps Stellar assets' balances for about 30 days after they change. `npm run lifetimes -- --extend` extends it with the rest: see [testnet.md](testnet.md#until-when-the-contracts-last).
 

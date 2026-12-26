@@ -147,7 +147,7 @@ npm run build                          # build the contract
 npm test                               # CLI, scripts, web app and contract tests
 ```
 
-`npm run build:web` writes the static site to `web/dist`. Each push to `main` publishes it on GitHub Pages ([`pages.yml`](.github/workflows/pages.yml)). [docs/cli.md](docs/cli.md) shows how to claim a package's money and how to rehearse a claim with test data.
+`npm run build:web` writes the static site to `web/dist`. Each push to `main` that passes CI publishes it on GitHub Pages ([`pages.yml`](.github/workflows/pages.yml)). [docs/cli.md](docs/cli.md) shows how to claim a package's money and how to rehearse a claim with test data.
 
 ## Project structure
 

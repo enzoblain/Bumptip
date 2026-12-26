@@ -12,7 +12,7 @@ Last updated: 2026-12-26. All times are Europe/Paris (UTC+1). Days are targets: 
 ## Milestones
 | When | Milestone |
 |------|-----------|
-| Dec 25 | T1: riskiest assumption tested, go or no-go |
+| Once the owner has published | Riskiest assumption tested, go or no-go: does npm accept and sign a claim? Planned for Dec 25, postponed |
 | Dec 28 | End-to-end demo on testnet |
 | Dec 29, 09:00 | Crunch start |
 | Dec 29, 20:30 | Merge freeze |
@@ -21,17 +21,17 @@ Last updated: 2026-12-26. All times are Europe/Paris (UTC+1). Days are targets: 
 ## Shared groundwork (blocks everything else)
 | # | Task | When | Depends on | Branch | Files | Done when | Status |
 |---|------|------|------------|--------|-------|-----------|--------|
-| T1 | Repository skeleton, CI, npm test package ready to publish and signature fetch script (hard) | Dec 25 | — | `feat/skeleton` | /, scripts/ | CI is green; `scripts/npm-spike` builds the test package and, once the user has published it, fetches and checks its registry signature. The go/no-go result is written in docs/npm-spike.md | 🔄 built; go/no-go waits for the npm publication |
+| T1 | Repository skeleton, CI, npm test package ready to publish and signature fetch script (hard) | Dec 25 | — | `feat/skeleton` | /, scripts/ | CI is green; `scripts/npm-spike` builds the test package and, once the user has published it, fetches and checks its registry signature. The go/no-go result is written in docs/npm-spike.md | ✅ PR 3. The check of a signature is now `bumptip verify` (T3), and the package was replaced in T13. **Still open**: the publication by the owner, which gives the go/no-go: [npm-spike.md](npm-spike.md) |
 
 ## Track A — build · enzoblain, single account
-Features, each merged into `main` when finished: `feature/claim` (T2, T3); `feature/app` (T4, T5). T1 and T6 to T13 go straight to `main`.
+Features, each merged into `main` when finished: `feature/claim` (T2, T3); `feature/app` (T4, T5). T1 and T6 to T14 go straight to `main`.
 
 | # | Task | When | Depends on | Branch | Files | Done when | Status |
 |---|------|------|------------|--------|-------|-----------|--------|
 | T2 | Escrow contract: fund, claim, delay, release, refund, npm key rotation (hard) | Dec 26 | T1 | `feat/claim-escrow` | soroban/ | Unit tests cover a real npm signature, wrong name, altered address, replayed and older sequence, high-S signature, competing claim, expiry refund, scoped names | ✅ PR 4; interface in [contract.md](contract.md) |
-| T3 | CLI `bumptip claim` and `bumptip verify` | Dec 27 | T2 | `feat/claim-cli` | cli/ | Claims the published test package on testnet from a clean clone | ✅ PR 5, merged with PR 6. **The planned check is still open**: the npm publication is postponed, so no real claim has run. Done instead: `verify` on real npm versions, and a full claim on testnet with test data and a fake key. To replay the real one: steps 3 to 6 of [npm-spike.md](npm-spike.md). Reference in [cli.md](cli.md) |
+| T3 | CLI `bumptip claim` and `bumptip verify` | Dec 27 | T2 | `feat/claim-cli` | cli/ | Claims the published test package on testnet from a clean clone | ✅ PR 5, merged with PR 6. **Still open**: a claim of the published package, which waits for the publication (T1). Done instead: `verify` on real npm versions, and a full claim on testnet with test data and a fake key. The real one: steps 3 to 6 of [npm-spike.md](npm-spike.md). Reference in [cli.md](cli.md) |
 | T4 | **UI** Web app: fund from package.json, package status, claim timeline | Dec 27 | T2 | `feat/app-web` | web/ | A visitor funds a package.json on testnet with Freighter and follows a claim; unknown and private packages are skipped with a reason; UI skills from docs/agents/ui.md applied, ux-audit clean | ✅ PR 7, on `main` with PR 9. **Still open**: the real extension (Varial, formerly Freighter) was not exercised, only a stub that answers in its place: try it by hand before the submission. Checked on testnet: a payment, a claim with test data, a refund and a release |
-| T5 | Testnet deployment and one-command end-to-end demo (hard) | Dec 28 | T3, T4 | `feat/app-e2e` | scripts/, docs/, web/, .github/ | `npm run demo` replays funding, claim and three refusals on testnet and prints transaction links | ✅ PR 8, on `main` with PR 9. Demo, lifetimes (contracts kept until 2027-06-23) and recorded example: [testnet.md](testnet.md). Site live on GitHub Pages: <https://enzoblain.github.io/Bumptip/>. **Still open**: the npm publication (T1) and the real wallet extension (T4) |
+| T5 | Testnet deployment and one-command end-to-end demo (hard) | Dec 28 | T3, T4 | `feat/app-e2e` | scripts/, docs/, web/, .github/ | `npm run demo` replays funding, claim and three refusals on testnet and prints transaction links | ✅ PR 8, on `main` with PR 9. Demo, lifetimes (contracts kept until 2027-06-23) and recorded example: [testnet.md](testnet.md). Site live on GitHub Pages: <https://enzoblain.github.io/Bumptip/>. What the demo cannot show is open in T1 (npm) and T4 (wallet extension) |
 
 ## Assembly and submission
 | # | Task | When | Depends on | Branch | Files | Done when | Status |
@@ -44,6 +44,7 @@ Features, each merged into `main` when finished: `feature/claim` (T2, T3); `feat
 | T11 | Guarantees that no test covered, duplicated testnet code, dependency audit in CI, public vectors for the cryptography written by hand | Dec 26 | T10 | `fix/cli-guarantees` | cli/, scripts/, web/src/wallet.ts, soroban/, .github/, docs/ | Each new test fails when the code it covers is broken; one connection and one friendbot function for the CLI, the scripts and the web app; the `audit` job blocks a merge, with two exceptions explained in [audit.toml](../soroban/.cargo/audit.toml); the Wasm keeps the deployed hash | ✅ PR 19 |
 | T12 | **UI** Payment hook split by job, and tests for what broke unnoticed: a second press during the signature, the sample, dropped files, the draft, the copy button, the site's security policy | Dec 26 | T11 | `refactor/web-payment-hooks` | web/, scripts/demo/, soroban/src/npm.rs (a comment), docs/ | Tests written before the split pass after it, and fail when the code they cover is broken; a payment stored by the version already online is still followed; the Wasm keeps the deployed hash | ✅ PR 20 |
 | T13 | npm package with real code, `bumptip-claim-version`, and its claim, ready for the owner to publish | Dec 26 | T12 | `feat/npm-test-package` | scripts/npm-spike/, cli/src/core/claim-version.ts, docs/ | Both versions build, install in an empty folder and pass `npm publish --dry-run`; the claim comes from the code that authors use; [npm-spike.md](npm-spike.md) gives each command, its expected result and what npm's own documents say | ✅ PR 21. **Still open**: the publication, by the owner (T1) |
+| T14 | Second pass on small defects: unchecked stored draft, the same logic or constant written twice, a site published before `ci` ended, examples of another product in the agent rules, scripts without tests | Dec 26 | T13 | `fix/second-pass` | web/, scripts/, cli/test/, soroban/src/storage.rs (comments), .github/, docs/ | Each new test fails when the code it covers is broken; the site is published only once `ci` passed on the same commit; the Wasm keeps the deployed hash and `npm run spike:build` its output | ✅ PR 22. A linter waits on the branch `ci/lint` for the owner's approval |
 
 ## Crunch mode (from Dec 29, 09:00)
 - Only demo-path fixes on `hotfix/...` branches; merge freeze at 20:30; submission at 21:00.

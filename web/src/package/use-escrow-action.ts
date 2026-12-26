@@ -63,5 +63,3 @@ export function useEscrowAction(escrow: Escrow, pending: PendingTransactions, on
     about: isAboutSent ? sent : null,
   };
 }
-
-export type EscrowAction = ReturnType<typeof useEscrowAction>;
