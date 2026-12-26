@@ -12,8 +12,9 @@
 
 // The Wasm must stay the one on testnet (`wasmHash` in
 // `contracts/deployments.json`). The compiler orders its output by symbol name,
-// module path included, so renaming or splitting a module can change the hash:
-// compare it after `npm run build`.
+// module path included, so renaming or splitting a module can change the hash.
+// So can another Rust version than the one pinned in `rust-toolchain.toml`.
+// CI compares the hash of its build with `wasmHash`, not with testnet itself.
 mod contract_interface;
 mod escrow;
 mod limits;

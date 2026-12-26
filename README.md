@@ -97,7 +97,7 @@ Network: Stellar **testnet** (`Test SDF Network ; September 2015`). Recorded in 
 | Escrow for test data: [`CABQ6BHEOGPIJZXLWDWC3AXHXBESAMHJB375REUT62PCIYWNZXEBT5KR`](https://stellar.expert/explorer/testnet/contract/CABQ6BHEOGPIJZXLWDWC3AXHXBESAMHJB375REUT62PCIYWNZXEBT5KR) ([deployment](https://stellar.expert/explorer/testnet/tx/0f761f5fbaafc60956f8916131c7f618c1c3de494c324131b4075c78e3ec15e9)) | a fake key | 1 minute / 5 minutes |
 | Signature check, holds no money ([source](https://github.com/enzoblain/Bumptip/blob/962be9bdfc9c53b458492ae8cba4d4935774cede/soroban/src/lib.rs)): [`CAQJKLUPBB4PMKMALARDLO4EX2FXLNYTL4PIHLL7L7HA7IQW6PT256YQ`](https://stellar.expert/explorer/testnet/contract/CAQJKLUPBB4PMKMALARDLO4EX2FXLNYTL4PIHLL7L7HA7IQW6PT256YQ) | | |
 
-The signature check is a build of commit 962be9b (hash `36d36d5d…14c2`). Both escrows run the code of this repository: `npm run build` (stellar CLI 28.1.0, Rust 1.97.1) gives the Wasm hash `f93170b5…1c49` recorded in [`deployments.json`](contracts/deployments.json), and `stellar contract fetch --network testnet --id <contract>` returns a file with that SHA-256 (checked on 2026-12-25). The contracts are [kept by testnet until 2027-06-23](docs/testnet.md#until-when-the-contracts-last), unless testnet is reset.
+The signature check is a build of commit 962be9b (hash `36d36d5d…14c2`). Both escrows run the code of this repository: `npm run build` (stellar CLI 28.1.0, and Rust 1.97.1, pinned in [`rust-toolchain.toml`](soroban/rust-toolchain.toml)) gives the Wasm hash `f93170b5…1c49` recorded in [`deployments.json`](contracts/deployments.json), on macOS (arm64) and on Linux (x86-64), where [CI](.github/workflows/ci.yml) checks it. Another Rust version gives another hash. CI does not read testnet; `stellar contract fetch --network testnet --id <contract>` returned a file with that SHA-256 on 2026-12-26. The contracts are [kept by testnet until 2027-06-23](docs/testnet.md#until-when-the-contracts-last), unless testnet is reset.
 
 ## What is simulated, and what has not been tried
 
@@ -134,7 +134,7 @@ We found no other project that verifies an npm registry signature in a smart con
 
 ## Getting started
 
-Prerequisites: Node.js 22.18 or later. To build or test the contract: Rust (stable) with the `wasm32v1-none` target, and the [stellar CLI](https://developers.stellar.org/docs/tools/cli) 28.1.
+Prerequisites: Node.js 22.18 or later. To build or test the contract: Rust 1.97.1 with the `wasm32v1-none` target (with [rustup](https://rustup.rs), `rustup toolchain install` in `soroban/` installs both), and the [stellar CLI](https://developers.stellar.org/docs/tools/cli) 28.1.
 
 ```bash
 npm ci

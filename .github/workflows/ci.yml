@@ -171,6 +171,16 @@ jobs:
       - run: cargo clippy --all-targets --locked -- -D warnings
       - run: cargo test --locked
       - run: stellar contract build --locked
+      # The README says that this source is the code of the contracts in use.
+      - name: Check the build gives the deployed code
+        run: |
+          built=$(sha256sum target/wasm32v1-none/release/bumptip_escrow.wasm | cut -d ' ' -f 1)
+          deployed=$(jq -er .wasmHash ../contracts/deployments.json)
+          if [ "$built" != "$deployed" ]; then
+            echo "::error file=contracts/deployments.json::The contract builds to $built, but the deployed one is $deployed. Undo what changed the build, the Rust version or a dependency included."
+            exit 1
+          fi
+          echo "$built, as deployed"
 
   cli:
     needs: changes
