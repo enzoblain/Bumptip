@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { explainEscrowError } from "./escrow-errors.ts";
 
-const CONTRACT = readFileSync(new URL("../../../soroban/src/lib.rs", import.meta.url), "utf8");
+const CONTRACT = readFileSync(new URL("../../../soroban/src/contract_interface.rs", import.meta.url), "utf8");
 
 test("explains every error of the contract", () => {
   const codes = [...CONTRACT.matchAll(/^ {4}\w+ = (88\d\d),$/gm)].map(([, code]) => code);

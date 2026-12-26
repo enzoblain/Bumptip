@@ -11,7 +11,7 @@ Bumptip only works if the public npm registry accepts a version such as `0.0.0-s
 | Does the npm client accept the version format? | Yes | `npm run spike:build` ends with `npm publish --dry-run` |
 | Can the registry signature of a real package be checked off chain? | Yes | `npx --no bumptip verify express@5.3.0` |
 | Does a Soroban contract accept that signature on testnet? | Yes | [transaction](https://stellar.expert/explorer/testnet/tx/2e2c1d1919504f6a5f71f24ab62abd619baed02185b1dbf1683b7346bda3c671), contract `CAQJKLUPBB4PMKMALARDLO4EX2FXLNYTL4PIHLL7L7HA7IQW6PT256YQ` |
-| Does it refuse the same signature over altered text? | Yes | Simulation fails with `Error(Crypto, InvalidInput)`; unit tests in [`soroban/src/test.rs`](../soroban/src/test.rs) |
+| Does it refuse the same signature over altered text? | Yes | Simulation fails with `Error(Crypto, InvalidInput)`; unit tests in [`signatures.rs`](../soroban/src/test/signatures.rs) |
 | Does the npm registry accept the version format? | **Pending** | Needs the publication below |
 | Does it sign that version? | **Pending** | Needs the publication below |
 

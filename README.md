@@ -29,15 +29,15 @@ It needs Node 22.18 or later and a network connection: no key, account, Rust or 
 | Claim | Data | Proof |
 |---|---|---|
 | A Soroban contract accepts npm's real P-256 signature, on `express@5.3.0` (on a separate contract without money, with the same host function as the escrow) | Real | [transaction](https://stellar.expert/explorer/testnet/tx/759f6793a32e0499a086f95d07829ac04fb598cceaea861c53bb8ad838ceab3a), [that contract's source](https://github.com/enzoblain/Bumptip/blob/962be9bdfc9c53b458492ae8cba4d4935774cede/soroban/src/lib.rs), [`npm.rs`](soroban/src/npm.rs) in the escrow |
-| One transaction pays four packages from the live app | Real names, play money | [transaction](https://stellar.expert/explorer/testnet/tx/5ef969058bfcfd81df083af04749bad83fe8240905a12a721dbf292f5308fae5), [`fund`](soroban/src/lib.rs) |
+| One transaction pays four packages from the live app | Real names, play money | [transaction](https://stellar.expert/explorer/testnet/tx/5ef969058bfcfd81df083af04749bad83fe8240905a12a721dbf292f5308fae5), [`fund`](soroban/src/escrow.rs) |
 | A claim records the author's address | Test data | [transaction](https://stellar.expert/explorer/testnet/tx/3a78538ceb60284ccc30e92342174b10e9d16f69b37e2369f676728318098337) |
 | After the delay the money reaches an address that had no account before | Test data | [transaction](https://stellar.expert/explorer/testnet/tx/407801d10a9820da600386a4649ff9019be47f84c021118684291f4b3281fe31), [the check](scripts/demo/run.ts) |
 | A claimed address receives testnet USDC | Test data | [transaction](https://stellar.expert/explorer/testnet/tx/8796294421aff4727e23f37a75a9eb7c7a286a0513bdbf6b12c5274c47ce2f9d) |
 | Refused: the address in the version was replaced | Test data | [failed transaction](https://stellar.expert/explorer/testnet/tx/16822f3de44d929da47f15d814afcae6e3d299e7855f5ed4ccf2462bf6cc8ede) |
 | Refused: the signature is for another package | Test data | [failed transaction](https://stellar.expert/explorer/testnet/tx/1e3826a8a9f508f5b2e83bb7838e5e09193bb99c2460dc5ccdb638f4940637d3) |
 | Refused: the same claim sent again | Test data | [failed transaction](https://stellar.expert/explorer/testnet/tx/8e0584ba2af03ed92e86bcca49d57488851ceb35fc40c6fcc7baba5c96a94c2e) |
-| A payer takes back money paid to a package nobody claimed, after the refund period (5 minutes on the test contract) | Test data | [payment](https://stellar.expert/explorer/testnet/tx/d424a2f167f6dc45ae43be45916003b75f48f1bcfe56b225518285f26a463e9d), [refund](https://stellar.expert/explorer/testnet/tx/b66af87be297485c7a22529712c3ed71ce3b103abb2d28c5ee48043db5046921), [`refund`](soroban/src/lib.rs) |
-| The contract's rules are unit tested, with a real npm signature among the cases | Both | [`test.rs`](soroban/src/test.rs), run by [CI](.github/workflows/ci.yml) |
+| A payer takes back money paid to a package nobody claimed, after the refund period (5 minutes on the test contract) | Test data | [payment](https://stellar.expert/explorer/testnet/tx/d424a2f167f6dc45ae43be45916003b75f48f1bcfe56b225518285f26a463e9d), [refund](https://stellar.expert/explorer/testnet/tx/b66af87be297485c7a22529712c3ed71ce3b103abb2d28c5ee48043db5046921), [`refund`](soroban/src/escrow.rs) |
+| The contract's rules are unit tested, with a real npm signature among the cases | Both | [contract tests](soroban/src/test), run by [CI](.github/workflows/ci.yml) |
 | The web app and the CLI check signatures with the same code | | [`signature.ts`](cli/src/core/signature.ts) |
 
 A refused transaction shows as "Failed" in the explorer, without the reason. The reason is in the Stellar server's logs, kept about 7 days: the failed transactions above stay, and `npm run demo` makes fresh ones with their reasons ([how refusals are proven](docs/testnet.md#how-refusals-are-proven)).
@@ -82,7 +82,7 @@ Bumptip runs no server of its own. The [web app](web/src/app.tsx) is a static si
 
 ## Built with Stellar
 
-- **Soroban**: the [escrow contract](soroban/src/lib.rs) holds the money and verifies the npm registry's signature with the host function `secp256r1_verify` ([`npm.rs`](soroban/src/npm.rs)).
+- **Soroban**: the [escrow contract](soroban/src/escrow.rs) holds the money and verifies the npm registry's signature with the host function `secp256r1_verify` ([`npm.rs`](soroban/src/npm.rs)).
 - **Stellar asset contracts**: payments go through the token interface. The app offers XLM and testnet USDC ([`deployments.json`](contracts/deployments.json)).
 - **Stellar SDK**: [`escrow.ts`](cli/src/core/escrow.ts) prepares the calls and [`transactions.ts`](cli/src/core/transactions.ts) sends and follows them, for both the CLI and the web app.
 - **Varial**, the wallet formerly called Freighter: [`wallet.ts`](web/src/wallet.ts). The app can also create a throwaway testnet account.
@@ -97,7 +97,7 @@ Network: Stellar **testnet** (`Test SDF Network ; September 2015`). Recorded in 
 | Escrow for test data: [`CABQ6BHEOGPIJZXLWDWC3AXHXBESAMHJB375REUT62PCIYWNZXEBT5KR`](https://stellar.expert/explorer/testnet/contract/CABQ6BHEOGPIJZXLWDWC3AXHXBESAMHJB375REUT62PCIYWNZXEBT5KR) ([deployment](https://stellar.expert/explorer/testnet/tx/0f761f5fbaafc60956f8916131c7f618c1c3de494c324131b4075c78e3ec15e9)) | a fake key | 1 minute / 5 minutes |
 | Signature check, holds no money ([source](https://github.com/enzoblain/Bumptip/blob/962be9bdfc9c53b458492ae8cba4d4935774cede/soroban/src/lib.rs)): [`CAQJKLUPBB4PMKMALARDLO4EX2FXLNYTL4PIHLL7L7HA7IQW6PT256YQ`](https://stellar.expert/explorer/testnet/contract/CAQJKLUPBB4PMKMALARDLO4EX2FXLNYTL4PIHLL7L7HA7IQW6PT256YQ) | | |
 
-The signature check is a build of commit 962be9b (hash `36d36d5d…14c2`). Both escrows run the code of this repository: `npm run build` (stellar CLI 28.1.0, Rust 1.97.1) gives the Wasm hash `f93170b5…1c49` recorded in [`deployments.json`](contracts/deployments.json), and `stellar contract fetch --network testnet --id <contract>` returns a file with that SHA-256 (checked on 2026-12-25). The contracts are [kept by testnet until 2027-06-23](docs/testnet.md#until-when-the-contracts-last), unless testnet is reset.
+The signature check is a build of commit 962be9b (hash `36d36d5d…14c2`). Both escrows run the code of this repository: `npm run build` (stellar CLI 28.1.0, and Rust 1.97.1, pinned in [`rust-toolchain.toml`](soroban/rust-toolchain.toml)) gives the Wasm hash `f93170b5…1c49` recorded in [`deployments.json`](contracts/deployments.json), on macOS (arm64) and on Linux (x86-64), where [CI](.github/workflows/ci.yml) checks it. Another Rust version gives another hash. CI does not read testnet; `stellar contract fetch --network testnet --id <contract>` returned a file with that SHA-256 on 2026-12-26. The contracts are [kept by testnet until 2027-06-23](docs/testnet.md#until-when-the-contracts-last), unless testnet is reset.
 
 ## What is simulated, and what has not been tried
 
@@ -116,6 +116,7 @@ The signature check is a build of commit 962be9b (hash `36d36d5d…14c2`). Both 
 - **A token's issuer can freeze or claw back** what the contract holds in that token.
 - **An address that cannot receive a token** (no USDC trustline, for example) blocks its release until fixed.
 - **One payment covers 35 packages at most**, a network limit.
+- **Two browser tabs can act at the same instant.** If both sign the same refund or release, both can send it: the contract refuses the second, which costs a network fee at most. Payments are guarded by a browser lock and a note of the payment under way, which need HTTPS and access to site data. Without HTTPS there is no lock: two tabs that pay at the same instant could send the same payment twice. If the browser blocks site data there is neither: a second tab, or the same one after a reload, does not know about a payment whose result is still awaited and could send it again.
 - **Past activity is short-lived**: Stellar servers keep events for a few days. Current balances and claims are read from the contract.
 
 [docs/contract.md](docs/contract.md#who-is-trusted) gives the details.
@@ -133,7 +134,7 @@ We found no other project that verifies an npm registry signature in a smart con
 
 ## Getting started
 
-Prerequisites: Node.js 22.18 or later. To build or test the contract: Rust (stable) with the `wasm32v1-none` target, and the [stellar CLI](https://developers.stellar.org/docs/tools/cli) 28.1.
+Prerequisites: Node.js 22.18 or later. To build or test the contract: Rust 1.97.1 with the `wasm32v1-none` target (with [rustup](https://rustup.rs), `rustup toolchain install` in `soroban/` installs both), and the [stellar CLI](https://developers.stellar.org/docs/tools/cli) 28.1.
 
 ```bash
 npm ci

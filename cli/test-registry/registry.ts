@@ -12,7 +12,7 @@ import type { Registry } from "../src/core/registry.ts";
 import { signedMessage } from "../src/core/signature.ts";
 import { UserError } from "../src/core/user-error.ts";
 
-/** Same label as `fake_registry_key` in soroban/src/test.rs. */
+/** Same label as `fake_registry_key` in soroban/src/test/setup.rs. */
 const FAKE_KEY_LABEL = "bumptip fake npm registry key";
 const FILE = join(import.meta.dirname, "dist", "registry.json");
 // `.invalid` never resolves: these addresses cannot reach a real server.

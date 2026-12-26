@@ -39,7 +39,7 @@ It runs on testnet: a real npm signature accepted by a contract, then, with test
 | Working product | Live app, one-command demo, transactions including refused ones (https://github.com/enzoblain/Bumptip/blob/main/README.md#proof) |
 | Innovation | npm's own signature, checked on chain, as the proof of who gets paid (https://github.com/enzoblain/Bumptip/blob/main/soroban/src/npm.rs) |
 | Market fit | Pay up to 35 packages of a package.json in one transaction, before their authors sign up (https://github.com/enzoblain/Bumptip/blob/main/README.md#the-problem, https://github.com/enzoblain/Bumptip/blob/main/README.md#similar-projects) |
-| Code quality | Contract tests (https://github.com/enzoblain/Bumptip/blob/main/soroban/src/test.rs), CI (https://github.com/enzoblain/Bumptip/blob/main/.github/workflows/ci.yml), contract reference (https://github.com/enzoblain/Bumptip/blob/main/docs/contract.md) |
+| Code quality | Contract tests (https://github.com/enzoblain/Bumptip/tree/main/soroban/src/test), CI (https://github.com/enzoblain/Bumptip/blob/main/.github/workflows/ci.yml), contract reference (https://github.com/enzoblain/Bumptip/blob/main/docs/contract.md) |
 
 ## Contracts and transactions (Stellar testnet)
 

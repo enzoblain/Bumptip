@@ -1,6 +1,6 @@
 # Escrow contract
 
-Reference for the callers of [`soroban/`](../soroban/src/lib.rs): the CLI and the web app. The contract keeps money under the name of an npm package until the package's author claims it.
+Reference for the callers of [`soroban/`](../soroban/src/escrow.rs): the CLI and the web app. The contract keeps money under the name of an npm package until the package's author claims it.
 
 ## Life of a payment
 
