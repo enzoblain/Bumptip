@@ -1,4 +1,6 @@
 /** Opens the page of a package, and says what its tests share. */
+import { afterEach } from "node:test";
+import { cleanup } from "@testing-library/preact";
 import { XLM } from "../../cli/src/core/deployments.ts";
 import { UnconfirmedError } from "../../cli/src/core/user-error.ts";
 import { PackagePage } from "../src/package-page.tsx";
@@ -25,14 +27,18 @@ export const LOST = new UnconfirmedError("The connection dropped.", HASH, SIGNED
 /** The page must not need a press on "Refresh", only the time that passes: longer than its clock's step. */
 export const SOON = { timeout: 4000 };
 
-/** Opens the page of `express`, which 5 XLM wait for unless `replaced` says otherwise. */
+/** Opens the page of a package, `express` by default, which 5 XLM wait for unless `replaced` says otherwise. */
 export function openPackagePage(
   replaced: Partial<EscrowStub> = {},
-  { wallet = stubWallet(), ...mode }: Partial<Mode> & { wallet?: Wallet | null } = {},
+  {
+    wallet = stubWallet(),
+    name = "express",
+    ...mode
+  }: Partial<Mode> & { wallet?: Wallet | null; name?: string } = {},
 ) {
   const openedAt = performance.now();
   const escrow = stubEscrow({ balance: inXlm(AMOUNT, 0n), ...replaced });
-  const page = renderPage(<PackagePage mode={stubMode(escrow, mode)} name="express" />, wallet);
+  const page = renderPage(<PackagePage mode={stubMode(escrow, mode)} name={name} />, wallet);
   return {
     ...page,
     /** How long the page has been open, in milliseconds: it asked for the network's time at once. */
@@ -48,3 +54,8 @@ function inXlm<T>(answer: T, other: T) {
 /** What the contract says of an account that paid 5 XLM. */
 export const paidAt = (fundedAt: number): EscrowStub["getDeposit"] => async (_payer, name, token) =>
   inXlm({ amount: AMOUNT, fundedAt }, null)(name, token);
+
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+});

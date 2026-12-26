@@ -1,7 +1,7 @@
 import "../../test/dom.ts";
 import assert from "node:assert/strict";
-import { afterEach, test } from "node:test";
-import { cleanup, fireEvent, screen, waitForElementToBeRemoved, within } from "@testing-library/preact";
+import { test } from "node:test";
+import { fireEvent, screen, within } from "@testing-library/preact";
 import { XLM } from "../../../cli/src/core/deployments.ts";
 import { UserError } from "../../../cli/src/core/user-error.ts";
 import { AMOUNT, LOST, openPackagePage, RIPE_CLAIM, SOON } from "../../test/package-page.tsx";
@@ -23,8 +23,6 @@ const getClaim = async () => RIPE_CLAIM;
 /** What waits for the package: 5 XLM, until `isSent`. */
 const balanceUntil = (isSent: () => boolean): EscrowStub["balance"] => async (_name, token) =>
   token === XLM.contractId && !isSent() ? AMOUNT : 0n;
-
-afterEach(cleanup);
 
 test("the money goes to the claimed address, once", async () => {
   const asked: unknown[] = [];
@@ -93,13 +91,14 @@ test("a release whose answer was lost is followed to its result, not called a fa
   });
   fireEvent.click(await screen.findByRole("button", SEND));
   await screen.findByText("Sent, but not confirmed yet");
+  assert.ok(!screen.queryByRole("button", SEND));
   assert.ok(!screen.queryByRole("alert"));
   assert.ok(!screen.queryByText(SENT));
   outcome.resolve("passed");
   await screen.findByText(SENT);
 });
 
-test("a release that passed while the page was reloaded is not offered again", async () => {
+test("a release that passed while the page was reloaded says so, and is not offered again", async () => {
   let isSent = false;
   const answer = deferred<{ hash: string; value: bigint }>();
   const replaced: Partial<EscrowStub> = {
@@ -109,6 +108,7 @@ test("a release that passed while the page was reloaded is not offered again", a
       signer.beforeSend?.(SIGNED);
       return answer.promise;
     },
+    findOutcome: async () => "passed",
   };
   const page = openPackagePage(replaced);
   fireEvent.click(await screen.findByRole("button", SEND));
@@ -118,7 +118,8 @@ test("a release that passed while the page was reloaded is not offered again", a
 
   openPackagePage(replaced);
   await screen.findByText(/^Nothing waits for this package now/);
-  assert.ok(!screen.queryByRole("heading", { name: "Send the money to the claimed address" }));
+  await screen.findByText(SENT);
+  assert.ok(!screen.queryByRole("button", SEND));
   answer.resolve({ hash: HASH, value: AMOUNT });
 });
 
@@ -166,31 +167,4 @@ test("the button says that a release is under way, from the signature to the ans
   answer.resolve({ hash: HASH, value: AMOUNT });
   await screen.findByText(SENT);
   assert.equal(isBusy(), "false");
-});
-
-// Only payments are remembered between tabs: the contract is what stops a second release.
-test("a second tab still offers a release that passed in the first, and shows that the contract refuses it", async () => {
-  let releases = 0;
-  const replaced: Partial<EscrowStub> = {
-    getClaim,
-    balance: balanceUntil(() => releases > 0),
-    release: async () => {
-      if (releases > 0) throw new UserError("Nothing waits for this package in this token.");
-      releases++;
-      return { hash: HASH, value: AMOUNT };
-    },
-  };
-  const [first, second] = [openPackagePage(replaced), openPackagePage(replaced)].map(({ container }) =>
-    within(container as HTMLElement),
-  );
-  const stale = await second!.findByRole("button", SEND);
-  fireEvent.click(await first!.findByRole("button", SEND));
-  await first!.findByText(SENT);
-
-  fireEvent.click(stale);
-  assert.match((await second!.findByRole("alert")).textContent!, /Nothing waits for this package/);
-  assert.ok(!second!.queryByText(SENT));
-  assert.equal(releases, 1);
-  fireEvent.click(second!.getByRole("button", { name: "Refresh" }));
-  await waitForElementToBeRemoved(() => second!.queryByRole("button", SEND));
 });

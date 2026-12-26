@@ -81,7 +81,8 @@ export function usePayment(
   }, [wallet]);
   useEffect(() => {
     // Not before: a page that closed meanwhile showed nothing, and the next one must.
-    if (paid && (state.status === "done" || state.status === "failed")) payments.settle(paid.hash);
+    // Only the one the result is about: another payment may have been stored since.
+    if ((state.status === "done" || state.status === "failed") && state.hash) payments.settle(state.hash);
   }, [state]);
 
   const readForm = () => {

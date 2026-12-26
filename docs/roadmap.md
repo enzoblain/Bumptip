@@ -24,7 +24,7 @@ Last updated: 2026-12-26. All times are Europe/Paris (UTC+1). Days are targets: 
 | T1 | Repository skeleton, CI, npm test package ready to publish and signature fetch script (hard) | Dec 25 | — | `feat/skeleton` | /, scripts/ | CI is green; `scripts/npm-spike` builds the test package and, once the user has published it, fetches and checks its registry signature. The go/no-go result is written in docs/npm-spike.md | 🔄 built; go/no-go waits for the npm publication |
 
 ## Track A — build · enzoblain, single account
-Features, each merged into `main` when finished: `feature/claim` (T2, T3); `feature/app` (T4, T5). T1, T6, T7 and T8 go straight to `main`.
+Features, each merged into `main` when finished: `feature/claim` (T2, T3); `feature/app` (T4, T5). T1 and T6 to T9 go straight to `main`.
 
 | # | Task | When | Depends on | Branch | Files | Done when | Status |
 |---|------|------|------------|--------|-------|-----------|--------|
@@ -39,6 +39,7 @@ Features, each merged into `main` when finished: `feature/claim` (T2, T3); `feat
 | T6 | README, limits, evidence table, live link | Dec 28 | T5 | `docs/submission` | README.md, docs/ | Every claim in the README links to a file or a transaction; a clean clone runs with one command; a final `vectorlab-ux-skills:ux-audit` of every screen has no open finding | ✅ PR 10: README, [submission.md](submission.md), live site checked. **Still open**: the DoraHacks submission and the optional video |
 | T7 | **UI** Split the payment page and cover it with component tests; refund button that appears by itself; review leftovers | Dec 25 | T6 | `refactor/web-fund-page` | web/, scripts/npm-spike/, README.md, docs/ | Component tests written before the split pass after it; refund and release buttons appear without "Refresh"; `npm run spike:build` works before and after the publication | ✅ PR 11 |
 | T8 | **UI** Quality round: small files and tests for every important screen of the web app. The CLI part is PR 15 | Dec 26 | T7 | `refactor/web-split` | web/, docs/ | No file of `web/` over the limits of [hygiene.md](agents/hygiene.md); same built CSS and same page content as before; component tests for the find, package and pay pages, refunds, releases, the header and the wallet panel | ✅ PR 16 |
+| T9 | **UI** A refund or release whose result is not known is no longer offered again: it is followed after a reload and in other tabs, as payments are | Dec 26 | T8 | `fix/unconfirmed-escrow-actions` | web/, docs/ | What is followed has tests that fail without the fix; other tests guard that other packages, tokens and accounts are not blocked; a late answer about an older transaction, payments included, never erases a newer one; the page works without browser storage | ✅ PR 17 |
 
 ## Crunch mode (from Dec 29, 09:00)
 - Only demo-path fixes on `hotfix/...` branches; merge freeze at 20:30; submission at 21:00.
