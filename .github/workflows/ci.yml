@@ -100,6 +100,43 @@ jobs:
           done < <(git --icase-pathspecs ls-files -z -- '*.ts' '*.tsx' '*.mts' '*.cts' '*.js' '*.jsx' '*.mjs' '*.cjs' '*.html' '*.css' '*.rs' '*.sh' '.githooks/*')
           exit "$failed"
 
+  # Known vulnerabilities in the dependencies. Runs on every pull request, even
+  # if no dependency changed: an advisory can be published at any time, and then
+  # turns this job red without any change here. docs/agents/hygiene.md says what
+  # to do. Do not disable the job, or let it fail without blocking: an advisory
+  # that does not matter is ignored by its ID, with the reason, in
+  # soroban/.cargo/audit.toml.
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CARGO_AUDIT_VERSION: 0.23.0
+      # SHA-256 of the x86_64-unknown-linux-musl archive, as GitHub gave it when
+      # the version was pinned. Update both values together.
+      CARGO_AUDIT_SHA256: 4f01c74ed84b2dffd0b1d37012a62cdf2a92c96e25bdf8eec7fcc0d4d3eb7811
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install cargo-audit
+        run: |
+          name="cargo-audit-x86_64-unknown-linux-musl-v${CARGO_AUDIT_VERSION}"
+          cd "$RUNNER_TEMP"
+          curl -sSfLO "https://github.com/rustsec/rustsec/releases/download/cargo-audit/v${CARGO_AUDIT_VERSION}/$name.tgz"
+          echo "$CARGO_AUDIT_SHA256  $name.tgz" | sha256sum --check --strict
+          tar -xzf "$name.tgz" --strip-components=1 "$name/cargo-audit"
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - name: Audit the npm dependencies
+        run: npm audit
+      # Reported even when the first audit fails: both may need a fix.
+      - name: Audit the Rust dependencies
+        if: success() || failure()
+        working-directory: soroban
+        run: cargo-audit audit
+
   # Decides which component jobs run.
   changes:
     runs-on: ubuntu-latest
@@ -246,7 +283,7 @@ jobs:
   # cancelled; skipped jobs (unchanged components, pr-title on push) pass.
   ci:
     if: always()
-    needs: [pr-title, secrets, file-size, changes, soroban, cli, scripts, web]  # add every component job
+    needs: [pr-title, secrets, file-size, audit, changes, soroban, cli, scripts, web]  # add every component job
     runs-on: ubuntu-latest
     steps:
       - name: Check every job passed or was skipped

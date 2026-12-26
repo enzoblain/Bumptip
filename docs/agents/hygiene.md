@@ -16,7 +16,16 @@ Read when your task adds files, dependencies or folders, and before opening a pu
 - **Test behavior, not source text.** A test that compares exact CSS or code strings proves nothing.
 - **No duplicated logic.** Look for an existing helper before writing one; the second copy becomes a shared function.
 - **No hand-written cryptography** when a maintained library or a platform function does it. If there is no choice, say so in the README limits and test it with official vectors.
-- **Dependencies are current**: the audit command of each package manager reports no known vulnerability, in every folder that has a lockfile (`npm audit` at the root, `cargo audit` in `soroban/`).
+- **Dependencies are current**: the audit command of each package manager reports no known vulnerability, in every folder that has a lockfile (`npm audit` at the root, `cargo audit` in `soroban/`). The `audit` CI job runs both on every pull request. Two Rust advisories are ignored, because nothing they affect is in the contract: [`soroban/.cargo/audit.toml`](../../soroban/.cargo/audit.toml) gives the reasons.
+
+### When a new advisory turns `audit` red
+
+It can happen without any change here, even on the last day. The deployed contract and the live site stay as they are: only merges are blocked. Never disable the job or make it optional.
+
+1. Read the advisory, and find what brings the package in: `npm ls <package>`, or `cargo tree -i <crate>` in `soroban/`.
+2. If a patched version exists, take it, in its own pull request: `npm audit fix` without `--force`, an entry in `overrides` of the root `package.json`, or `cargo update -p <crate>`. The `soroban` job checks that the contract still builds to the deployed code. If it does not, undo the update.
+3. If none exists and what we run or ship is not affected, ignore this one advisory, with the reason next to its ID. For Rust, in `soroban/.cargo/audit.toml`. npm has no such list: ask the user before adding an exception for that ID to the job.
+4. If what we ship is affected, or if time is short, tell the user at once: they decide between fixing, removing the dependency and submitting as it is. In the merge freeze, nothing is merged for this unless they ask for it.
 
 ## Comments
 
