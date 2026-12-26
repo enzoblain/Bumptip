@@ -6,16 +6,16 @@ Run it from a clone, after `npm ci`. The `--no` option makes npx use this copy o
 
 | Command | What it does | Signs a transaction |
 |---|---|---|
-| `npx --no bumptip verify <package[@version]>` | Checks the npm signature, the file and the claim of a version. Without a version: the latest claim, or `latest` if there is none | no |
-| `npx --no bumptip claim <package> --to <G...>` | Prepares the claim version in a temporary folder and shows the command that publishes it. Always a new, larger number, even if a published claim already pays this address | no |
-| `npx --no bumptip claim <package[@version]>` | Checks the published claim, submits it and shows the delay. If the contract already has it, only shows its state | yes |
+| `npx --no bumptip verify <package[@version]>` | Checks the npm signature, the file and the claim of a version. Says whether the contract accepts the claim's number now. Without a version: the largest claim it accepts, else the one that stands, or `latest` if there is no claim | no |
+| `npx --no bumptip claim <package> --to <G...>` | Prepares the claim version in a temporary folder and shows the command that publishes it. Always a new number, even if a published claim already pays this address | no |
+| `npx --no bumptip claim <package[@version]>` | Checks the published claim, submits it and shows the delay. If the contract already has it, only shows its state. Without a version, refuses to choose between claims that pay different addresses, and lists them | yes |
 | `npx --no bumptip release <package>` | Sends the waiting money to the author once the delay is over, or shows the time left. Looks for XLM and USDC only | yes |
 
 `npx --no -- bumptip --help` shows the help. Without this `--`, npx shows its own.
 
 Put `--` before a package name that starts with a dash: `npx --no bumptip verify -- --hiljson`.
 
-It exits with 0 when the command did what was asked, 1 when a check failed or the delay is not over, 2 when an argument is missing or malformed. A version that is authentic but not a claim exits with 0.
+It exits with 0 when the command did what was asked, 1 when a check failed or the delay is not over, 2 when an argument is missing or malformed. A version that is authentic exits with 0, even if it is not a claim or if the contract refuses its number for now.
 
 ## The account that signs
 
@@ -28,10 +28,14 @@ Any funded testnet account can submit a claim or release money: it only pays the
 
 ## Claim the money of your package
 
-1. `npx --no bumptip claim <package> --to <your address>` picks a number above every one already used, and writes a package that holds only a `package.json` and a README.
+1. `npx --no bumptip claim <package> --to <your address>` picks the number, and writes a package that holds only a `package.json` and a README.
 2. Check that folder, then run the command it shows: `npm publish <folder> --tag stellar`. Your own files and your `latest` tag do not change.
-3. `npx --no bumptip claim <package>` submits it.
+3. Run the second command it shows, `npx --no bumptip claim <package>@<version>`, to submit it.
 4. After the delay, anyone runs `npx --no bumptip release <package>`.
+
+The contract accepts a number at most [100 above the standing claim](contract.md#claim-numbers), and at most 100 for a first claim. Step 1 ignores published numbers beyond that. Within it, it takes one that nobody used and that no version on npm can replace at once; if there is none, it takes the largest and says which version threatens it.
+
+`npx --no bumptip claim <package>` also works while every claim that counts pays the same address. As soon as two addresses compete, the standing claim's included, it sends nothing and lists them with the command for each: the largest number can be a thief's. A version out of reach is refused before anything is sent. If someone else claimed your package, see [take a claim back](contract.md#take-a-claim-back).
 
 **Not tested yet:** whether the npm registry accepts and signs such a version. See [npm-spike.md](npm-spike.md).
 
@@ -56,7 +60,7 @@ stellar contract invoke --network testnet --source "$STELLAR_IDENTITY" --send=ye
 # The author claims
 npx --no bumptip claim bumptip-example --to <address> --test-data
 npm run test-registry -- <folder shown by the previous command>
-npx --no bumptip claim bumptip-example --test-data
+npx --no bumptip claim bumptip-example@<version shown by the first command> --test-data
 
 # A minute later
 npx --no bumptip release bumptip-example --test-data
@@ -82,6 +86,7 @@ The 1-day claim delay is a testnet value, chosen so that a real claim can be fol
 | Module | Role |
 |---|---|
 | `claim-version.ts` | writes and reads claim versions. Imports nothing: it is also the code of the [npm package](npm-spike.md#the-package) to publish |
+| `claim-rule.ts` | tells which numbers the contract accepts, for the CLI and the web app |
 | `registry.ts`, `signature.ts` | read npm; check signatures and convert them for the contract |
 | `escrow.ts` | calls the contract, with any signer |
 | `contract-values.ts`, `escrow-errors.ts` | write what the contract takes and read what it returns; explain its refusals |

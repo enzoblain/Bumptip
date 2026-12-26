@@ -1,4 +1,11 @@
 import {
+  chooseNumber,
+  describeAccepted,
+  findRivals,
+  pickClaim,
+  placeNumber,
+} from "../core/claim-rule.ts";
+import {
   CLAIM_TAG,
   formatClaimVersion,
   looksLikeClaim,
@@ -12,11 +19,11 @@ import type { Context } from "./context.ts";
 
 /**
  * Writes the next claim of a package to a folder and explains how to publish
- * it. Its number is above every one already used, on npm or in the contract.
+ * it. Its number is one that nobody used on npm and that the contract accepts.
  *
  * @param standing - the claim the contract has now.
  * @param address - the account the claim pays.
- * @throws UserError if no larger number is left.
+ * @throws UserError if every number the contract accepts is used.
  */
 export async function prepareClaim(
   { mode, escrow, print }: Context,
@@ -25,28 +32,42 @@ export async function prepareClaim(
   address: string,
 ): Promise<void> {
   const { name, distTags } = found;
-  const used = found.usedVersions.map((version) => parseClaimVersion(version)?.sequence ?? 0);
-  const sequence = Math.max(0, standing?.sequence ?? 0, ...used) + 1;
-  if (!Number.isSafeInteger(sequence)) {
+  const claims = listClaims(found);
+  const used = found.usedVersions.flatMap((version) => parseClaimVersion(version) ?? []);
+  const sequence = chooseNumber(used, standing, address);
+  const accepted = pickClaim(claims, standing);
+  const published =
+    accepted && placeNumber(accepted.sequence, standing) === "accepted" ? accepted : null;
+  if (sequence === null) {
     throw new UserError(
-      `${name} already has a claim with the largest possible number: no other claim can replace it.`,
+      `Every number that the contract accepts for ${name}, ${describeAccepted(standing)}, is already used on npm. ${
+        published
+          ? `Submit the largest one, which moves the limit up, then run this command again at once: \`${mode.command("claim", `${name}@${published.version}`)}\`. Until your own claim replaces it, it pays ${published.address}.`
+          : "None of these versions is on npm any more, so no claim can be prepared."
+      }`,
     );
   }
+  const version = formatClaimVersion({ sequence, address });
   const folder = await writeClaimFolder(name, { sequence, address }, mode.warning !== null);
 
   print(`Claim ${sequence} of ${name} is ready. Nothing was published.`);
   print("");
-  print(`  Version  ${formatClaimVersion({ sequence, address })}`);
+  print(`  Version  ${version}`);
   print(`  Pays     ${address}`);
   print(`  Files    ${folder}`);
   print("");
-  const [latest] = listClaims(found);
-  if (latest?.address === address && latest.sequence > (standing?.sequence ?? -1)) {
+  if (published?.address === address) {
     print(
-      `Claim ${latest.sequence} is already published and pays the same address. Try to submit it first: \`${mode.command("claim", `${name}@${latest.version}`)}\``,
+      `Claim ${published.sequence} is already published and pays the same address. Try to submit it first: \`${mode.command("claim", `${name}@${published.version}`)}\``,
     );
   }
   if (standing) print(`It will replace claim ${standing.sequence}, which pays ${standing.payout}.`);
+  const [rival] = findRivals(sequence, used, address);
+  if (rival) {
+    print(
+      `Someone could then replace it with claim ${rival.sequence}, published before, which pays ${rival.address}. If that happens, run this command again before the end of the new delay.`,
+    );
+  }
   if (!(await escrow.accountExists(address))) {
     print("This account does not exist on testnet yet. Create it before the release, which could fail otherwise.");
   }
@@ -63,5 +84,5 @@ export async function prepareClaim(
   if (!mode.warning) {
     print("   We have not tested yet whether npm accepts and signs such a version.");
   }
-  print(`2. Then submit it: \`${mode.command("claim", name)}\``);
+  print(`2. Then submit it: \`${mode.command("claim", `${name}@${version}`)}\``);
 }
