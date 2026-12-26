@@ -197,8 +197,9 @@ export class Escrow {
 }
 
 /**
- * The token contract lets a payment in XLM go down to the account's reserve,
- * without counting the fee: the network would then refuse the transaction.
+ * Refuses a payment in XLM that would leave less than the fee above the
+ * account's reserve. The simulation does not count the fee, but the network
+ * takes it first: the transfer would then fail, and still cost the fee.
  */
 function requireFee({ stateChanges = [] }: Api.SimulateTransactionSuccessResponse, payments: Payment[], fee: bigint) {
   // Only the payer's account can change, and only when it pays in XLM.

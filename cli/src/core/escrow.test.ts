@@ -331,24 +331,44 @@ test("counts the network's fee for the resources in the fee of a payment", async
   assert.equal(await escrow.fundFee(ACCOUNT, TOKENS[0]!.contractId, [{ package: "express", amount: 1n }]), 100_100n);
 });
 
-/** The payer's account once it paid, as a simulation shows it. */
-function payerAfter(balance: bigint, numSubEntries: number, ext: xdr.AccountEntryExt = xdr.AccountEntryExt.v0()) {
-  const data = xdr.LedgerEntryData.fromXDR(ACCOUNT_ENTRY.xdr, "base64");
-  assert.ok(data.type === "account");
-  const account = new xdr.AccountEntry({ ...data.account, balance, numSubEntries, ext });
-  const after = new xdr.LedgerEntry({
-    lastModifiedLedgerSeq: 1,
-    data: xdr.LedgerEntryData.account(account),
-    ext: xdr.LedgerEntryExt.v0(),
-  }).toXDR("base64");
-  return [{ type: 2, key: ACCOUNT_ENTRY.key, before: after, after }];
+/** What a payment changes, as a simulation lists it: the contract's data, then the payer's account. */
+function paymentChanges(
+  paid: bigint,
+  balance: bigint,
+  numSubEntries: number,
+  ext: xdr.AccountEntryExt = xdr.AccountEntryExt.v0(),
+) {
+  const { account } = xdr.LedgerEntryData.fromXDR(ACCOUNT_ENTRY.xdr, "base64") as xdr.LedgerEntryDataAccount;
+  const entry = (data: xdr.LedgerEntryData) =>
+    new xdr.LedgerEntry({ lastModifiedLedgerSeq: 1, data, ext: xdr.LedgerEntryExt.v0() }).toXDR("base64");
+  const withBalance = (amount: bigint) =>
+    entry(xdr.LedgerEntryData.account(new xdr.AccountEntry({ ...account, balance: amount, numSubEntries, ext })));
+  const pot = {
+    contract: new Address(contractId).toScAddress(),
+    key: nativeToScVal("pot"),
+    durability: xdr.ContractDataDurability.persistent,
+  };
+  const potEntry = new xdr.ContractDataEntry({ ...pot, ext: xdr.ExtensionPoint.v0(), val: nativeToScVal(paid) });
+  return [
+    {
+      type: 1,
+      key: xdr.LedgerKey.contractData(new xdr.LedgerKeyContractData(pot)).toXDR("base64"),
+      before: null,
+      after: entry(xdr.LedgerEntryData.contractData(potEntry)),
+    },
+    { type: 2, key: ACCOUNT_ENTRY.key, before: withBalance(balance + paid), after: withBalance(balance) },
+  ];
 }
 
 test("refuses a payment in XLM that leaves too little for the fee, and says how much can be paid", async (t) => {
   const FEE = 100_100n;
   const RESERVE = 5_000_000n;
-  const pay = async (amount: bigint, ...account: Parameters<typeof payerAfter>) => {
-    const simulateTransaction = { ...simulated(xdr.ScVal.scvVoid()), stateChanges: payerAfter(...account) };
+  /** Pays `amount`, which leaves the account as described. */
+  const pay = async (...[amount, ...left]: Parameters<typeof paymentChanges>) => {
+    const simulateTransaction = {
+      ...simulated(xdr.ScVal.scvVoid()),
+      stateChanges: paymentChanges(amount, ...left),
+    };
     const { asked, escrow } = await serve(t, { ...READY, simulateTransaction });
     const payments = [{ package: "a", amount: amount - 1n }, { package: "b", amount: 1n }];
     const fee = await escrow.fundFee(ACCOUNT, TOKENS[0]!.contractId, payments).catch((error: unknown) => {
