@@ -1,13 +1,14 @@
 /** Stands in for a Stellar server, at the edge of the code that calls testnet. */
+import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import type { TestContext } from "node:test";
-import { nativeToScVal, SorobanDataBuilder, xdr } from "@stellar/stellar-sdk/base";
+import { Address, nativeToScVal, scValToNative, SorobanDataBuilder, TransactionBuilder, xdr } from "@stellar/stellar-sdk/base";
 import { NETWORK } from "../src/core/deployments.ts";
 
 /** An existing account, as testnet described it on 2026-12-25. */
 export const ACCOUNT = "GCNFCPPYG6AGS2XZTKUXC2LHQN2TV2AXGD6ZIWIK7NG7Z63SZ6Z6PXJ6";
-const ACCOUNT_ENTRY = {
+export const ACCOUNT_ENTRY = {
   key: "AAAAAAAAAACaUT34N4BpavmaqXFpZ4N1OugXMP2UWQr7Tfz7cs+z5w==",
   xdr: "AAAAAAAAAACaUT34N4BpavmaqXFpZ4N1OugXMP2UWQr7Tfz7cs+z5wAAABdUYqmcAGI2pQAAAAEAAAABAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAIAAAAAAAAAAAAAAAAAAAADAAAAAABiNwQAAAAAay50/w==",
   lastModifiedLedgerSeq: 1,
@@ -75,6 +76,19 @@ export function simulated(value: xdr.ScVal) {
     minResourceFee: "100",
     transactionData: new SorobanDataBuilder().setResourceFee(100).build().toXDR("base64"),
     results: [{ auth: [], xdr: value.toXDR("base64") }],
+  };
+}
+
+/** Reads the call that a transaction makes. */
+export function readCall(envelope: string) {
+  const [operation] = TransactionBuilder.fromXDR(envelope, NETWORK.passphrase).operations;
+  assert.ok(operation?.type === "invokeHostFunction");
+  assert.ok(operation.func.type === "hostFunctionTypeInvokeContract");
+  const { contractAddress, functionName, args } = operation.func.invokeContract;
+  return {
+    contract: Address.fromScAddress(contractAddress).toString(),
+    method: functionName.toString(),
+    args: args.map((argument) => scValToNative(argument) as unknown),
   };
 }
 
