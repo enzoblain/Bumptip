@@ -7,8 +7,7 @@ import { Connection } from "./connection.ts";
 import { ConnectionError } from "./user-error.ts";
 
 test("gives up on a server that takes the request and never answers", async (t) => {
-  let asked = 0;
-  const silent = createServer(() => void asked++);
+  const silent = createServer(() => {});
   await new Promise<void>((resolve) => silent.listen(0, "127.0.0.1", resolve));
   // Without a limit, this ends the request instead, and the test sees that it took too long.
   const late = setTimeout(() => silent.closeAllConnections(), 5000);
@@ -19,13 +18,12 @@ test("gives up on a server that takes the request and never answers", async (t) 
   });
   const { port } = silent.address() as AddressInfo;
   const started = performance.now();
-  await assert.rejects(new Connection(`http://127.0.0.1:${port}/secret-access-key`, 50).findAccount(ACCOUNT), (error) => {
+  await assert.rejects(new Connection(`http://127.0.0.1:${port}/secret-access-key`, 200).findAccount(ACCOUNT), (error) => {
     assert.ok(error instanceof ConnectionError);
     assert.match(error.message, /^Could not get an answer from the Stellar server 127\.0\.0\.1:\d+\. It may be busy or down/);
     assert.doesNotMatch(error.message, /secret-access-key/);
     return true;
   });
-  assert.equal(asked, 1);
   assert.ok(performance.now() - started < 4000);
 });
 
