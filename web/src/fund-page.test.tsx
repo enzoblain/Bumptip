@@ -9,6 +9,8 @@ import {
   heading,
   listPackages,
   openFundPage,
+  openReview,
+  PENDING,
   PENDING_KEY,
   sent,
   type,
@@ -49,6 +51,34 @@ test("a file becomes a split, a review, then a payment", async () => {
     },
   ]);
   await waitFor(() => assert.equal(localStorage.getItem(PENDING_KEY), null));
+});
+
+test("\"Pay other packages\" leads to an empty form, never back to the payment just made", async () => {
+  openFundPage();
+  await openReview();
+  fireEvent.click(button("Pay 10 XLM"));
+  await heading("10 XLM set aside for 2 packages");
+  fireEvent.click(button("Pay other packages"));
+  await heading(/^Pay the npm packages/);
+  assert.equal(screen.getByLabelText<HTMLTextAreaElement>("Your package.json").value, "");
+  assert.ok(!screen.queryByRole("button", { name: /^Pay/ }));
+  await listPackages();
+  assert.ok(button("Review payment"));
+  assert.equal(sent.length, 1);
+});
+
+test("\"Pay other packages\" shows the payment that another tab sent meanwhile", async () => {
+  openFundPage();
+  await openReview();
+  fireEvent.click(button("Pay 10 XLM"));
+  await heading("10 XLM set aside for 2 packages");
+  await waitFor(() => assert.equal(localStorage.getItem(PENDING_KEY), null));
+  const other = JSON.stringify({ ...PENDING, hash: "cd".repeat(32) });
+  localStorage.setItem(PENDING_KEY, other);
+  fireEvent.click(button("Pay other packages"));
+  await heading("Your last payment");
+  assert.ok(screen.getByText("7 XLM for left-pad."));
+  assert.equal(localStorage.getItem(PENDING_KEY), other);
 });
 
 test("a package that npm does not have, or that is left out, gets nothing", async () => {
