@@ -1,7 +1,9 @@
 import type { Ref } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { TRANSACTION_TIMEOUT } from "../../../cli/src/core/transactions.ts";
-import { explain, isUnderWay, useWallet, type TransactionState } from "../hooks.ts";
+import { explain } from "../explain.ts";
+import { isUnderWay, type TransactionState } from "../use-transaction.ts";
+import { useWallet } from "../wallet-context.ts";
 import { TransactionLink } from "./links.tsx";
 import { Notice } from "./notice.tsx";
 import { inWords } from "./time.tsx";

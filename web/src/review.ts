@@ -3,7 +3,7 @@ import type { StandingClaim } from "../../cli/src/core/contract-values.ts";
 import type { Escrow } from "../../cli/src/core/escrow.ts";
 import { formatAmount } from "../../cli/src/core/format.ts";
 import { retry } from "../../cli/src/core/retry.ts";
-import { UserError } from "../../cli/src/core/user-error.ts";
+import { InsufficientBalance, UserError } from "../../cli/src/core/user-error.ts";
 import { mapLimited } from "./concurrency.ts";
 import { splitAmount, type Split } from "./payment.ts";
 import type { Wallet } from "./wallet.ts";
@@ -40,11 +40,6 @@ export interface Review extends ClaimReading {
 }
 
 type Reader = Pick<Escrow, "tokenBalance" | "ledgerTime" | "getClaim" | "fundFee">;
-
-/** The amount asked for is more than the account has. */
-export class InsufficientBalance extends UserError {
-  override name = "InsufficientBalance";
-}
 
 /** Reads everything the visitor must know before paying. Fails rather than hide a claim. */
 export async function prepareReview(escrow: Reader, order: Order): Promise<Review> {
@@ -100,22 +95,6 @@ export function findChangedClaims(before: ClaimReading, after: ClaimReading): st
   return [...new Set([...old.keys(), ...current.keys()])].filter(
     (name) => old.get(name) !== current.get(name),
   );
-}
-
-/** Lets only the latest request answer: an older one, or one that was cancelled, is dropped. */
-export class LatestRequest {
-  #current = 0;
-
-  /** Starts a request, which replaces any other. The result tells whether it is still wanted. */
-  start(): () => boolean {
-    const request = ++this.#current;
-    return () => request === this.#current;
-  }
-
-  /** Drops the request under way, if any. */
-  cancel(): void {
-    this.#current++;
-  }
 }
 
 /** The token contract's error 13, see docs/contract.md. */

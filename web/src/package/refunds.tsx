@@ -3,15 +3,17 @@ import type { Deposit, StandingClaim } from "../../../cli/src/core/contract-valu
 import { TOKENS, type Token } from "../../../cli/src/core/deployments.ts";
 import { formatAmount } from "../../../cli/src/core/format.ts";
 import { retry } from "../../../cli/src/core/retry.ts";
-import { describeRefund } from "../claim-status.ts";
+import { describeRefund, type RefundStatus } from "../claim-status.ts";
 import { shortAddress } from "../components/links.tsx";
 import { LoadError, Skeleton } from "../components/loading.tsx";
 import { Time } from "../components/time.tsx";
 import { TransactionResult } from "../components/transaction-progress.tsx";
 import { WalletPanel } from "../components/wallet-panel.tsx";
-import { isUnderWay, useLoad, useWallet } from "../hooks.ts";
 import type { Mode } from "../mode.ts";
 import { listPendingRefunds, pendingRefund, watchPendingRefunds, type Pot } from "../pending-actions.ts";
+import { useLoad } from "../use-load.ts";
+import { isUnderWay } from "../use-transaction.ts";
+import { useWallet } from "../wallet-context.ts";
 import { useEscrowAction } from "./use-escrow-action.ts";
 import type { PackageState } from "./use-package.ts";
 
@@ -129,24 +131,7 @@ function RefundLine({
           <p>
             <strong>{formatAmount(deposit.amount, token)}</strong>, latest payment on{" "}
             <Time seconds={deposit.fundedAt} />.{" "}
-            {state.status === "unconfirmed" ? (
-              "You asked to take it back."
-            ) : refund.open ? (
-              refund.until ? (
-                <>
-                  You can take it back until <Time seconds={refund.until} />, while the claim's
-                  delay runs.
-                </>
-              ) : (
-                "You can take it back: nobody collected it in time."
-              )
-            ) : (
-              <>
-                You can take it back from <Time seconds={refund.from} />, or earlier if a new
-                claim starts a delay.
-                {claim && " Until then, anyone can send it to the claimed address."}
-              </>
-            )}
+            <RefundTerms refund={refund} asked={state.status === "unconfirmed"} claimed={claim !== null} />
           </p>
           {refund.open && state.status !== "unconfirmed" && (
             <button
@@ -170,6 +155,34 @@ function RefundLine({
         </p>
       )}
       <TransactionResult state={state} check={check} done={`The money is back in ${owner}`} />
+    </>
+  );
+}
+
+/** Says whether a payment can be taken back, and until or from when. */
+function RefundTerms({
+  refund,
+  asked,
+  claimed,
+}: {
+  refund: RefundStatus;
+  /** Whether a refund was sent and its result is not known. */
+  asked: boolean;
+  claimed: boolean;
+}) {
+  if (asked) return <>You asked to take it back.</>;
+  if (!refund.open) {
+    return (
+      <>
+        You can take it back from <Time seconds={refund.from} />, or earlier if a new claim starts a
+        delay.{claimed && " Until then, anyone can send it to the claimed address."}
+      </>
+    );
+  }
+  if (refund.until === null) return <>You can take it back: nobody collected it in time.</>;
+  return (
+    <>
+      You can take it back until <Time seconds={refund.until} />, while the claim's delay runs.
     </>
   );
 }

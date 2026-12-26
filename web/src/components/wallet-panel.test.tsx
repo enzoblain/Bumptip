@@ -7,8 +7,8 @@ import { ALICE, BOB, deferred, renderPage, settle, stubWallet } from "../../test
 import { stubTestnet } from "../../test/testnet.ts";
 import { installVarial } from "../../test/varial.ts";
 import { ConnectionError } from "../../../cli/src/core/user-error.ts";
-import { useWallet } from "../hooks.ts";
 import type { Wallet } from "../wallet.ts";
+import { useWallet } from "../wallet-context.ts";
 import { WalletPanel } from "./wallet-panel.tsx";
 
 const button = (name: string) => screen.getByRole("button", { name });

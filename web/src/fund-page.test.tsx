@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { act, fireEvent, screen, waitFor } from "@testing-library/preact";
 import { XLM } from "../../cli/src/core/deployments.ts";
-import { UserError } from "../../cli/src/core/user-error.ts";
+import { InsufficientBalance, UserError } from "../../cli/src/core/user-error.ts";
 import {
   button,
   heading,
@@ -112,6 +112,21 @@ test("the form says what stops a review", async () => {
   act(() => connect(stubWallet()));
   fireEvent.click(button("Review payment"));
   assert.match((await screen.findByRole("alert")).textContent!, /^This account has 0\.0000001 XLM\./);
+});
+
+test("an amount that leaves nothing for the fee is refused next to the amount, before any review", async () => {
+  openFundPage({
+    fundFee: async () => {
+      throw new InsufficientBalance("This account can pay 9 XLM at most.");
+    },
+  });
+  await listPackages();
+  fireEvent.click(button("Review payment"));
+  assert.equal((await screen.findByRole("alert")).textContent, "This account can pay 9 XLM at most.");
+  const amount = screen.getByLabelText("Total to share equally");
+  assert.equal(amount.getAttribute("aria-invalid"), "true");
+  assert.equal(document.activeElement, amount);
+  assert.ok(!screen.queryByRole("heading", { name: "Review your payment" }));
 });
 
 test("late npm answers do not mix with those of the next file", async () => {

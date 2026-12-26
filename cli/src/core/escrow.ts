@@ -15,9 +15,11 @@ import {
   type RawDeposit,
   type StandingClaim,
 } from "./contract-values.ts";
-import { friendbotUrl, NETWORK, TEST_DEPLOYMENT } from "./deployments.ts";
+import { friendbotUrl, NETWORK, TEST_DEPLOYMENT, XLM } from "./deployments.ts";
 import { explainEscrowError } from "./escrow-errors.ts";
+import { formatAmount } from "./format.ts";
 import { readHistory, type History } from "./history.ts";
+import { spendableXlm } from "./ledger.ts";
 import type { Signer } from "./signer.ts";
 import {
   buildTransaction,
@@ -27,7 +29,7 @@ import {
   type LateOutcome,
   type Receipt,
 } from "./transactions.ts";
-import { UserError } from "./user-error.ts";
+import { InsufficientBalance, UserError } from "./user-error.ts";
 
 /** The network refuses larger transactions once submitted: see docs/contract.md. */
 export const MAX_PAYMENTS = 35;
@@ -130,11 +132,16 @@ export class Escrow {
   /**
    * Tries a payment without sending it, and returns the most its network fee
    * can be, in stroops. Fails for the reasons that would make the payment fail.
+   *
+   * @throws InsufficientBalance if a payment in XLM would not leave enough for that fee.
    */
   async fundFee(payer: string, token: string, payments: Payment[]): Promise<bigint> {
     const call = this.#contract.call("fund", ...fundArguments(payer, token, payments));
     const draft = buildTransaction(new Account(payer, "0"), call, 0);
-    return BigInt(assembleTransaction(draft, await this.#simulate(draft)).build().fee);
+    const simulation = await this.#simulate(draft);
+    const fee = BigInt(assembleTransaction(draft, simulation).build().fee);
+    requireFee(simulation, payments, fee);
+    return fee;
   }
 
   /** Gives the signer back what they have waiting for a package in a token. */
@@ -187,4 +194,24 @@ export class Escrow {
     }
     return simulation;
   }
+}
+
+/**
+ * Refuses a payment in XLM that would leave less than the fee above the
+ * account's reserve. The simulation does not count the fee, but the network
+ * takes it first: the transfer would then fail, and still cost the fee.
+ */
+function requireFee({ stateChanges = [] }: Api.SimulateTransactionSuccessResponse, payments: Payment[], fee: bigint) {
+  // Only the payer's account can change, and only when it pays in XLM.
+  const account = stateChanges.find(({ key }) => key.type === "account")?.after?.data;
+  if (account?.type !== "account") return;
+  const left = spendableXlm(account.account);
+  if (left >= fee) return;
+  const most = payments.reduce((sum, { amount }) => sum + amount, left - fee);
+  const why = `it must also keep Stellar's reserve and pay the network fee, up to ${formatAmount(fee, XLM)}`;
+  throw new InsufficientBalance(
+    most > 0n
+      ? `This account can pay ${formatAmount(most, XLM)} at most: ${why}. Enter a smaller amount or connect another account.`
+      : `This account has too little XLM to pay anything: ${why}. Add XLM to it or connect another account.`,
+  );
 }

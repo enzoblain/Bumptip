@@ -217,6 +217,16 @@ test("a published claim that the contract would refuse is not to be submitted", 
   assert.ok(!within(await region("Claim")).queryByRole("button", { name: "Copy command" }));
 });
 
+test("a published claim that is both stale and unsigned is refused for its number, which its author can change", async () => {
+  // Without `npmKey`, the contract trusts another key. The published claim has number 3 and pays BOB.
+  openPackagePage({ getClaim: async () => ({ ...RIPE_CLAIM, sequence: 5, payout: ALICE }) }, { findClaim });
+  await screen.findByText("Another claim is published, but the contract would refuse it");
+  const claim = await region("Claim");
+  assert.ok(within(claim).getByText(/number is too small: .* from 6 to 105 now/));
+  assert.ok(!within(claim).queryByText(/signature does not match/));
+  assert.ok(!within(claim).queryByRole("button", { name: "Copy command" }));
+});
+
 /** Opens the recorded example a month later, with the claim that the contract holds then. */
 function openExample(standing: typeof RIPE_CLAIM | null) {
   const mode = stubMode(

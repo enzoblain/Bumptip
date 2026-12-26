@@ -8,9 +8,9 @@ import { Command } from "../components/command.tsx";
 import { FullAddress, TakeBackLink } from "../components/links.tsx";
 import { Notice } from "../components/notice.tsx";
 import { Time } from "../components/time.tsx";
-import type { Loaded } from "../hooks.ts";
 import type { Mode } from "../mode.ts";
 import type { Recording } from "../recorded.ts";
+import type { Loaded } from "../use-load.ts";
 import { ClaimTimeline } from "./claim-timeline.tsx";
 import type { OtherClaim } from "./use-package.ts";
 

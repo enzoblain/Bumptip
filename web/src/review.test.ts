@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { StandingClaim } from "../../cli/src/core/contract-values.ts";
-import { UserError } from "../../cli/src/core/user-error.ts";
-import { findChangedClaims, InsufficientBalance, LatestRequest, prepareReview } from "./review.ts";
+import { InsufficientBalance, UserError } from "../../cli/src/core/user-error.ts";
+import { findChangedClaims, prepareReview } from "./review.ts";
 import type { Wallet } from "./wallet.ts";
 
 const XLM = { symbol: "XLM", contractId: "C-XLM", decimals: 7 };
@@ -63,18 +63,6 @@ test("stops when the account cannot pay, or a claim cannot be read", async () =>
     tokenBalance: async () => Promise.reject(new UserError("refused", { cause })),
   });
   await assert.rejects(prepareReview(untrusted, { ...order, token: USDC }), /only has XLM/);
-});
-
-test("an older or cancelled request never answers", () => {
-  const requests = new LatestRequest();
-  const first = requests.start();
-  assert.equal(first(), true);
-  const second = requests.start();
-  assert.deepEqual([first(), second()], [false, true]);
-  requests.cancel();
-  assert.equal(second(), false);
-  assert.equal(requests.start()(), true);
-  assert.deepEqual([first(), second()], [false, false]);
 });
 
 test("sees what changed in the claims since the review", () => {

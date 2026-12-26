@@ -1,6 +1,6 @@
 import { useRef, useState } from "preact/hooks";
 import { FieldHelp } from "../components/field-help.tsx";
-import { explain } from "../hooks.ts";
+import { explain } from "../explain.ts";
 import { MAX_LENGTH, readDependencies, TOO_LARGE, type Dependencies } from "../package-json.ts";
 
 /** Lets the visitor paste, drop or choose a `package.json`. */

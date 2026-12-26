@@ -1,14 +1,8 @@
 import { useRef, useState } from "preact/hooks";
 import type { Escrow } from "../../../cli/src/core/escrow.ts";
-import { explain } from "../hooks.ts";
-import {
-  findChangedClaims,
-  LatestRequest,
-  prepareReview,
-  readClaims,
-  type Order,
-  type Review,
-} from "../review.ts";
+import { explain } from "../explain.ts";
+import { LatestRequest } from "../latest-request.ts";
+import { findChangedClaims, prepareReview, readClaims, type Order, type Review } from "../review.ts";
 
 /**
  * Loads the review of a payment, and reads its claims again before the payment

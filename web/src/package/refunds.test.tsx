@@ -1,4 +1,4 @@
-import "../../test/dom.ts";
+import { visibleText } from "../../test/dom.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { act, fireEvent, screen } from "@testing-library/preact";
@@ -60,6 +60,32 @@ test("a payment can be taken back while the delay of a claim runs", async () => 
   });
   await screen.findByRole("button", TAKE_BACK);
   assert.ok(screen.getByText(/You can take it back until/));
+});
+
+test("a payment says when it can be taken back, and what can happen until then", async () => {
+  const paid = LEDGER_TIME - 60;
+  const from = paid + refundPeriod;
+  const sentence = async (fundedAt: number, releaseAt?: number) => {
+    const page = openPackagePage({
+      getDeposit: paidAt(fundedAt),
+      getClaim: async () => (releaseAt === undefined ? null : { sequence: 1, payout: BOB, releaseAt }),
+    });
+    const text = visibleText((await screen.findByText(/latest payment on/)).closest("p")!);
+    page.unmount();
+    return text;
+  };
+  const start = `5 XLM, latest payment on <${paid}>.`;
+  const locked = `${start} You can take it back from <${from}>, or earlier if a new claim starts a delay.`;
+  assert.equal(await sentence(paid), locked);
+  assert.equal(await sentence(paid, paid - 60), `${locked} Until then, anyone can send it to the claimed address.`);
+  assert.equal(
+    await sentence(paid, LEDGER_TIME + 3600),
+    `${start} You can take it back until <${LEDGER_TIME + 3600}>, while the claim's delay runs.`,
+  );
+  assert.equal(
+    await sentence(1),
+    "5 XLM, latest payment on <1>. You can take it back: nobody collected it in time.",
+  );
 });
 
 test("a refund that was declined says so and can be asked again", async () => {

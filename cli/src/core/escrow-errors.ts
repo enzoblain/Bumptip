@@ -22,7 +22,7 @@ const ESCROW_ERRORS: Record<number, string> = {
 /** Errors of Stellar's own token contract. */
 const TOKEN_ERRORS: Record<number, string> = {
   6: "The account that must send or receive the money does not exist on this network. Create it, then try again.",
-  10: "The balance is too low. Add money to the paying account, then try again.",
+  10: "The balance is too low. If it is in XLM, Stellar also keeps a part of it as the account's reserve, usually 1 XLM or more. Pay less, or add money to the paying account, then try again.",
   11: "The token's issuer has frozen an account. Ask the issuer, or use another account.",
   13: "The account that must send or receive this token has no trustline for it. Its owner must add one, then try again.",
 };

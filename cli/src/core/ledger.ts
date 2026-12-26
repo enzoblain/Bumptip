@@ -17,6 +17,21 @@ export async function readAccount(server: Server, address: string): Promise<Acco
   return new Account(address, entry.val.account.seqNum.toString());
 }
 
+/** In stroops: what the network has an account keep for each entry it pays for. */
+const BASE_RESERVE = 5_000_000n;
+
+/**
+ * Returns the XLM that an account can spend, fees included, in stroops: not
+ * its reserve, nor what its offers may sell. Negative when it has less than those.
+ */
+export function spendableXlm({ balance, numSubEntries, ext }: xdr.AccountEntry): bigint {
+  const v1 = ext.type === "v1" ? ext.v1 : null;
+  const sponsorship = v1?.ext.type === "v2" ? v1.ext.v2 : null;
+  // An account counts for two entries. For a sponsored one, the sponsor keeps the reserve.
+  const entries = 2 + numSubEntries + (sponsorship?.numSponsoring ?? 0) - (sponsorship?.numSponsored ?? 0);
+  return balance - BigInt(entries) * BASE_RESERVE - (v1?.liabilities.selling ?? 0n);
+}
+
 /**
  * Reads when the last ledger closed, in Unix seconds: the network's own clock.
  *

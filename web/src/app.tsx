@@ -3,11 +3,11 @@ import { NETWORK } from "../../cli/src/core/deployments.ts";
 import { CompleteClaimLink, ExternalLink, shortAddress } from "./components/links.tsx";
 import { FindPage } from "./find-page.tsx";
 import { FundPage } from "./fund-page.tsx";
-import { WalletContext } from "./hooks.ts";
 import { REAL, TEST } from "./mode.ts";
 import { PackagePage } from "./package-page.tsx";
 import { formatRoute, parseRoute, type Route } from "./route.ts";
 import type { Wallet } from "./wallet.ts";
+import { WalletContext } from "./wallet-context.ts";
 
 const TITLES: Record<Route["page"], string> = {
   fund: "Pay your dependencies",

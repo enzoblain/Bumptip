@@ -3,7 +3,6 @@ import { ExternalLink } from "./components/links.tsx";
 import { LoadError } from "./components/loading.tsx";
 import { Notice } from "./components/notice.tsx";
 import { TellAuthor } from "./components/tell-author.tsx";
-import { useWallet } from "./hooks.ts";
 import type { Mode } from "./mode.ts";
 import { Activity } from "./package/activity.tsx";
 import { AuthorHelp } from "./package/author-help.tsx";
@@ -14,6 +13,7 @@ import { Release } from "./package/release.tsx";
 import { usePackage } from "./package/use-package.ts";
 import { findRecording } from "./recorded.ts";
 import { formatRoute } from "./route.ts";
+import { useWallet } from "./wallet-context.ts";
 
 /** Shows a package's money, its claim, and what the visitor can do about them. */
 export function PackagePage({ mode, name }: { mode: Mode; name: string }) {

@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
-import { Account, Address, nativeToScVal, TransactionBuilder } from "@stellar/stellar-sdk/base";
+import { Account, Address, nativeToScVal, TransactionBuilder, xdr } from "@stellar/stellar-sdk/base";
 import {
   ACCOUNT,
+  ACCOUNT_ENTRY,
   contractMap,
   DAY,
   ended,
@@ -19,7 +20,7 @@ import {
 import { NETWORK, TEST_DEPLOYMENT, TOKENS } from "./deployments.ts";
 import { Escrow } from "./escrow.ts";
 import type { SignedTransaction } from "./signer.ts";
-import { ConnectionError, UnconfirmedError, UserError } from "./user-error.ts";
+import { ConnectionError, InsufficientBalance, UnconfirmedError, UserError } from "./user-error.ts";
 
 const HASH = "a".repeat(64);
 const { contractId } = TEST_DEPLOYMENT;
@@ -116,6 +117,31 @@ test("sends the same transaction again only when the server turned it away", asy
   }
 });
 
+test("says why the network refused a transaction, and only that it can be sent again when that helps", async (t) => {
+  const { TransactionResultResult: Result } = xdr;
+  const refusal = async (result?: xdr.TransactionResultResult) => {
+    const errorResultXdr =
+      result &&
+      new xdr.TransactionResult({ feeCharged: 0n, result, ext: xdr.TransactionResultExt.v0() }).toXDR("base64");
+    const { escrow, sent } = await serve(t, {
+      ...READY,
+      sendTransaction: { status: "ERROR", hash: HASH, errorResultXdr },
+    });
+    const error: unknown = await fund(escrow, () => {}).catch((reason: unknown) => reason);
+    assert.ok(error instanceof UserError && !(error instanceof UnconfirmedError));
+    assert.equal(sent.length, 1);
+    assert.match(error.message, /^Testnet refused transaction [0-9a-f]{64} \(\w+\) and did not run it\. /);
+    assert.doesNotMatch(error.message, /in a minute/);
+    return error.message;
+  };
+  assert.match(await refusal(Result.txInsufficientBalance()), /\(txInsufficientBalance\).*enough XLM for the network fee.*Add XLM/);
+  assert.match(await refusal(Result.txBadSeq()), /\(txBadSeq\).*sent another transaction meanwhile.*latest transactions/);
+  assert.match(await refusal(Result.txTooLate()), /\(txTooLate\).*expired.*within 3 minutes/);
+  assert.match(await refusal(Result.txInsufficientFee()), /\(txInsufficientFee\).*higher fee.*Try again later/);
+  assert.match(await refusal(Result.txMalformed()), /\(txMalformed\).*may give the same answer/);
+  assert.match(await refusal(), /\(ERROR\).*may give the same answer/);
+});
+
 test("recognises a transaction that ended, even long after it expired", async (t) => {
   const envelope = new TransactionBuilder(new Account(ACCOUNT, "1"), {
     fee: "100",
@@ -146,6 +172,24 @@ test("only calls a missing transaction expired while the server would know it", 
   assert.equal(await outcome(9e15, now - 7 * DAY), "forgotten");
   assert.equal(await outcome(now - 11 * DAY, now - 7 * DAY), "forgotten");
   assert.equal(await outcome(now - 7 * DAY + 60, now - 7 * DAY), "forgotten");
+});
+
+test("leaves 5 minutes between servers before it calls a missing transaction expired", async (t) => {
+  const outcome = async (validUntil: number, keptSince: number) => {
+    const { escrow } = await serve(t, {
+      getTransaction: { ...NOT_FOUND, oldestLedgerCloseTime: String(keptSince) },
+    });
+    return escrow.findOutcome(HASH, validUntil);
+  };
+  // It can still pass in a ledger that closes at its last second.
+  assert.equal(await outcome(NOW, NOW - DAY), "unknown");
+  assert.equal(await outcome(NOW - 1, NOW - DAY), "expired");
+  // It was signed up to 180 s before its expiry, by a clock that may be 300 s ahead or behind.
+  // "expired" lets the payer pay again: a server that may have forgotten it must not say so.
+  assert.equal(await outcome(NOW - 60, NOW - 60 - 480), "expired");
+  assert.equal(await outcome(NOW - 60, NOW - 60 - 479), "forgotten");
+  assert.equal(await outcome(NOW + 480, NOW - DAY), "unknown");
+  assert.equal(await outcome(NOW + 481, NOW - DAY), "forgotten");
 });
 
 /** A server that takes a transaction, then answers this about it. */
@@ -285,6 +329,78 @@ test("counts the network's fee for the resources in the fee of a payment", async
   const { escrow } = await serve(t, READY);
   // 100,000 to be included, and 100 for the resources of the simulation.
   assert.equal(await escrow.fundFee(ACCOUNT, TOKENS[0]!.contractId, [{ package: "express", amount: 1n }]), 100_100n);
+});
+
+/** What a payment changes, as a simulation lists it: the contract's data, then the payer's account. */
+function paymentChanges(
+  paid: bigint,
+  balance: bigint,
+  numSubEntries: number,
+  ext: xdr.AccountEntryExt = xdr.AccountEntryExt.v0(),
+) {
+  const { account } = xdr.LedgerEntryData.fromXDR(ACCOUNT_ENTRY.xdr, "base64") as xdr.LedgerEntryDataAccount;
+  const entry = (data: xdr.LedgerEntryData) =>
+    new xdr.LedgerEntry({ lastModifiedLedgerSeq: 1, data, ext: xdr.LedgerEntryExt.v0() }).toXDR("base64");
+  const withBalance = (amount: bigint) =>
+    entry(xdr.LedgerEntryData.account(new xdr.AccountEntry({ ...account, balance: amount, numSubEntries, ext })));
+  const pot = {
+    contract: new Address(contractId).toScAddress(),
+    key: nativeToScVal("pot"),
+    durability: xdr.ContractDataDurability.persistent,
+  };
+  const potEntry = new xdr.ContractDataEntry({ ...pot, ext: xdr.ExtensionPoint.v0(), val: nativeToScVal(paid) });
+  return [
+    {
+      type: 1,
+      key: xdr.LedgerKey.contractData(new xdr.LedgerKeyContractData(pot)).toXDR("base64"),
+      before: null,
+      after: entry(xdr.LedgerEntryData.contractData(potEntry)),
+    },
+    { type: 2, key: ACCOUNT_ENTRY.key, before: withBalance(balance + paid), after: withBalance(balance) },
+  ];
+}
+
+test("refuses a payment in XLM that leaves too little for the fee, and says how much can be paid", async (t) => {
+  const FEE = 100_100n;
+  const RESERVE = 5_000_000n;
+  /** Pays `amount`, which leaves the account as described. */
+  const pay = async (...[amount, ...left]: Parameters<typeof paymentChanges>) => {
+    const simulateTransaction = {
+      ...simulated(xdr.ScVal.scvVoid()),
+      stateChanges: paymentChanges(amount, ...left),
+    };
+    const { asked, escrow } = await serve(t, { ...READY, simulateTransaction });
+    const payments = [{ package: "a", amount: amount - 1n }, { package: "b", amount: 1n }];
+    const fee = await escrow.fundFee(ACCOUNT, TOKENS[0]!.contractId, payments).catch((error: unknown) => {
+      assert.ok(error instanceof InsufficientBalance);
+      return error.message;
+    });
+    // Nothing more is asked for this.
+    assert.deepEqual(asked, ["getNetwork", "simulateTransaction"]);
+    return fee;
+  };
+  // Two entries for the account, one for a trustline.
+  assert.equal(await pay(50_000_000n, 3n * RESERVE + FEE, 1), FEE);
+  assert.match(String(await pay(50_000_000n, 3n * RESERVE + FEE - 1n, 1)), /can pay 4\.9999999 XLM at most: .*up to 0\.01001 XLM\. Enter a smaller amount/);
+  assert.match(String(await pay(50_000_000n, 3n * RESERVE, 1)), /can pay 4\.98999 XLM at most/);
+  assert.match(String(await pay(FEE, 2n * RESERVE, 0)), /too little XLM to pay anything.*Add XLM/);
+
+  // Two sponsored entries, one sponsoring, and an offer that may sell 7 stroops.
+  const ext = xdr.AccountEntryExt.v1(
+    new xdr.AccountEntryExtensionV1({
+      liabilities: new xdr.Liabilities({ buying: 9n, selling: 7n }),
+      ext: xdr.AccountEntryExtensionV1Ext.v2(
+        new xdr.AccountEntryExtensionV2({
+          numSponsored: 2,
+          numSponsoring: 1,
+          signerSponsoringIDs: [],
+          ext: xdr.AccountEntryExtensionV2Ext.v0(),
+        }),
+      ),
+    }),
+  );
+  assert.equal(await pay(50_000_000n, 3n * RESERVE + 7n + FEE, 2, ext), FEE);
+  assert.match(String(await pay(50_000_000n, 3n * RESERVE + 6n + FEE, 2, ext)), /can pay 4\.9999999 XLM at most/);
 });
 
 test("lists what happened to a package from every page, the newest first", async (t) => {

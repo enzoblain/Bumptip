@@ -5,9 +5,10 @@ import { formatAmount } from "../../../cli/src/core/format.ts";
 import { FullAddress } from "../components/links.tsx";
 import { TransactionResult } from "../components/transaction-progress.tsx";
 import { WalletPanel } from "../components/wallet-panel.tsx";
-import { isUnderWay, useWallet } from "../hooks.ts";
 import type { Mode } from "../mode.ts";
 import { pendingRelease } from "../pending-actions.ts";
+import { isUnderWay } from "../use-transaction.ts";
+import { useWallet } from "../wallet-context.ts";
 import { useEscrowAction } from "./use-escrow-action.ts";
 import type { Balance } from "./use-package.ts";
 

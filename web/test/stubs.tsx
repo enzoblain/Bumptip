@@ -6,9 +6,9 @@ import { useState } from "preact/hooks";
 import { TOKENS, type Deployment } from "../../cli/src/core/deployments.ts";
 import type { Escrow } from "../../cli/src/core/escrow.ts";
 import type { Signer } from "../../cli/src/core/signer.ts";
-import { WalletContext } from "../src/hooks.ts";
 import type { Mode } from "../src/mode.ts";
 import type { Wallet } from "../src/wallet.ts";
+import { WalletContext } from "../src/wallet-context.ts";
 
 // The first page of a file loads everything the others reuse: on a busy
 // computer, it can take longer than the default, which the next ones keep.

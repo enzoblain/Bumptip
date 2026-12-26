@@ -1,9 +1,12 @@
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { formatAmount } from "../../../cli/src/core/format.ts";
-import { explain, isUnderWay, useTransaction, useWallet } from "../hooks.ts";
+import { InsufficientBalance } from "../../../cli/src/core/user-error.ts";
+import { explain } from "../explain.ts";
 import type { Mode } from "../mode.ts";
 import { PendingTransactions, type PendingTransaction } from "../pending.ts";
-import { InsufficientBalance, type Review } from "../review.ts";
+import type { Review } from "../review.ts";
+import { isUnderWay, useTransaction } from "../use-transaction.ts";
+import { useWallet } from "../wallet-context.ts";
 import { useFollowing } from "./use-following.ts";
 import { readForm, useFormCheck, type PaymentForm } from "./use-form-check.ts";
 import { useReview } from "./use-review.ts";
