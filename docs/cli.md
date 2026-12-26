@@ -81,6 +81,7 @@ The 1-day claim delay is a testnet value, chosen so that a real claim can be fol
 
 | Module | Role |
 |---|---|
+| `claim-version.ts` | writes and reads claim versions. Imports nothing: it is also the code of the [npm package](npm-spike.md#the-package) to publish |
 | `registry.ts`, `signature.ts` | read npm; check signatures and convert them for the contract |
 | `escrow.ts` | calls the contract, with any signer |
 | `contract-values.ts`, `escrow-errors.ts` | write what the contract takes and read what it returns; explain its refusals |

@@ -156,13 +156,13 @@ soroban/     Soroban escrow contract
 cli/         The `bumptip` command, and a fake npm registry for test data
 web/         Web app: pay a package.json, follow a claim, take money back
 contracts/   Testnet deployments, shared example data, and a recorded claim
-scripts/     Testnet demo, contract lifetimes, and the npm test package
+scripts/     Testnet demo, contract lifetimes, and the npm package that will try a claim
 docs/        Contract reference, CLI, testnet guide, npm spike, submission text
 ```
 
 ## Roadmap
 
-First, publish the [test package](docs/npm-spike.md) and see whether npm signs it. Then try the Varial extension, and lengthen the claim delay before any mainnet use. Tasks and their state: [docs/roadmap.md](docs/roadmap.md).
+First, publish [a small package and its claim](docs/npm-spike.md) and see whether npm signs it. Then try the Varial extension, and lengthen the claim delay before any mainnet use. Tasks and their state: [docs/roadmap.md](docs/roadmap.md).
 
 ## Team
 

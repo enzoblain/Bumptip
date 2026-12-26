@@ -1,0 +1,17 @@
+{
+  "name": "bumptip-claim-version",
+  "version": "1.0.0",
+  "description": "Write and read npm version numbers that hold a Stellar address, the claims of Bumptip",
+  "keywords": ["bumptip", "stellar", "npm", "version", "semver", "funding"],
+  "homepage": "https://github.com/enzoblain/Bumptip#readme",
+  "bugs": "https://github.com/enzoblain/Bumptip/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/enzoblain/Bumptip.git"
+  },
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": "./claim-version.js",
+  "files": ["claim-version.js", "claim-version.d.ts"],
+  "sideEffects": false
+}
