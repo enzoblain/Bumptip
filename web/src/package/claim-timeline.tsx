@@ -27,73 +27,121 @@ export function ClaimTimeline({
   timeline: Timeline;
   history: Loaded<History>;
 }) {
-  const oldest = history.data && <Time seconds={history.data.since} />;
   return (
     <ol class="timeline">
       <Step state={published.state} title="Published">
-        {published.state === "done"
-          ? testData
-            ? "A version whose number holds this address was published, in a fake registry."
-            : "Whoever controls the npm account published a version whose number holds this address."
-          : `Waiting for the author of ${name} to publish a version whose number is their address.`}
+        <Published name={name} testData={testData} done={published.state === "done"} />
       </Step>
       <Step state={submitted.state} title="Submitted">
-        {submitted.time === undefined ? (
-          "Anyone brings the signature to the contract, which checks it."
-        ) : (
-          <>
-            The contract accepted {testData ? "the fake registry's" : "npm's"} signature on{" "}
-            <Time seconds={submitted.time} />.{" "}
-            {submitted.hash ? (
-              <TransactionLink hash={submitted.hash} />
-            ) : history.data ? (
-              <>Its transaction is no longer listed: servers only keep events since {oldest}.</>
-            ) : null}
-          </>
-        )}
+        <Submitted step={submitted} testData={testData} history={history} />
       </Step>
       <Step state={delay.state} title="Public delay">
-        {delay.ends === undefined ? (
-          `Lasts ${inWords(deployment.claimDelay)}. Payers can take their money back meanwhile.`
-        ) : delay.state === "current" ? (
-          <>
-            {formatDuration(delay.ends - now)} left, until <Time seconds={delay.ends} />. Payers can
-            take their money back meanwhile.
-          </>
-        ) : (
-          <>
-            Over since <Time seconds={delay.ends} />.
-          </>
-        )}
+        <Delay step={delay} claimDelay={deployment.claimDelay} now={now} />
       </Step>
       <Step state={paid.state} title="Paid">
-        {paid.outcome === undefined && "After the delay, anyone can send the money to the claimed address."}
-        {paid.outcome === "ready" && "The money is ready: anyone can send it to the claimed address, below."}
-        {paid.outcome === "paid" && "The money was sent to the claimed address."}
-        {paid.outcome === "nothing" && "Nothing to send: no money has been paid out since this claim."}
-        {paid.outcome === "forgotten" && (
-          <>
-            Nothing waits now. Whether money was sent before cannot be told here: servers only keep
-            events since {oldest}.
-          </>
-        )}
-        {paid.outcome === "unread" &&
-          (history.loading ? "Looking for payments…" : "Nothing waits now. Past payments could not be read.")}
-        {paid.outcome === "ready" && paid.hashes.length > 0 && " Already sent before, for this claim:"}
-        {paid.hashes.map((hash, index) => (
-          <>
-            {" "}
-            <TransactionLink hash={hash}>
-              {paid.hashes.length > 1
-                ? `View payment ${paid.hashes.length - index}`
-                : paid.outcome === "ready"
-                  ? "View past payment"
-                  : "View transaction"}
-            </TransactionLink>
-          </>
-        ))}
+        <Paid outcome={paid.outcome} history={history} />
+        <PaymentLinks paid={paid} />
       </Step>
     </ol>
+  );
+}
+
+function Published({ name, testData, done }: { name: string; testData: boolean; done: boolean }) {
+  if (!done) {
+    return <>Waiting for the author of {name} to publish a version whose number is their address.</>;
+  }
+  if (testData) return <>A version whose number holds this address was published, in a fake registry.</>;
+  return <>Whoever controls the npm account published a version whose number holds this address.</>;
+}
+
+function Submitted({
+  step: { time, hash },
+  testData,
+  history,
+}: {
+  step: Timeline["submitted"];
+  testData: boolean;
+  history: Loaded<History>;
+}) {
+  if (time === undefined) return <>Anyone brings the signature to the contract, which checks it.</>;
+  return (
+    <>
+      The contract accepted {testData ? "the fake registry's" : "npm's"} signature on{" "}
+      <Time seconds={time} />. {hash && <TransactionLink hash={hash} />}
+      {!hash && history.data && (
+        <>
+          Its transaction is no longer listed: servers only keep events since{" "}
+          <Time seconds={history.data.since} />.
+        </>
+      )}
+    </>
+  );
+}
+
+function Delay({
+  step: { state, ends },
+  claimDelay,
+  now,
+}: {
+  step: Timeline["delay"];
+  claimDelay: number;
+  now: number;
+}) {
+  if (ends === undefined) {
+    return <>Lasts {inWords(claimDelay)}. Payers can take their money back meanwhile.</>;
+  }
+  if (state === "current") {
+    return (
+      <>
+        {formatDuration(ends - now)} left, until <Time seconds={ends} />. Payers can take their money
+        back meanwhile.
+      </>
+    );
+  }
+  return (
+    <>
+      Over since <Time seconds={ends} />.
+    </>
+  );
+}
+
+function Paid({ outcome, history }: { outcome: Timeline["paid"]["outcome"]; history: Loaded<History> }) {
+  switch (outcome) {
+    case undefined:
+      return <>After the delay, anyone can send the money to the claimed address.</>;
+    case "ready":
+      return <>The money is ready: anyone can send it to the claimed address, below.</>;
+    case "paid":
+      return <>The money was sent to the claimed address.</>;
+    case "nothing":
+      return <>Nothing to send: no money has been paid out since this claim.</>;
+    case "forgotten":
+      return (
+        <>
+          Nothing waits now. Whether money was sent before cannot be told here: servers only keep
+          events since {history.data && <Time seconds={history.data.since} />}.
+        </>
+      );
+    case "unread":
+      return <>{history.loading ? "Looking for payments…" : "Nothing waits now. Past payments could not be read."}</>;
+  }
+}
+
+/** Links to the payments made under this claim, the latest first. */
+function PaymentLinks({ paid: { outcome, hashes } }: { paid: Timeline["paid"] }) {
+  const onlyLink = outcome === "ready" ? "View past payment" : "View transaction";
+  return (
+    <>
+      {outcome === "ready" && hashes.length > 0 && " Already sent before, for this claim:"}
+      {hashes.map((hash, index) => (
+        <>
+          {" "}
+          <TransactionLink hash={hash}>
+            {hashes.length > 1 ? `View payment ${hashes.length - index}` : onlyLink}
+          </TransactionLink>
+        </>
+      ))}
+    </>
   );
 }
 
