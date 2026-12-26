@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { createLocks } from "../test/locks.ts";
 import { PendingPayments, type Locks, type PendingPayment, type Store } from "./pending.ts";
 
 const payment = (digit: string): PendingPayment => ({
@@ -74,23 +75,8 @@ test("keeps a payment whatever the computer's clock says", (t) => {
   assert.throws(() => openTab().add(payment("b")), /not sent/);
 });
 
-/** Locks as a browser shares them between tabs, for requests that do not wait. */
-function sharedLocks(): Locks {
-  const held = new Set<string>();
-  const request = async (name: string, _: LockOptions, work: (lock: Lock | null) => Promise<unknown>) => {
-    if (held.has(name)) return work(null);
-    held.add(name);
-    try {
-      return await work({ name, mode: "exclusive" });
-    } finally {
-      held.delete(name);
-    }
-  };
-  return { request } as Locks;
-}
-
 test("lets one tab pay at a time", async () => {
-  const locks = sharedLocks();
+  const locks = createLocks();
   const { store } = browser();
   const [first, second] = [0, 1].map(() => new PendingPayments("pending", () => store, locks));
   let finish = () => {};
@@ -117,7 +103,7 @@ test("pays without locks when the browser has none or refuses them", async () =>
 
 test("runs a payment that fails once only", async () => {
   let runs = 0;
-  const payments = new PendingPayments("pending", () => browser().store, sharedLocks());
+  const payments = new PendingPayments("pending", () => browser().store, createLocks());
   const fail = async () => {
     runs++;
     throw new Error("failed");
