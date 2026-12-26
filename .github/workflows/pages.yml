@@ -13,7 +13,7 @@ on:
 # only the latest one runs. Runs that will deploy nothing stay out of the queue,
 # or they would cancel one that waits.
 concurrency:
-  group: ${{ github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success' && 'pages' || github.run_id }}
+  group: ${{ github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_sha == github.sha && 'pages' || github.run_id }}
   cancel-in-progress: false
 
 permissions: {}
@@ -22,8 +22,8 @@ jobs:
   build:
     # `branches` above only compares names: a pull request from the `main` of a
     # fork passes it, hence the event and the repository. The last line skips a
-    # commit that `main` has moved past, such as when an old run is started
-    # again: it would replace a newer site.
+    # commit that `main` had moved past when `ci` ended, such as when an old
+    # run of `ci` is started again.
     if: >-
       github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.event == 'push' &&
@@ -61,5 +61,19 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      # A run of this workflow that is started again keeps its first event, so
+      # the condition of `build` still holds: only this stops an old commit from
+      # replacing a newer site. Here, because "re-run failed jobs" skips `build`.
+      # The repository is public: reading it needs no permission.
+      - name: Check that main is still on this commit
+        env:
+          TESTED: ${{ github.event.workflow_run.head_sha }}
+          REPOSITORY: ${{ github.server_url }}/${{ github.repository }}
+        run: |
+          head=$(git ls-remote "$REPOSITORY" refs/heads/main | cut -f 1)
+          if [ "$head" != "$TESTED" ]; then
+            echo "::error::Nothing published: main is on '$head', and this run is about $TESTED."
+            exit 1
+          fi
       - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
         id: deployment
