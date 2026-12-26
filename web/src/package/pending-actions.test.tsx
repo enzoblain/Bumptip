@@ -13,6 +13,7 @@ import {
   HASH,
   settle,
   SIGNED,
+  stubEscrow,
   stubWallet,
   USDC,
   type EscrowStub,
@@ -29,6 +30,7 @@ const ACTIONS = {
     button: "Take back 5 XLM",
     otherToken: "Take back 2 USDC",
     done: "The money is back in your account",
+    doneForOther: "The money is back in the account",
     about: `5 XLM, back to the account GDDY…JTPR.`,
     state: {
       getDeposit: async (_payer, _name, token) => ({
@@ -43,6 +45,7 @@ const ACTIONS = {
     button: "Send 5 XLM",
     otherToken: "Send 2 USDC",
     done: "The money was sent to the claimed address",
+    doneForOther: "The money was sent to the claimed address",
     about: "5 XLM for the claimed address.",
     state: {
       getClaim: async () => RIPE_CLAIM,
@@ -67,7 +70,7 @@ function blockStorage() {
   return () => Object.defineProperty(globalThis, "localStorage", storage);
 }
 
-for (const [action, { key, section, button, otherToken, done, about, state }] of Object.entries(ACTIONS)) {
+for (const [action, { key, section, button, otherToken, done, doneForOther, about, state }] of Object.entries(ACTIONS)) {
   /** Sends, and loses the answer. */
   const loseAnswer: Partial<EscrowStub> = {
     ...state,
@@ -124,19 +127,44 @@ for (const [action, { key, section, button, otherToken, done, about, state }] of
     assert.ok(document.activeElement === document.body);
   });
 
-  test(`a ${action} that passes at once is forgotten`, async () => {
+  test(`a ${action} that passes at once is forgotten, and its result names it`, async () => {
+    let isWaiting = true;
+    const { getDeposit, balance } = stubEscrow(state);
     openPackagePage({
       ...state,
+      getDeposit: async (...args) => (isWaiting ? getDeposit(...args) : null),
+      balance: async (...args) => (isWaiting ? balance(...args) : 0n),
       [action]: async (signer: Parameters<EscrowStub["refund"]>[0]) => {
         signer.beforeSend?.(SIGNED);
         assert.ok(localStorage.getItem(key));
+        isWaiting = false;
         return { hash: HASH, value: AMOUNT };
       },
     });
     fireEvent.click(await screen.findByRole("button", { name: button }));
     await screen.findByText(done);
+    await screen.findByText(about);
     await waitFor(() => assert.equal(localStorage.getItem(key), null));
   });
+
+  for (const outcome of ["passed", "expired"] as const) {
+    test(`each ${action} found ${outcome} says which one it is, when another account is connected`, async () => {
+      localStorage.setItem(key, PENDING);
+      localStorage.setItem(
+        key.replace(XLM.contractId, USDC.contractId),
+        JSON.stringify({ ...SIGNED, total: "2 USDC", packages: ["express"] }),
+      );
+      openPackagePage(
+        { ...state, getDeposit: async () => null, findOutcome: async () => outcome },
+        { wallet: stubWallet(BOB) },
+      );
+      const result = outcome === "passed" ? doneForOther : /did not pass: no money moved/;
+      await waitFor(() => assert.equal(screen.getAllByText(result).length, 2));
+      assert.ok(screen.getByText(about));
+      assert.ok(screen.getByText(about.replace("5 XLM", "2 USDC")));
+      assert.ok(!screen.queryByText(/your account$/));
+    });
+  }
 
   test(`a ${action} sent while the page opens is followed`, async () => {
     openPackagePage(state);
@@ -307,7 +335,7 @@ for (const [action, { key, section, button, otherToken, done, about, state }] of
       page.unmount();
 
       openPackagePage({ ...state, findOutcome: async () => "passed" }, { wallet: null });
-      await screen.findByText(done);
+      await screen.findByText(doneForOther);
       await settle();
     } finally {
       allowStorage();

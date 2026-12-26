@@ -119,8 +119,8 @@ function RefundLine({
   const { wallet } = useWallet();
   const { name, token } = pot;
   const { escrow, deployment } = pot.mode;
-  const { state, check, run, sent } = useEscrowAction(escrow, pendingRefund(pot, account), onDone);
-  const isUnknown = state.status === "unconfirmed" || state.status === "forgotten";
+  const { state, check, run, about } = useEscrowAction(escrow, pendingRefund(pot, account), onDone);
+  const owner = account === wallet?.address ? "your account" : "the account";
   const refund = deposit && describeRefund(deposit, claim, now, deployment.refundPeriod);
   return (
     <>
@@ -164,12 +164,12 @@ function RefundLine({
           )}
         </div>
       )}
-      {!deposit && isUnknown && sent && (
+      {!deposit && about && (
         <p>
-          {sent.total}, back to the account {shortAddress(account)}.
+          {about.total}, back to the account {shortAddress(account)}.
         </p>
       )}
-      <TransactionResult state={state} check={check} done="The money is back in your account" />
+      <TransactionResult state={state} check={check} done={`The money is back in ${owner}`} />
     </>
   );
 }

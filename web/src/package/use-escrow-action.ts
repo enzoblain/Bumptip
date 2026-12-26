@@ -22,10 +22,8 @@ export function useEscrowAction(escrow: Escrow, pending: PendingPayments, onDone
   const follow = (): boolean => {
     const underWay = pending.get();
     if (!underWay) return false;
-    if (!transaction.busy.current) {
-      setSent(underWay);
-      transaction.follow(underWay);
-    }
+    setSent(underWay);
+    transaction.follow(underWay);
     return true;
   };
   useEffect(() => {
@@ -48,16 +46,22 @@ export function useEscrowAction(escrow: Escrow, pending: PendingPayments, onDone
     if (follow()) return;
     let isStored = false;
     await transaction.run(wallet, send, (signed) => {
-      const action = { ...signed, ...about };
-      pending.add(action);
+      // Told to `follow` as well, which notes it.
+      pending.add({ ...signed, ...about });
       isStored = true;
-      setSent(action);
     });
     // Another tab may have sent it during the signature: show that rather than a refusal.
     if (!isStored) follow();
   };
 
-  return { state, check: transaction.check, run, sent };
+  const isAboutSent = "hash" in state && state.hash === sent?.hash;
+  return {
+    state,
+    check: transaction.check,
+    run,
+    /** What `state` is about, once it was sent: the page may no longer show its amount elsewhere. */
+    about: isAboutSent ? sent : null,
+  };
 }
 
 export type EscrowAction = ReturnType<typeof useEscrowAction>;

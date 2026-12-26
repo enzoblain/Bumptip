@@ -64,11 +64,9 @@ export function Release({
           ))}
         </div>
       )}
-      {releases.map(({ token, state, check, sent }) => (
+      {releases.map(({ token, state, check, about }) => (
         <Fragment key={token.contractId}>
-          {(state.status === "unconfirmed" || state.status === "forgotten") && sent && (
-            <p>{sent.total} for the claimed address.</p>
-          )}
+          {about && <p>{about.total} for the claimed address.</p>}
           <TransactionResult state={state} check={check} done="The money was sent to the claimed address" />
         </Fragment>
       ))}
