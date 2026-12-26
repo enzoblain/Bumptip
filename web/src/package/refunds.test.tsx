@@ -92,6 +92,8 @@ test("a refund whose answer was lost is followed to its result, not called a fai
   fireEvent.click(await screen.findByRole("button", TAKE_BACK));
   await screen.findByText("Sent, but not confirmed yet");
   assert.ok(screen.getByText(HASH));
+  assert.ok(screen.getByText(/You asked to take it back/));
+  assert.ok(!screen.queryByText(/You can take it back/));
   assert.ok(!screen.queryByRole("button", TAKE_BACK));
   assert.ok(!screen.queryByRole("alert"));
   assert.ok(!screen.queryByText("The money is back in your account"));

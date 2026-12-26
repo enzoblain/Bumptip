@@ -25,6 +25,7 @@ const NOT_CONFIRMED = "Sent, but not confirmed yet";
 const ACTIONS = {
   refund: {
     key: `bumptip:pending:refund:express:${XLM.contractId}:${ALICE}`,
+    section: "Your payments",
     button: "Take back 5 XLM",
     otherToken: "Take back 2 USDC",
     done: "The money is back in your account",
@@ -38,6 +39,7 @@ const ACTIONS = {
   },
   release: {
     key: `bumptip:pending:release:express:${XLM.contractId}`,
+    section: "Send the money to the claimed address",
     button: "Send 5 XLM",
     otherToken: "Send 2 USDC",
     done: "The money was sent to the claimed address",
@@ -49,6 +51,9 @@ const ACTIONS = {
   },
 };
 const offered = (name: string) => screen.queryByRole("button", { name });
+
+/** Lets the page do what it leaves for after a paint. */
+const pause = () => new Promise((resolve) => setTimeout(resolve, 100));
 
 /** Makes the browser refuse its storage, as it does when cookies are blocked. Returns how to stop. */
 function blockStorage() {
@@ -62,7 +67,7 @@ function blockStorage() {
   return () => Object.defineProperty(globalThis, "localStorage", storage);
 }
 
-for (const [action, { key, button, otherToken, done, about, state }] of Object.entries(ACTIONS)) {
+for (const [action, { key, section, button, otherToken, done, about, state }] of Object.entries(ACTIONS)) {
   /** Sends, and loses the answer. */
   const loseAnswer: Partial<EscrowStub> = {
     ...state,
@@ -76,6 +81,8 @@ for (const [action, { key, button, otherToken, done, about, state }] of Object.e
     const page = openPackagePage(loseAnswer);
     fireEvent.click(await screen.findByRole("button", { name: button }));
     await screen.findByText(NOT_CONFIRMED);
+    // Once the page had the time to clear what it no longer needs.
+    await pause();
     assert.deepEqual(JSON.parse(localStorage.getItem(key)!), JSON.parse(PENDING));
     page.unmount();
 
@@ -97,6 +104,52 @@ for (const [action, { key, button, otherToken, done, about, state }] of Object.e
     fireEvent.click(screen.getByRole("button", { name: "Check again" }));
     await screen.findByText(done);
     await waitFor(() => assert.equal(localStorage.getItem(key), null));
+  });
+
+  test(`a ${action} that passes at once is forgotten`, async () => {
+    openPackagePage({
+      ...state,
+      [action]: async (signer: Parameters<EscrowStub["refund"]>[0]) => {
+        signer.beforeSend?.(SIGNED);
+        assert.ok(localStorage.getItem(key));
+        return { hash: HASH, value: AMOUNT };
+      },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: button }));
+    await screen.findByText(done);
+    await waitFor(() => assert.equal(localStorage.getItem(key), null));
+  });
+
+  test(`a ${action} sent while the page opens is followed`, async () => {
+    openPackagePage(state);
+    await screen.findByRole("heading", { name: section });
+    // Another tab, before this one listens.
+    localStorage.setItem(key, PENDING);
+    await screen.findByText(NOT_CONFIRMED);
+    assert.ok(!offered(button));
+  });
+
+  test(`a ${action} from another tab does not hide that a signature is awaited here`, async () => {
+    const signature = deferred<void>();
+    openPackagePage({
+      ...state,
+      [action]: async (signer: Parameters<EscrowStub["refund"]>[0]) => {
+        await signature.promise;
+        signer.beforeSend?.({ ...SIGNED, hash: "cd".repeat(32) });
+      },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: button }));
+    await screen.findByText(/Approve it in Varial/);
+    await pause();
+    act(() => {
+      localStorage.setItem(key, PENDING);
+      dispatchEvent(new StorageEvent("storage", { key }));
+    });
+    await settle();
+    assert.ok(screen.getByText(/Approve it in Varial/));
+    signature.resolve();
+    await screen.findByText(NOT_CONFIRMED);
+    assert.ok(screen.getByText(HASH));
   });
 
   for (const outcome of ["failed", "expired", "forgotten"] as const) {
@@ -152,7 +205,7 @@ for (const [action, { key, button, otherToken, done, about, state }] of Object.e
     openPackagePage(state);
     await screen.findByRole("button", { name: button });
     // The page listens once it was painted, and reads what is stored just before.
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    await pause();
     act(() => {
       localStorage.setItem(key, PENDING);
       dispatchEvent(new StorageEvent("storage", { key }));
@@ -252,6 +305,20 @@ test("a pending refund does not block the refund of another account", async () =
   assert.ok(screen.getByText(ACTIONS.refund.about));
   assert.ok(screen.getByText(NOT_CONFIRMED));
 });
+
+for (const [when, isTold] of Object.entries({ "while the page opens": false, later: true })) {
+  test(`the refund that another account sends from another tab is shown, ${when}`, async () => {
+    openPackagePage({ getDeposit: paidAt(1) }, { wallet: stubWallet(BOB) });
+    await screen.findByRole("heading", { name: "Your payments" });
+    if (isTold) await pause();
+    act(() => {
+      localStorage.setItem(ACTIONS.refund.key, PENDING);
+      if (isTold) dispatchEvent(new StorageEvent("storage", { key: ACTIONS.refund.key }));
+    });
+    await screen.findByText(NOT_CONFIRMED);
+    assert.ok(screen.getByText(ACTIONS.refund.about));
+  });
+}
 
 test("a release that is under way is not offered to another account: it empties the same pot", async () => {
   localStorage.setItem(ACTIONS.release.key, PENDING);
