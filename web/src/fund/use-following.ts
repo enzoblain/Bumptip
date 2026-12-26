@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "preact/hooks";
-import type { useTransaction } from "../hooks.ts";
 import type { PendingTransaction, PendingTransactions } from "../pending.ts";
+import type { useTransaction } from "../use-transaction.ts";
 
 /**
  * Follows the payment that another page or tab sent, and forgets a payment once

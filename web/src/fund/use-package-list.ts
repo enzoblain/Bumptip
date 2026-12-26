@@ -1,10 +1,10 @@
 import { useMemo, useRef, useState } from "preact/hooks";
 import { retry } from "../../../cli/src/core/retry.ts";
 import { mapLimited } from "../concurrency.ts";
+import { LatestRequest } from "../latest-request.ts";
 import type { Mode } from "../mode.ts";
 import type { Dependencies, Skipped, SkipReason } from "../package-json.ts";
 import { selectPackages, type Availability } from "../payment.ts";
-import { LatestRequest } from "../review.ts";
 
 /** Enough to fill a payment, without asking npm about thousands of names. */
 export const MAX_CHECKED = 300;

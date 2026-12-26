@@ -1,6 +1,6 @@
 import { useState } from "preact/hooks";
 import type { Token } from "../../../cli/src/core/deployments.ts";
-import { explain } from "../hooks.ts";
+import { explain } from "../explain.ts";
 import { parseAmount, splitAmount, type Split } from "../payment.ts";
 
 /** What the form asks for now. */

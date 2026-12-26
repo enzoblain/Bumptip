@@ -5,8 +5,9 @@ import { TOKENS, type Token } from "../../../cli/src/core/deployments.ts";
 import type { PublishedClaim } from "../../../cli/src/core/registry.ts";
 import { retry } from "../../../cli/src/core/retry.ts";
 import { isSignedWith } from "../../../cli/src/core/signature.ts";
-import { useLedgerClock, useLoad } from "../hooks.ts";
 import type { Mode } from "../mode.ts";
+import { useLedgerClock } from "../use-ledger-clock.ts";
+import { useLoad } from "../use-load.ts";
 
 /** An amount that waits for the package, in one token. */
 export interface Balance {

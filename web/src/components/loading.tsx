@@ -1,4 +1,4 @@
-import type { Loaded } from "../hooks.ts";
+import type { Loaded } from "../use-load.ts";
 import { Notice } from "./notice.tsx";
 
 /** What replaces a block that could not be read. */

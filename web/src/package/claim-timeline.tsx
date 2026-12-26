@@ -4,8 +4,8 @@ import type { History } from "../../../cli/src/core/history.ts";
 import type { StepState, Timeline } from "../claim-status.ts";
 import { TransactionLink } from "../components/links.tsx";
 import { inWords, Time } from "../components/time.tsx";
-import type { Loaded } from "../hooks.ts";
 import type { Mode } from "../mode.ts";
+import type { Loaded } from "../use-load.ts";
 
 const STATE_NAMES: Record<StepState, string> = {
   done: "Done",

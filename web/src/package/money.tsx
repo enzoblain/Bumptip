@@ -1,8 +1,8 @@
 import { TOKENS } from "../../../cli/src/core/deployments.ts";
 import { formatAmount } from "../../../cli/src/core/format.ts";
 import { LoadError, Skeleton } from "../components/loading.tsx";
-import type { Loaded } from "../hooks.ts";
 import { formatRoute } from "../route.ts";
+import type { Loaded } from "../use-load.ts";
 import type { Balance, PackageState } from "./use-package.ts";
 
 /** Shows what waits for the package, and leads to its payment. */

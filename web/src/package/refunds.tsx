@@ -9,9 +9,11 @@ import { LoadError, Skeleton } from "../components/loading.tsx";
 import { Time } from "../components/time.tsx";
 import { TransactionResult } from "../components/transaction-progress.tsx";
 import { WalletPanel } from "../components/wallet-panel.tsx";
-import { isUnderWay, useLoad, useWallet } from "../hooks.ts";
 import type { Mode } from "../mode.ts";
 import { listPendingRefunds, pendingRefund, watchPendingRefunds, type Pot } from "../pending-actions.ts";
+import { useLoad } from "../use-load.ts";
+import { isUnderWay } from "../use-transaction.ts";
+import { useWallet } from "../wallet-context.ts";
 import { useEscrowAction } from "./use-escrow-action.ts";
 import type { PackageState } from "./use-package.ts";
 

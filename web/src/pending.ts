@@ -1,3 +1,4 @@
+import { isRecord } from "../../cli/src/core/json.ts";
 import type { SignedTransaction } from "../../cli/src/core/signer.ts";
 import { UserError } from "../../cli/src/core/user-error.ts";
 
@@ -131,8 +132,8 @@ export class PendingTransactions {
  * the network's time.
  */
 function readPending(value: unknown): PendingTransaction | null {
-  if (typeof value !== "object" || value === null) return null;
-  const { hash, validUntil, total, packages } = value as Record<string, unknown>;
+  if (!isRecord(value)) return null;
+  const { hash, validUntil, total, packages } = value;
   const isValid =
     typeof hash === "string" &&
     /^[0-9a-f]{64}$/.test(hash) &&
@@ -141,5 +142,5 @@ function readPending(value: unknown): PendingTransaction | null {
     Array.isArray(packages) &&
     packages.length > 0 &&
     packages.every((name) => typeof name === "string");
-  return isValid ? (value as PendingTransaction) : null;
+  return isValid ? (value as unknown as PendingTransaction) : null;
 }

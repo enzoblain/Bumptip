@@ -4,8 +4,8 @@ import type { History, PackageEvent } from "../../../cli/src/core/history.ts";
 import { shortAddress, TransactionLink } from "../components/links.tsx";
 import { LoadError, Skeleton } from "../components/loading.tsx";
 import { Time } from "../components/time.tsx";
-import type { Loaded } from "../hooks.ts";
 import { findMissing, type Recording } from "../recorded.ts";
+import type { Loaded } from "../use-load.ts";
 
 const MAX_LISTED_EVENTS = 20;
 

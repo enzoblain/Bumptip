@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "preact/hooks";
-import { explain, useWallet } from "../hooks.ts";
-import { LatestRequest } from "../review.ts";
+import { explain } from "../explain.ts";
+import { LatestRequest } from "../latest-request.ts";
 import { connectVarial, createThrowaway, type Wallet } from "../wallet.ts";
+import { useWallet } from "../wallet-context.ts";
 import { FullAddress, shortAddress } from "./links.tsx";
 import { Notice } from "./notice.tsx";
 
