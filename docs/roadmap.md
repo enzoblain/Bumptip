@@ -24,7 +24,7 @@ Last updated: 2026-12-27. All times are Europe/Paris (UTC+1). Days are targets: 
 | T1 | Repository skeleton, CI, npm test package ready to publish and signature fetch script (hard) | Dec 25 | — | `feat/skeleton` | /, scripts/ | CI is green; `scripts/npm-spike` builds the test package and, once the user has published it, fetches and checks its registry signature. The go/no-go result is written in docs/npm-spike.md | ✅ PR 3. The check of a signature is now `bumptip verify` (T3), and the package was replaced in T13. **Still open**: the publication by the owner, which gives the go/no-go: [npm-spike.md](npm-spike.md) |
 
 ## Track A — build · enzoblain, single account
-Features, each merged into `main` when finished: `feature/claim` (T2, T3); `feature/app` (T4, T5). T1 and T6 to T17 go straight to `main`.
+Features, each merged into `main` when finished: `feature/claim` (T2, T3); `feature/app` (T4, T5). T1 and T6 to T18 go straight to `main`.
 
 | # | Task | When | Depends on | Branch | Files | Done when | Status |
 |---|------|------|------------|--------|-------|-----------|--------|
@@ -48,6 +48,7 @@ Features, each merged into `main` when finished: `feature/claim` (T2, T3); `feat
 | T15 | First impression: README opening, sourced figures, contestable claims, submission text | Dec 26 | T14 | `docs/first-impression` | README.md, docs/, web/index.html (description) | Every figure was read at its source and dated; the submission text answers each judging criterion and holds no internal note; the README is no longer than before | ✅ PR 23 |
 | T16 | **UI** Bounded claim numbers: a claim is at most 100 above the standing one, so an owner can take a stolen claim back for good (hard) | Dec 26 | T15 | `feat/bounded-claims` | soroban/, cli/, web/, scripts/demo/, contracts/, docs/ | The contract tests tell the whole story of a theft and a recovery; the CLI never submits another address's claim unasked; one shared function applies the rule in the CLI and the web app; `npm run spike:build` keeps its output | ✅ PR 26: both escrows deployed again on 2026-12-26, example and proofs made again ([testnet.md](testnet.md)) |
 | T17 | **UI** A message ready to copy for the author of a package that money waits for; the app sends nothing | Dec 27 | T16 | `feat/tell-author` | web/, cli/src/core/registry.ts, README.md, docs/ | The message is on the page of an unclaimed package and after a payment to one, never for a claimed package or test data; a link from npm is shown only if it is an https page of a known code host; no new request | ✅ PR 27. **Still open**: nobody has sent the message to an author |
+| T18 | **UI** Leftovers: shared hooks split by subject, one sentence per state for payers, guarantees that no test covered, true reasons when the network refuses a transaction, an amount in XLM that leaves nothing for the fee, actions pinned by commit | Dec 27 | T17 | `refactor/leftovers` | web/, cli/src/core/, soroban/src/test/lifetimes.rs, .github/workflows/ci.yml | Each new test fails when the code it covers is broken; the page keeps its texts; no new request; the Wasm keeps the deployed hash | ✅ PR 28 |
 
 ## Crunch mode (from Dec 29, 09:00)
 - Only demo-path fixes on `hotfix/...` branches; merge freeze at 20:30; submission at 21:00.
