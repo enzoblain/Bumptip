@@ -1,8 +1,10 @@
 import type { Ref } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
+import { TRANSACTION_TIMEOUT } from "../../../cli/src/core/transactions.ts";
 import { explain, isUnderWay, useWallet, type TransactionState } from "../hooks.ts";
 import { TransactionLink } from "./links.tsx";
 import { Notice } from "./notice.tsx";
+import { inWords } from "./time.tsx";
 
 const CHECK_INTERVAL = 5000;
 
@@ -113,7 +115,8 @@ function Unconfirmed({
     <Notice tone="warning" title="Sent, but not confirmed yet" panel={panel}>
       <p>
         The transaction may have passed. Do not send it again: this page asks testnet every few
-        seconds, and it is settled one way or the other within 3 minutes.
+        seconds, and it is settled one way or the other within{" "}
+        {inWords(TRANSACTION_TIMEOUT)}.
       </p>
       <p>
         Transaction <TransactionLink hash={hash}><code>{hash}</code></TransactionLink>

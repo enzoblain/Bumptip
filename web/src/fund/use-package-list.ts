@@ -101,4 +101,5 @@ export function usePackageList({ isPublic }: Pick<Mode, "isPublic">) {
   };
 }
 
+/** What {@link usePackageList} gives to the components that show the list. */
 export type PackageList = ReturnType<typeof usePackageList>;

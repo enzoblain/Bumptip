@@ -14,6 +14,7 @@ export interface ClaimFacts {
   history: History | null;
 }
 
+/** Whether a step of a claim is over, under way or still to come. */
 export type StepState = "done" | "current" | "upcoming";
 
 /** The four steps of a claim. */
