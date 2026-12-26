@@ -39,20 +39,21 @@ Every run uses new package names: anyone could claim a known one with the fake k
 
 ## The code on testnet
 
-The signature check is a build of commit 962be9b (hash `36d36d5d…14c2`). Both escrows run the code of this repository: `npm run build` (stellar CLI 28.1.0, and Rust 1.97.1, pinned in [`rust-toolchain.toml`](../soroban/rust-toolchain.toml)) gives the Wasm hash `f93170b5…1c49` recorded in [`deployments.json`](../contracts/deployments.json), on macOS (arm64) and on Linux (x86-64), where [CI](../.github/workflows/ci.yml) checks it. Another Rust version gives another hash. CI does not read testnet; `stellar contract fetch --network testnet --id <contract>` returned a file with that SHA-256 on 2026-12-26.
+The signature check is a build of commit 962be9b (hash `36d36d5d…14c2`). Both escrows run the code of this repository: `npm run build` (stellar CLI 28.1.0, and Rust 1.97.1, pinned in [`rust-toolchain.toml`](../soroban/rust-toolchain.toml)) gives the Wasm hash `dce08ca4…68d8` recorded in [`deployments.json`](../contracts/deployments.json), on macOS (arm64) and on Linux (x86-64), where [CI](../.github/workflows/ci.yml) checks it. Another Rust version gives another hash. CI does not read testnet; `stellar contract fetch --network testnet --id <contract>` returned a file with that SHA-256 on 2026-12-26.
+
+The escrows deployed before 2026-12-26, without the limit on claim numbers, are left as they are and still hold test money.
 
 ## Until when the contracts last
 
-Testnet archives what nobody extends. `npm run lifetimes` shows the dates; it needs no key. Read and extended on **2026-12-25**:
+Testnet archives what nobody extends. `npm run lifetimes` shows the dates; it needs no key. Read and extended on **2026-12-26**:
 
-| Entries | Before | After |
-|---|---|---|
-| Code and instance of the `npm` and `test` escrows | 2027-06-23 | 2027-06-23 |
-| Claims, money and deposits of every package (201 entries) | 2027-06-23 | 2027-06-23 |
-| XLM and USDC balances of the escrows, kept by the token contracts | 2027-01-24 | 2027-06-23 |
-| Code and instance of `signatureCheck` | 2027-01-01 | 2027-06-23 |
+| Entries | Kept until |
+|---|---|
+| Code and instance of the `npm` and `test` escrows, and of `signatureCheck` | 2027-06-24 |
+| Claims, money and deposits of every package (21 entries) | 2027-06-24 |
+| XLM and USDC balances of the escrows, kept by the token contracts | 2027-06-24 |
 
-The [extension](https://stellar.expert/explorer/testnet/tx/de1f4636c7881d96f92055db479a5e927132e68d3c3b9fa517fae239bf46a85f) went to the network's maximum, 3,110,400 ledgers or about 180 days. The dates assume a ledger every 5 seconds. To extend again, **before 2027-06-23**, with any funded testnet identity:
+The [extension](https://stellar.expert/explorer/testnet/tx/64b9096e10f7f2fb33cd24cc9d1fc688ff1e3547d07c8a1a2dfd9d9be5947e1d) went to the network's maximum, 3,110,400 ledgers or about 180 days. The dates assume a ledger every 5 seconds. To extend again, **before 2027-06-24**, with any funded testnet identity:
 
 ```bash
 STELLAR_IDENTITY=<identity> npm run lifetimes -- --extend
@@ -71,6 +72,6 @@ stellar contract extend --network testnet --source <identity> --ledgers-to-exten
 
 The web app links to a complete claim, `bumptip-recorded-claim`, made with test data. Stellar servers forget its events after 7 days, so [`contracts/recorded-claim.json`](../contracts/recorded-claim.json) keeps its transactions. The site shows its steps from this file, says so, and marks as "recorded" the activity that servers no longer list.
 
-Anyone can sign with the fake key, so the claim uses the largest number the contract accepts: nobody can replace it. Others can still pay this package and send that money to the same address, which adds lines to its activity without hiding the recorded ones. If the contract does not hold exactly the recorded claim, the site ignores the file.
+It is a record of what happened, not of what the contract holds. Anyone can sign with the fake key, so anyone can replace this claim, pay the package or send its money. The site shows the recorded claim and its steps whatever claim stands now, and says beside them which one does. What others do adds lines to the activity without hiding the recorded ones. The file only counts for the contract it was recorded on.
 
-`npm run record-example` makes the example and writes the file. It works once per test contract.
+`npm run record-example` makes the example and writes the file. It works once per test contract, while nobody has claimed the package there.

@@ -38,7 +38,7 @@ test("agrees with the contract on its example claims", async () => {
       signature: fromHex(signature),
     });
   const other = examples.claims[1]!.payout;
-  for (const { package: name, version, integrity, payout, signature } of examples.claims) {
+  for (const { package: name, version, integrity, payout, signature } of [...examples.claims, ...examples.formatOnly]) {
     assert.ok(await isSigned(name, version, integrity, signature));
     assert.ok(!(await isSigned(`${name}x`, version, integrity, signature)), "wrong name");
     const altered = payout === other ? `${version.slice(0, -1)}A` : version.replace(payout, other);

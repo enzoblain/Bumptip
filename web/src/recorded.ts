@@ -6,14 +6,14 @@ import type { PackageEvent } from "../../cli/src/core/history.ts";
 /**
  * TEST DATA: a claim that went through every step, on the test contract.
  *
- * Anyone can sign with the fake key, but its number is the largest the
- * contract accepts: nobody can replace it. All that others can do is pay the
- * package and send that money to the same address.
+ * Anyone can sign with the fake key, so another claim may stand by now. The
+ * recording says what happened once, not what the contract holds.
  */
 export const COMPLETE_CLAIM = recorded.package;
 
 /** What was noted down about the example, for when servers have forgotten it. */
 export interface Recording {
+  claim: StandingClaim;
   /** Unix time in seconds. */
   recordedAt: number;
   /** Newest first. */
@@ -21,6 +21,7 @@ export interface Recording {
 }
 
 const RECORDING: Recording = {
+  claim: recorded.claim,
   recordedAt: recorded.recordedAt,
   events: recorded.events.map(({ symbol, amount, ...event }) => {
     if (symbol === undefined || amount === undefined) return event as PackageEvent;
@@ -29,22 +30,9 @@ const RECORDING: Recording = {
   }),
 };
 
-/**
- * Returns the recording of a package, or null when there is none or when the
- * contract does not hold the recorded claim: it would tell another story.
- */
-export function findRecording(
-  contractId: string,
-  name: string,
-  claim: StandingClaim | null,
-): Recording | null {
-  const isRecorded =
-    contractId === recorded.contractId &&
-    name === recorded.package &&
-    claim?.sequence === recorded.claim.sequence &&
-    claim.payout === recorded.claim.payout &&
-    claim.releaseAt === recorded.claim.releaseAt;
-  return isRecorded ? RECORDING : null;
+/** Returns the recording of a package on a contract, whatever claim stands there now, or null when there is none. */
+export function findRecording(contractId: string, name: string): Recording | null {
+  return contractId === recorded.contractId && name === recorded.package ? RECORDING : null;
 }
 
 /** Returns the recorded events that a list does not have: forgotten by servers, or pushed out by newer ones. */

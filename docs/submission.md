@@ -30,7 +30,7 @@ It runs on testnet: a real npm signature accepted by a contract, then, with test
 
 ## Working product
 
-Paying works from the live app, with real package names and testnet money. Claims, releases and refunds work on testnet with test data. A contract has accepted a real npm signature, for express@5.3.0. Each of these has a public transaction, and so do three refused claims: https://github.com/enzoblain/Bumptip/blob/main/README.md#what-works-with-proof
+Paying works from the live app, with real package names and testnet money. Claims, releases and refunds work on testnet with test data. A contract has accepted a real npm signature, for express@5.3.0. Each of these has a public transaction, and so do four refused claims: https://github.com/enzoblain/Bumptip/blob/main/README.md#what-works-with-proof
 
 ## Innovation
 
@@ -59,21 +59,23 @@ The contract, the command line tool, the web app and the scripts have tests, run
 
 ## Contracts and transactions (Stellar testnet)
 
-- Escrow for real npm claims: CDFDQKIWYDRFBX3B5D2YFRJHPG5MS2WIN6WHCKJIULIV2DOXQLV4MO6P (https://stellar.expert/explorer/testnet/contract/CDFDQKIWYDRFBX3B5D2YFRJHPG5MS2WIN6WHCKJIULIV2DOXQLV4MO6P)
-- Escrow for test data, with a fake signer: CABQ6BHEOGPIJZXLWDWC3AXHXBESAMHJB375REUT62PCIYWNZXEBT5KR (https://stellar.expert/explorer/testnet/contract/CABQ6BHEOGPIJZXLWDWC3AXHXBESAMHJB375REUT62PCIYWNZXEBT5KR)
+- Escrow for real npm claims: CCFZOC3TLD2PU53T37JWJZ3NUCL6OG435QXPJ67LSCZDQYSCPKAIOCST (https://stellar.expert/explorer/testnet/contract/CCFZOC3TLD2PU53T37JWJZ3NUCL6OG435QXPJ67LSCZDQYSCPKAIOCST)
+- Escrow for test data, with a fake signer: CBJ6A2ISH35GWS2263T5SGBEBFH6G5BDIWUWVCC3P7Q56TRUMMHLU5NF (https://stellar.expert/explorer/testnet/contract/CBJ6A2ISH35GWS2263T5SGBEBFH6G5BDIWUWVCC3P7Q56TRUMMHLU5NF)
 - Signature check, no money: CAQJKLUPBB4PMKMALARDLO4EX2FXLNYTL4PIHLL7L7HA7IQW6PT256YQ (https://stellar.expert/explorer/testnet/contract/CAQJKLUPBB4PMKMALARDLO4EX2FXLNYTL4PIHLL7L7HA7IQW6PT256YQ)
 - npm's real signature accepted: https://stellar.expert/explorer/testnet/tx/759f6793a32e0499a086f95d07829ac04fb598cceaea861c53bb8ad838ceab3a
-- Test data, XLM released to a claimed address: https://stellar.expert/explorer/testnet/tx/407801d10a9820da600386a4649ff9019be47f84c021118684291f4b3281fe31
-- Test data, testnet USDC released to a claimed address: https://stellar.expert/explorer/testnet/tx/8796294421aff4727e23f37a75a9eb7c7a286a0513bdbf6b12c5274c47ce2f9d
-- Test data, altered address refused: https://stellar.expert/explorer/testnet/tx/16822f3de44d929da47f15d814afcae6e3d299e7855f5ed4ccf2462bf6cc8ede
-- Test data, unclaimed money taken back after the refund period: https://stellar.expert/explorer/testnet/tx/b66af87be297485c7a22529712c3ed71ce3b103abb2d28c5ee48043db5046921
+- Test data, XLM released to a claimed address: https://stellar.expert/explorer/testnet/tx/a18dde888994401ff31726336c13c6f17796d05c0b7e0e5dc80c8280214f0974
+- Test data, testnet USDC released to a claimed address: https://stellar.expert/explorer/testnet/tx/258867e2a7ca4140c27b79945fee823ea2630f3cb90a6a4167535a0f91d57f7c
+- Test data, altered address refused: https://stellar.expert/explorer/testnet/tx/334097cd3e93537af35edce9664582e5e13ee9454455db159a683e91764441b7
+- Test data, a claim whose number would have blocked the owner for good, refused: https://stellar.expert/explorer/testnet/tx/d339ae47f379e9ae738ae10520dd9249e72d9f17cd9cc631261b53160261a8d9
+- Test data, unclaimed money taken back after the refund period: https://stellar.expert/explorer/testnet/tx/326ff8065620f0c11481e97f171ab79dd90b79f401566ecd26281d6b87a7f2ab
 
 ## Limits
 
 - Publishing a claim version on npm has not been tried; claims use test data. If npm refuses or does not sign such a version, the design does not work.
 - The Varial wallet (formerly Freighter) has only been tested with a stand-in.
 - Someone has to tell the author.
-- The proof is the right to publish: any maintainer, or a stolen npm account or token, can claim. One address takes all, and later payments follow that claim.
+- The proof is the right to publish: any maintainer, or a stolen npm account or token, can claim. One address takes all, and later payments follow that claim until another one replaces it.
+- After a theft, the owner can take the claim back for good, because a claim's number can be at most 100 above the one that stands. It can take one publication for each version the thief kept, each within the public delay. Money already sent is lost.
 - If a package is removed from npm and someone else gets its name, they could claim what waits.
 - Only the packages listed in the package.json are paid, not their own dependencies.
 - npm can remove a version; whoever sets npm's key in the contract is trusted.

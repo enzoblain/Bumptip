@@ -105,11 +105,13 @@ impl Escrow {
     /// - `signature`: npm's signature as `r || s`. Soroban only accepts the
     ///   low-S form, which npm does not guarantee: normalize `s` first.
     ///
-    /// A larger `n` replaces the standing claim and restarts the delay.
+    /// A larger `n` replaces the standing claim and restarts the delay. It can
+    /// be at most 100 above the standing one, and at most 100 for a first claim.
     ///
-    /// Fails with `InvalidPackage`, `InvalidVersion`, `InvalidIntegrity` or
-    /// `StaleClaim`. The host itself stops the call when the address checksum
-    /// is wrong or the signature is not valid for the current npm key.
+    /// Fails with `InvalidPackage`, `InvalidVersion`, `InvalidIntegrity`,
+    /// `StaleClaim` or `ClaimOutOfReach`. The host itself stops the call when
+    /// the address checksum is wrong or the signature is not valid for the
+    /// current npm key.
     pub fn claim(
         env: Env,
         package: String,
@@ -121,8 +123,13 @@ impl Escrow {
         let id = npm::package_id(&env, &package)?;
         let (sequence, payout) = npm::parse_claim_version(&env, &version)?;
         npm::verify_signature(&env, &package, &version, &integrity, &signature)?;
-        if storage::claim(&env, &id).is_some_and(|standing| sequence <= standing.sequence) {
+        let standing = storage::claim(&env, &id).map(|claim| claim.sequence);
+        if standing.is_some_and(|standing| sequence <= standing) {
             return Err(Error::StaleClaim);
+        }
+        // Cannot overflow: a sequence that was accepted is below 2^53.
+        if sequence > standing.unwrap_or(0) + limits::MAX_CLAIM_STEP {
+            return Err(Error::ClaimOutOfReach);
         }
 
         let claim = Claim {

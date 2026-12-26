@@ -38,6 +38,9 @@ pub enum Error {
     NothingToRefund = 8812,
     /// The payer cannot take the money back at this time.
     RefundLocked = 8813,
+    /// The sequence number is more than 100 above the standing claim's, or
+    /// above 100 for a first claim.
+    ClaimOutOfReach = 8814,
 }
 
 /// Values fixed at deployment. Durations are in seconds.
@@ -73,7 +76,8 @@ pub struct Payment {
     pub amount: i128,
 }
 
-/// A package's latest claim. It stands until a larger sequence replaces it.
+/// A package's latest claim. It stands until a larger sequence, by at most
+/// 100, replaces it.
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Claim {

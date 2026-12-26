@@ -2,66 +2,22 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import examples from "../../../contracts/claims.json" with { type: "json" };
-import { answer, emptyRegistry, publish, type Answers } from "../../test-registry/registry.ts";
-import { fromHex } from "../core/bytes.ts";
-import type { ClaimProof, StandingClaim } from "../core/contract-values.ts";
+import { publish, type Answers } from "../../test-registry/registry.ts";
+import { ALICE, BOB, NAME, registryWith, setUp, tarball, version } from "../../test/command-context.ts";
+import type { StandingClaim } from "../core/contract-values.ts";
 import { TEST_DEPLOYMENT, TOKENS } from "../core/deployments.ts";
 import { UserError } from "../core/user-error.ts";
-import { REAL, TEST } from "../mode.ts";
+import { REAL } from "../mode.ts";
 import { writeClaimFolder } from "./claim-folder.ts";
 import { claim } from "./claim.ts";
-import type { Context } from "./context.ts";
 import { release } from "./release.ts";
 import { verify } from "./verify.ts";
-
-const NAME = "@bumptip/example";
-const [ALICE, BOB] = [examples.claims[0]!.payout, examples.claims[1]!.payout];
-const tarball = Buffer.from("contents");
-
-/** A registry where the package has a normal version and the given claims. */
-function registryWith(...claims: string[]): Answers {
-  const first = publish(emptyRegistry(), { name: NAME, version: "1.0.0", tag: "latest", tarball });
-  return claims.reduce(
-    (answers, version) => publish(answers, { name: NAME, version, tag: "stellar", tarball }),
-    first,
-  );
-}
-
-function setUp(answers: Answers, standing: StandingClaim | null = null, waiting = 0n) {
-  const lines: string[] = [];
-  const submitted: ClaimProof[] = [];
-  const released: string[] = [];
-  const context: Context = {
-    mode: { ...TEST, registry: { ...TEST.registry, fetch: async (url) => answer(answers, url) } },
-    escrow: {
-      npmKey: async () => fromHex(TEST_DEPLOYMENT.registryPublicKey),
-      getClaim: async () => standing,
-      balance: async (_name, token) => (token === TOKENS[0]!.contractId ? waiting : 0n),
-      accountExists: async () => true,
-      ledgerTime: async () => Math.floor(Date.now() / 1000),
-      claim: async (_signer, proof) => {
-        submitted.push(proof);
-        return { hash: "hash", value: { sequence: 1, payout: ALICE, releaseAt: 4_000_000_000 } };
-      },
-      release: async (_signer, _name, token) => {
-        released.push(token);
-        return { hash: "hash", value: waiting };
-      },
-    },
-    loadSigner: async () => ({ address: ALICE, sign: async (envelope) => envelope }),
-    print: (line) => lines.push(line),
-  };
-  return { context, submitted, released, output: () => lines.join("\n") };
-}
 
 /** The same registry under another package name: its signatures cover the first one. */
 function forge(answers: Answers): Answers {
   return JSON.parse(JSON.stringify(answers).replaceAll("example", "examplf")) as Answers;
 }
 const FORGED = "@bumptip/examplf";
-
-const version = (sequence: number, address: string) => `0.0.0-stellar.${sequence}.${address}`;
 
 test("verify tells a normal version from a claim", async () => {
   const normal = setUp(registryWith());
@@ -205,15 +161,13 @@ test("claim --to prints a publication that leaves `latest` alone", async () => {
   assert.equal(command?.trim(), `npm publish ${folder} --tag stellar`);
 });
 
-test("claim refuses a wrong address and an exhausted number", async () => {
+test("claim refuses a wrong address", async () => {
   const mistyped = setUp(registryWith());
   await assert.rejects(claim(mistyped.context, NAME, `${ALICE.slice(0, -1)}A`), UserError);
-  const last = { sequence: Number.MAX_SAFE_INTEGER, payout: BOB, releaseAt: 0 };
-  await assert.rejects(claim(setUp(registryWith(), last).context, NAME, ALICE), /largest possible/);
 });
 
 test("claim submits the published claim with the largest number", async () => {
-  const { context, submitted } = setUp(registryWith(version(1, ALICE), version(2, BOB)));
+  const { context, submitted } = setUp(registryWith(version(1, BOB), version(2, BOB)));
   await claim(context, NAME);
   assert.deepEqual(submitted.map((proof) => proof.version), [version(2, BOB)]);
   assert.equal(submitted[0]!.signature.length, 64);
@@ -222,6 +176,10 @@ test("claim submits the published claim with the largest number", async () => {
 test("claim never submits what the contract would refuse", async () => {
   const twins = setUp(registryWith(version(1, ALICE), version(1, BOB)));
   await assert.rejects(claim(twins.context, NAME), /different addresses/);
+  // One of the twins stands: the other has the same number, so the contract is done with both.
+  const settled = setUp(registryWith(version(1, ALICE), version(1, BOB)), { sequence: 1, payout: BOB, releaseAt: 0 });
+  await claim(settled.context, NAME);
+  assert.match(settled.output(), /already recorded/);
 
   const replaced = { sequence: 2, payout: BOB, releaseAt: 0 };
   const stale = setUp(registryWith(version(1, ALICE)), replaced);
@@ -239,7 +197,7 @@ test("claim never submits what the contract would refuse", async () => {
   const stolen = setUp(forge(registryWith(version(1, ALICE))));
   await assert.rejects(claim(stolen.context, FORGED), /Invalid registry signature/);
 
-  for (const { submitted } of [twins, stale, recorded, rotated, stolen]) {
+  for (const { submitted } of [twins, settled, stale, recorded, rotated, stolen]) {
     assert.deepEqual(submitted, []);
   }
 });

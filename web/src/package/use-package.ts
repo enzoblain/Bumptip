@@ -1,10 +1,10 @@
 import { useEffect } from "preact/hooks";
+import { placeNumber, type Placement } from "../../../cli/src/core/claim-rule.ts";
 import type { StandingClaim } from "../../../cli/src/core/contract-values.ts";
 import { TOKENS, type Token } from "../../../cli/src/core/deployments.ts";
 import type { PublishedClaim } from "../../../cli/src/core/registry.ts";
 import { retry } from "../../../cli/src/core/retry.ts";
 import { isSignedWith } from "../../../cli/src/core/signature.ts";
-import { isUnsubmitted } from "../claim-status.ts";
 import { useLedgerClock, useLoad } from "../hooks.ts";
 import type { Mode } from "../mode.ts";
 
@@ -21,10 +21,12 @@ export interface PackageState {
   now: number;
 }
 
-/** A claim published on npm that nobody brought to the contract yet. */
-export interface UnsubmittedClaim extends PublishedClaim {
+/** A claim published on npm that is not the one that stands. */
+export interface OtherClaim extends PublishedClaim {
   /** Whether the contract would accept its signature. */
   signed: boolean;
+  /** Whether the contract would accept its number now. */
+  placement: Placement;
 }
 
 /** Reads everything the page of a package shows, each part on its own: one that fails does not hide the others. */
@@ -62,20 +64,31 @@ export function usePackage({ escrow, isPublic, findClaim }: Mode, name: string) 
     if (running && now >= releaseAt) state.reload();
   }, [running && now >= releaseAt]);
 
-  const unsubmitted: UnsubmittedClaim | null =
-    state.data && publishedClaim.data && isUnsubmitted(publishedClaim.data, state.data.claim)
-      ? publishedClaim.data
-      : null;
   return {
     state,
     history,
     /** Whether npm has the package. */
     published,
     publishedClaim,
-    unsubmitted,
+    otherClaim: state.data ? describeOther(publishedClaim.data, state.data.claim) : null,
     /** What waits for the package, without the tokens it has none of. */
     waiting: state.data?.balances.filter(({ amount }) => amount > 0n) ?? [],
     now,
     reload,
   };
+}
+
+/**
+ * Keeps a published claim that the contract does not have. A stale one only
+ * matters when it pays someone else than the claim that stands: its author
+ * needs to know why it does not count.
+ */
+function describeOther(
+  published: Omit<OtherClaim, "placement"> | null | undefined,
+  standing: StandingClaim | null,
+): OtherClaim | null {
+  if (!published) return null;
+  const placement = placeNumber(published.sequence, standing);
+  if (placement === "stale" && published.address === standing?.payout) return null;
+  return { ...published, placement };
 }

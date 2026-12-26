@@ -36,6 +36,15 @@ export function FullAddress({ address }: { address: string }) {
   );
 }
 
+/** A link to what an owner does when someone else claimed their package. */
+export function TakeBackLink() {
+  return (
+    <ExternalLink href="https://github.com/enzoblain/Bumptip/blob/main/docs/contract.md#take-a-claim-back">
+      take the claim back
+    </ExternalLink>
+  );
+}
+
 /** Shortens an address where it only serves as a reminder. */
 export function shortAddress(address: string): string {
   return `${address.slice(0, 4)}…${address.slice(-4)}`;

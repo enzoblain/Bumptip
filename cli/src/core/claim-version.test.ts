@@ -6,8 +6,8 @@ import { formatClaimVersion, isAccountAddress, looksLikeClaim, parseClaimVersion
 
 const address = examples.claims[0]!.payout;
 
-test("builds and reads the claims the contract accepts", () => {
-  for (const { version, sequence, payout } of examples.claims) {
+test("builds and reads the shared claims, those whose number is out of reach included", () => {
+  for (const { version, sequence, payout } of [...examples.claims, ...examples.formatOnly]) {
     assert.deepEqual(parseClaimVersion(version), { sequence, address: payout });
     assert.equal(formatClaimVersion({ sequence, address: payout }), version);
   }

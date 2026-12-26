@@ -65,13 +65,13 @@ fn a_real_npm_version_that_is_not_a_claim_is_refused() {
 // Examples shared with the CLI and the web app
 
 #[test]
-fn accepts_the_shared_claims() {
+fn checks_the_shared_claims() {
     let data = claim_examples();
     let key = fake_registry_key();
     assert_eq!(hex(&data, "registryPublicKey"), public_key(&key));
 
     let setup = Setup::new();
-    for example in data["claims"].as_array().unwrap() {
+    let submit = |example| {
         let (package, version, integrity) = (
             text(example, "package"),
             text(example, "version"),
@@ -79,15 +79,19 @@ fn accepts_the_shared_claims() {
         );
         let signature = sign(&key, &format!("{package}@{version}:{integrity}"));
         assert_eq!(hex(example, "signature"), signature, "{package}");
-
-        let claim = setup
-            .submit(package, version, integrity, &signature)
-            .unwrap();
+        setup.submit(package, version, integrity, &signature)
+    };
+    for example in data["claims"].as_array().unwrap() {
+        let claim = submit(example).unwrap();
         assert_eq!(claim.sequence, example["sequence"].as_u64().unwrap());
         assert_eq!(
             claim.payout.to_string(),
             setup.string(text(example, "payout"))
         );
+    }
+    // Their form and signature pass: only the number stops them.
+    for example in data["formatOnly"].as_array().unwrap() {
+        assert_eq!(submit(example), Err(Some(Error::ClaimOutOfReach)));
     }
 }
 

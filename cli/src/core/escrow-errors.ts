@@ -1,3 +1,4 @@
+import { MAX_CLAIM_STEP } from "./claim-rule.ts";
 import { UserError } from "./user-error.ts";
 
 /** What each contract error means for the user, and what they can do. Codes: docs/contract.md. */
@@ -15,6 +16,7 @@ const ESCROW_ERRORS: Record<number, string> = {
   8811: "Nothing waits for this package in this token: it was already released or refunded, or nobody paid.",
   8812: "This account has nothing waiting for this package: it never paid, or the money was refunded or released.",
   8813: "This payment cannot be taken back now. It can be during a claim's delay, or once the refund period is over.",
+  8814: `This claim's number is too large: it can be at most ${MAX_CLAIM_STEP} above the claim that stands, and at most ${MAX_CLAIM_STEP} for a first claim. \`npx --no bumptip claim <package> --to <address>\` finds one that the contract accepts.`,
 };
 
 /** Errors of Stellar's own token contract. */

@@ -5,8 +5,8 @@
  *
  * Usage: npm run record-example
  *
- * To run once per test contract. The claim has the largest number the contract
- * accepts, so nobody can replace it with the public fake key.
+ * To run once per test contract. Anyone can replace the claim later with the
+ * public fake key: the file tells what happened, not what the contract holds.
  */
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -25,11 +25,11 @@ const FILE = join(import.meta.dirname, "../../contracts/recorded-claim.json");
 await runScript(async (rpcUrl, sent) => {
   const escrow = new Escrow(TEST_DEPLOYMENT.contractId, rpcUrl, DELAYS);
   if (await retry(() => escrow.getClaim(NAME))) {
-    throw new Error(`${NAME} is already claimed on this contract, for good`);
+    throw new Error(`${NAME} is already claimed on this contract: the example starts from an unclaimed package`);
   }
   const signer = await createAccount((address) => escrow.accountExists(address));
   const payout = Keypair.random().publicKey();
-  const proof = await publishTestClaim(NAME, { sequence: Number.MAX_SAFE_INTEGER, address: payout });
+  const proof = await publishTestClaim(NAME, { sequence: 1, address: payout });
   sent.push(await sendOnce(escrow, () => escrow.fund(signer, XLM.contractId, [{ package: NAME, amount: 50_000_000n }])));
   sent.push(await sendOnce(escrow, () => escrow.claim(signer, proof)));
   const claim = (await retry(() => escrow.getClaim(NAME)))!;
@@ -42,7 +42,7 @@ await runScript(async (rpcUrl, sent) => {
   }
   const recorded = {
     description:
-      "TEST DATA. A complete claim on the test contract, signed with the FAKE registry key and recorded by scripts/demo/record-example.ts. The web app shows these transactions once Stellar servers have forgotten their events. Amounts are in the smallest unit of the token named by `symbol`, times in Unix seconds.",
+      "TEST DATA. A complete claim on the test contract, signed with the FAKE registry key and recorded by scripts/demo/record-example.ts. The web app shows it as a record of what happened, whatever claim stands now. Amounts are in the smallest unit of the token named by `symbol`, times in Unix seconds.",
     contractId: TEST_DEPLOYMENT.contractId,
     package: NAME,
     recordedAt: await retry(() => escrow.ledgerTime()),

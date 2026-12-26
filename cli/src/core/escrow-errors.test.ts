@@ -7,11 +7,15 @@ const CONTRACT = readFileSync(new URL("../../../soroban/src/contract_interface.r
 
 test("explains every error of the contract", () => {
   const codes = [...CONTRACT.matchAll(/^ {4}\w+ = (88\d\d),$/gm)].map(([, code]) => code);
-  assert.equal(codes.length, 13);
+  assert.equal(codes.length, 14);
   for (const code of codes) {
     const { message } = explainEscrowError(`HostError: Error(Contract, #${code})`);
     assert.match(message, new RegExp(`\\(contract error ${code}\\)$`));
   }
+});
+
+test("says which numbers are accepted when one is too large", () => {
+  assert.match(explainEscrowError("Error(Contract, #8814)").message, /at most 100 above the claim that stands, and at most 100 for a first claim/);
 });
 
 test("reports the first error, not those of the event log", () => {
@@ -28,7 +32,7 @@ test("explains token, signature and unknown failures", () => {
 });
 
 test("suggests commands that can be pasted, in the same mode", () => {
-  for (const failure of ["Error(Contract, #8808)", "Error(Contract, #8809)", "Error(Crypto, InvalidInput)"]) {
+  for (const failure of ["Error(Contract, #8808)", "Error(Contract, #8814)", "Error(Contract, #8809)", "Error(Crypto, InvalidInput)"]) {
     const { message } = explainEscrowError(failure);
     assert.doesNotMatch(message, /`bumptip/);
     assert.doesNotMatch(message, /--test-data/);
