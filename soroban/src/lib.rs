@@ -27,4 +27,6 @@ pub use contract_interface::{
 pub use escrow::{Escrow, EscrowClient};
 
 #[cfg(test)]
+extern crate std;
+#[cfg(test)]
 mod test;

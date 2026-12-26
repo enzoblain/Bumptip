@@ -37,7 +37,7 @@ It needs Node 22.18 or later and a network connection: no key, account, Rust or 
 | Refused: the signature is for another package | Test data | [failed transaction](https://stellar.expert/explorer/testnet/tx/1e3826a8a9f508f5b2e83bb7838e5e09193bb99c2460dc5ccdb638f4940637d3) |
 | Refused: the same claim sent again | Test data | [failed transaction](https://stellar.expert/explorer/testnet/tx/8e0584ba2af03ed92e86bcca49d57488851ceb35fc40c6fcc7baba5c96a94c2e) |
 | A payer takes back money paid to a package nobody claimed, after the refund period (5 minutes on the test contract) | Test data | [payment](https://stellar.expert/explorer/testnet/tx/d424a2f167f6dc45ae43be45916003b75f48f1bcfe56b225518285f26a463e9d), [refund](https://stellar.expert/explorer/testnet/tx/b66af87be297485c7a22529712c3ed71ce3b103abb2d28c5ee48043db5046921), [`refund`](soroban/src/escrow.rs) |
-| The contract's rules are unit tested, with a real npm signature among the cases | Both | [`test.rs`](soroban/src/test.rs), run by [CI](.github/workflows/ci.yml) |
+| The contract's rules are unit tested, with a real npm signature among the cases | Both | [contract tests](soroban/src/test), run by [CI](.github/workflows/ci.yml) |
 | The web app and the CLI check signatures with the same code | | [`signature.ts`](cli/src/core/signature.ts) |
 
 A refused transaction shows as "Failed" in the explorer, without the reason. The reason is in the Stellar server's logs, kept about 7 days: the failed transactions above stay, and `npm run demo` makes fresh ones with their reasons ([how refusals are proven](docs/testnet.md#how-refusals-are-proven)).
