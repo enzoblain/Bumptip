@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { StandingClaim } from "../../cli/src/core/contract-values.ts";
-import { UserError } from "../../cli/src/core/user-error.ts";
-import { findChangedClaims, InsufficientBalance, prepareReview } from "./review.ts";
+import { InsufficientBalance, UserError } from "../../cli/src/core/user-error.ts";
+import { findChangedClaims, prepareReview } from "./review.ts";
 import type { Wallet } from "./wallet.ts";
 
 const XLM = { symbol: "XLM", contractId: "C-XLM", decimals: 7 };

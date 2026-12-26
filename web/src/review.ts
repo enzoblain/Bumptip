@@ -3,7 +3,7 @@ import type { StandingClaim } from "../../cli/src/core/contract-values.ts";
 import type { Escrow } from "../../cli/src/core/escrow.ts";
 import { formatAmount } from "../../cli/src/core/format.ts";
 import { retry } from "../../cli/src/core/retry.ts";
-import { UserError } from "../../cli/src/core/user-error.ts";
+import { InsufficientBalance, UserError } from "../../cli/src/core/user-error.ts";
 import { mapLimited } from "./concurrency.ts";
 import { splitAmount, type Split } from "./payment.ts";
 import type { Wallet } from "./wallet.ts";
@@ -40,11 +40,6 @@ export interface Review extends ClaimReading {
 }
 
 type Reader = Pick<Escrow, "tokenBalance" | "ledgerTime" | "getClaim" | "fundFee">;
-
-/** The amount asked for is more than the account has. */
-export class InsufficientBalance extends UserError {
-  override name = "InsufficientBalance";
-}
 
 /** Reads everything the visitor must know before paying. Fails rather than hide a claim. */
 export async function prepareReview(escrow: Reader, order: Order): Promise<Review> {

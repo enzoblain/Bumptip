@@ -3,6 +3,7 @@ import { test, type TestContext } from "node:test";
 import { Account, Address, nativeToScVal, TransactionBuilder, xdr } from "@stellar/stellar-sdk/base";
 import {
   ACCOUNT,
+  ACCOUNT_ENTRY,
   contractMap,
   DAY,
   ended,
@@ -19,7 +20,7 @@ import {
 import { NETWORK, TEST_DEPLOYMENT, TOKENS } from "./deployments.ts";
 import { Escrow } from "./escrow.ts";
 import type { SignedTransaction } from "./signer.ts";
-import { ConnectionError, UnconfirmedError, UserError } from "./user-error.ts";
+import { ConnectionError, InsufficientBalance, UnconfirmedError, UserError } from "./user-error.ts";
 
 const HASH = "a".repeat(64);
 const { contractId } = TEST_DEPLOYMENT;
@@ -328,6 +329,58 @@ test("counts the network's fee for the resources in the fee of a payment", async
   const { escrow } = await serve(t, READY);
   // 100,000 to be included, and 100 for the resources of the simulation.
   assert.equal(await escrow.fundFee(ACCOUNT, TOKENS[0]!.contractId, [{ package: "express", amount: 1n }]), 100_100n);
+});
+
+/** The payer's account once it paid, as a simulation shows it. */
+function payerAfter(balance: bigint, numSubEntries: number, ext: xdr.AccountEntryExt = xdr.AccountEntryExt.v0()) {
+  const data = xdr.LedgerEntryData.fromXDR(ACCOUNT_ENTRY.xdr, "base64");
+  assert.ok(data.type === "account");
+  const account = new xdr.AccountEntry({ ...data.account, balance, numSubEntries, ext });
+  const after = new xdr.LedgerEntry({
+    lastModifiedLedgerSeq: 1,
+    data: xdr.LedgerEntryData.account(account),
+    ext: xdr.LedgerEntryExt.v0(),
+  }).toXDR("base64");
+  return [{ type: 2, key: ACCOUNT_ENTRY.key, before: after, after }];
+}
+
+test("refuses a payment in XLM that leaves too little for the fee, and says how much can be paid", async (t) => {
+  const FEE = 100_100n;
+  const RESERVE = 5_000_000n;
+  const pay = async (amount: bigint, ...account: Parameters<typeof payerAfter>) => {
+    const simulateTransaction = { ...simulated(xdr.ScVal.scvVoid()), stateChanges: payerAfter(...account) };
+    const { asked, escrow } = await serve(t, { ...READY, simulateTransaction });
+    const payments = [{ package: "a", amount: amount - 1n }, { package: "b", amount: 1n }];
+    const fee = await escrow.fundFee(ACCOUNT, TOKENS[0]!.contractId, payments).catch((error: unknown) => {
+      assert.ok(error instanceof InsufficientBalance);
+      return error.message;
+    });
+    // Nothing more is asked for this.
+    assert.deepEqual(asked, ["getNetwork", "simulateTransaction"]);
+    return fee;
+  };
+  // Two entries for the account, one for a trustline.
+  assert.equal(await pay(50_000_000n, 3n * RESERVE + FEE, 1), FEE);
+  assert.match(String(await pay(50_000_000n, 3n * RESERVE + FEE - 1n, 1)), /can pay 4\.9999999 XLM at most: .*up to 0\.01001 XLM\. Enter a smaller amount/);
+  assert.match(String(await pay(50_000_000n, 3n * RESERVE, 1)), /can pay 4\.98999 XLM at most/);
+  assert.match(String(await pay(FEE, 2n * RESERVE, 0)), /too little XLM to pay anything.*Add XLM/);
+
+  // Two sponsored entries, one sponsoring, and an offer that may sell 7 stroops.
+  const ext = xdr.AccountEntryExt.v1(
+    new xdr.AccountEntryExtensionV1({
+      liabilities: new xdr.Liabilities({ buying: 9n, selling: 7n }),
+      ext: xdr.AccountEntryExtensionV1Ext.v2(
+        new xdr.AccountEntryExtensionV2({
+          numSponsored: 2,
+          numSponsoring: 1,
+          signerSponsoringIDs: [],
+          ext: xdr.AccountEntryExtensionV2Ext.v0(),
+        }),
+      ),
+    }),
+  );
+  assert.equal(await pay(50_000_000n, 3n * RESERVE + 7n + FEE, 2, ext), FEE);
+  assert.match(String(await pay(50_000_000n, 3n * RESERVE + 6n + FEE, 2, ext)), /can pay 4\.9999999 XLM at most/);
 });
 
 test("lists what happened to a package from every page, the newest first", async (t) => {
