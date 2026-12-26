@@ -129,6 +129,33 @@ test("a refund that passed while the page was reloaded says so, and is not offer
   answer.resolve({ hash: HASH, value: AMOUNT });
 });
 
+for (const next of [stubWallet(BOB), null]) {
+  test(`a refund approved after the account was ${next ? "changed" : "disconnected"} is shown and followed`, async () => {
+    const signature = deferred<void>();
+    let outcome: LateOutcome = "unknown";
+    const { connect } = openPackagePage({
+      getDeposit: async (payer, ...args) => (payer === ALICE ? paidAt(1)(payer, ...args) : null),
+      refund: async (signer) => {
+        await signature.promise;
+        signer.beforeSend?.(SIGNED);
+        throw LOST;
+      },
+      findOutcome: async () => outcome,
+    });
+    fireEvent.click(await screen.findByRole("button", TAKE_BACK));
+    await screen.findByText(/Approve it in Varial/);
+    act(() => connect(next));
+    await screen.findByText(next ? /GAAA…AWHF has nothing waiting/ : /Connect the account you paid with/);
+    signature.resolve();
+    await screen.findByText("Sent, but not confirmed yet");
+    assert.ok(screen.getByText("5 XLM, back to the account GDDY…JTPR."));
+
+    outcome = "passed";
+    fireEvent.click(screen.getByRole("button", { name: "Check again" }));
+    await screen.findByText(/^The money is back in/);
+  });
+}
+
 test("payments are those of the connected account", async () => {
   const { connect } = openPackagePage(
     { getDeposit: async (payer, ...args) => (payer === ALICE ? paidAt(1)(payer, ...args) : null) },

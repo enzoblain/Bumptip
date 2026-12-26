@@ -13,6 +13,7 @@ export interface Pot {
 
 /** Shared by every component: when storage is blocked, what is pending is only known here. */
 const known = new Map<string, PendingPayments>();
+const listeners = new Set<() => void>();
 
 /** Remembers the refund that one account asked for: another account has its own money there. */
 export function pendingRefund({ mode, name, token }: Pot, account: string): PendingPayments {
@@ -39,13 +40,31 @@ export function listPendingRefunds(
   });
 }
 
+/**
+ * Calls `listener` when {@link listPendingRefunds} may have changed, from here
+ * or from another tab: a refund can be approved after its account was
+ * disconnected. Returns how to stop.
+ */
+export function watchPendingRefunds(listener: () => void): () => void {
+  listeners.add(listener);
+  addEventListener("storage", listener);
+  return () => {
+    listeners.delete(listener);
+    removeEventListener("storage", listener);
+  };
+}
+
 /** No package name holds a colon. */
 const prefix = ({ testData }: Pot["mode"]) => `${testData ? "test-" : ""}pending:`;
 const refundsOf = (mode: Pot["mode"], name: string) => `${prefix(mode)}refund:${name}:`;
 
 function find(key: string): PendingPayments {
-  const pending = known.get(key) ?? new PendingPayments(key);
+  const existing = known.get(key);
+  if (existing) return existing;
+  const pending = new PendingPayments(key);
   known.set(key, pending);
+  // Kept as long as the tab, as `known` is.
+  pending.watch(() => listeners.forEach((listener) => listener()));
   return pending;
 }
 

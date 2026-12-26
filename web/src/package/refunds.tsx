@@ -11,7 +11,7 @@ import { TransactionResult } from "../components/transaction-progress.tsx";
 import { WalletPanel } from "../components/wallet-panel.tsx";
 import { isUnderWay, useLoad, useWallet } from "../hooks.ts";
 import type { Mode } from "../mode.ts";
-import { listPendingRefunds, pendingRefund, type Pot } from "../pending-actions.ts";
+import { listPendingRefunds, pendingRefund, watchPendingRefunds, type Pot } from "../pending-actions.ts";
 import { useEscrowAction } from "./use-escrow-action.ts";
 import type { PackageState } from "./use-package.ts";
 
@@ -91,8 +91,7 @@ function useRefundLines(mode: Mode, name: string, connected: string | undefined)
         ),
       ]);
     update();
-    addEventListener("storage", update);
-    return () => removeEventListener("storage", update);
+    return watchPendingRefunds(update);
   }, []);
   return [
     ...(connected ? TOKENS.map((token) => ({ token, account: connected })) : []),

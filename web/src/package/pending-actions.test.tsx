@@ -326,12 +326,15 @@ test("a pending refund does not block the refund of another account", async () =
 
 for (const [when, isTold] of Object.entries({ "while the page opens": false, later: true })) {
   test(`the refund that another account sends from another tab is shown, ${when}`, async () => {
-    openPackagePage({ getDeposit: paidAt(1) }, { wallet: stubWallet(BOB) });
+    // A package that no other test opened: this tab never heard of the refund.
+    const name = isTold ? "told-later" : "told-never";
+    const key = ACTIONS.refund.key.replace("express", name);
+    openPackagePage({ getDeposit: paidAt(1) }, { name, wallet: stubWallet(BOB) });
     await screen.findByRole("heading", { name: "Your payments" });
     if (isTold) await pause();
     act(() => {
-      localStorage.setItem(ACTIONS.refund.key, PENDING);
-      if (isTold) dispatchEvent(new StorageEvent("storage", { key: ACTIONS.refund.key }));
+      localStorage.setItem(key, PENDING);
+      if (isTold) dispatchEvent(new StorageEvent("storage", { key }));
     });
     await screen.findByText(NOT_CONFIRMED);
     assert.ok(screen.getByText(ACTIONS.refund.about));
