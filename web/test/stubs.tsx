@@ -1,8 +1,8 @@
 /** Stands in for npm, the contract and the wallet, at the edge of the app. */
-import { render } from "@testing-library/preact";
+import { act, render } from "@testing-library/preact";
 import type { ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
-import type { Deployment } from "../../cli/src/core/deployments.ts";
+import { TOKENS, type Deployment } from "../../cli/src/core/deployments.ts";
 import type { Escrow } from "../../cli/src/core/escrow.ts";
 import type { Signer } from "../../cli/src/core/signer.ts";
 import { WalletContext } from "../src/hooks.ts";
@@ -11,6 +11,8 @@ import type { Wallet } from "../src/wallet.ts";
 
 /** The network's time when a test starts: far from this computer's, which must not be used. */
 export const LEDGER_TIME = 2_000_000_000;
+/** The token that is not XLM. */
+export const USDC = TOKENS.find(({ symbol }) => symbol === "USDC")!;
 export const HASH = "ab".repeat(32);
 export const ALICE = "GDDYGAQKTKCUXBC6JWHA3K3H7GA24ONDJEW4HVUCZGARO7A5LVORJTPR";
 export const BOB = "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF";
@@ -100,3 +102,6 @@ export function renderPage(page: ComponentChildren, wallet: Wallet | null) {
 export function deferred<T>() {
   return Promise.withResolvers<T>();
 }
+
+/** Lets every answer that is ready reach the page. */
+export const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 20)));

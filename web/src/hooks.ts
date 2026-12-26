@@ -64,6 +64,11 @@ export type TransactionState =
   | { status: "forgotten"; hash: string }
   | { status: "done"; hash: string };
 
+/** Tells whether a transaction is being signed or sent. */
+export function isUnderWay({ status }: TransactionState): boolean {
+  return status === "signing" || status === "sending";
+}
+
 /**
  * Sends one transaction at a time and follows it to its result.
  *

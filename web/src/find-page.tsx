@@ -1,5 +1,6 @@
 import { useState } from "preact/hooks";
 import { isPackageName } from "../../cli/src/core/package-spec.ts";
+import { FieldHelp } from "./components/field-help.tsx";
 import type { Mode } from "./mode.ts";
 import { formatRoute } from "./route.ts";
 
@@ -40,9 +41,9 @@ export function FindPage({ mode: { testData } }: { mode: Mode }) {
             }}
             onBlur={() => name.trim() !== "" && validate()}
           />
-          <p id="package-name-help" class={error ? "error" : "secondary"} role={error ? "alert" : undefined}>
-            {error ?? "With its scope if it has one, such as @babel/core."}
-          </p>
+          <FieldHelp id="package-name-help" error={error}>
+            With its scope if it has one, such as @babel/core.
+          </FieldHelp>
         </div>
         <button type="submit" class="primary">
           Show package

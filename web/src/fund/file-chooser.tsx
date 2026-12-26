@@ -1,6 +1,7 @@
 import { useRef, useState } from "preact/hooks";
+import { FieldHelp } from "../components/field-help.tsx";
 import { explain } from "../hooks.ts";
-import { readDependencies, type Dependencies } from "../package-json.ts";
+import { MAX_LENGTH, readDependencies, TOO_LARGE, type Dependencies } from "../package-json.ts";
 
 /** Lets the visitor paste, drop or choose a `package.json`. */
 export function FileChooser({
@@ -30,8 +31,8 @@ export function FileChooser({
   const openFile = async (file: File | undefined) => {
     if (!file) return;
     // Not read at all when it is too large: it could be anything.
-    if (file.size > 1024 * 1024) {
-      setError("This file is over 1 MB, too large for a package.json. Choose another one.");
+    if (file.size > MAX_LENGTH) {
+      setError(TOO_LARGE);
       return;
     }
     readFile(await file.text());
@@ -50,9 +51,10 @@ export function FileChooser({
       <h2 id="file-title">Choose what to pay</h2>
       <div class="field">
         <label for="package-json">Your package.json</label>
-        <p id="package-json-help" class={error ? "error" : "secondary"} role={error ? "alert" : undefined}>
-          {error ?? "Paste it, drop the file here or choose it. It stays in your browser: only package names are sent, to npm and to Stellar."}
-        </p>
+        <FieldHelp id="package-json-help" error={error}>
+          Paste it, drop the file here or choose it. It stays in your browser: only package names are
+          sent, to npm and to Stellar.
+        </FieldHelp>
         <textarea
           id="package-json"
           rows={5}

@@ -1,4 +1,5 @@
-import { CompleteClaimLink, inWords } from "../components.tsx";
+import { CompleteClaimLink } from "../components/links.tsx";
+import { inWords } from "../components/time.tsx";
 import type { Mode } from "../mode.ts";
 
 /** The idea in three steps, until the visitor starts. */

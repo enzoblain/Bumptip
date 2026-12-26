@@ -1,0 +1,167 @@
+/* What people press, type in or answer. */
+
+button,
+.button,
+input:not([type="checkbox"]),
+select,
+textarea {
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+button,
+select {
+  font-family: inherit;
+}
+
+button,
+.button {
+  display: inline-block;
+  font-weight: 500;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+button:hover,
+.button:hover {
+  border-color: var(--text);
+}
+
+.primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.danger {
+  border-color: var(--error);
+  color: var(--error);
+}
+
+button[aria-busy="true"],
+button:disabled {
+  cursor: progress;
+  opacity: 0.7;
+}
+
+input:not([type="checkbox"]),
+select,
+textarea {
+  width: 100%;
+  padding-inline: 12px;
+}
+
+textarea {
+  resize: vertical;
+}
+
+[aria-invalid="true"] {
+  border-color: var(--error);
+}
+
+label {
+  font-weight: 500;
+}
+
+.field {
+  display: grid;
+  gap: 4px;
+}
+
+.field input {
+  max-width: 480px;
+}
+
+.amount {
+  display: grid;
+  grid-template-columns: minmax(0, 240px) 120px;
+  gap: 16px;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  font-weight: 400;
+}
+
+.check input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.actions.start {
+  justify-content: flex-start;
+}
+
+.wallet,
+.payment {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+
+.choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 256px), 1fr));
+  gap: 16px 24px;
+}
+
+.choices > div {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  justify-items: start;
+}
+
+.command {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-block: 8px 16px;
+}
+
+.command code {
+  flex: 1 1 320px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+dialog {
+  width: min(480px, calc(100% - 32px));
+  padding: 24px;
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+}
+
+dialog[open] {
+  display: grid;
+  gap: 16px;
+}
+
+dialog::backdrop {
+  background: rgb(0 0 0 / 50%);
+}

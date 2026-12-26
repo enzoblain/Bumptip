@@ -1,13 +1,10 @@
 import { XLM, type Deployment } from "../../../cli/src/core/deployments.ts";
 import { formatAmount } from "../../../cli/src/core/format.ts";
-import {
-  FocusedHeading,
-  FullAddress,
-  inWords,
-  Notice,
-  Time,
-  TransactionProgress,
-} from "../components.tsx";
+import { FocusedHeading } from "../components/focused-heading.tsx";
+import { FullAddress } from "../components/links.tsx";
+import { Notice } from "../components/notice.tsx";
+import { inWords, Time } from "../components/time.tsx";
+import { TransactionProgress } from "../components/transaction-progress.tsx";
 import type { Review } from "../review.ts";
 import { countPackages, Rounding } from "./split.tsx";
 import type { PaymentFlow } from "./use-payment.ts";

@@ -1,89 +1,174 @@
 import "../test/dom.ts";
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { cleanup, fireEvent, screen } from "@testing-library/preact";
-import { XLM } from "../../cli/src/core/deployments.ts";
-import {
-  BOB,
-  HASH,
-  LEDGER_TIME,
-  renderPage,
-  SIGNED,
-  stubEscrow,
-  stubMode,
-  stubWallet,
-  type EscrowStub,
-} from "../test/stubs.tsx";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/preact";
+import npm from "../../contracts/npm-signature.json" with { type: "json" };
+import recorded from "../../contracts/recorded-claim.json" with { type: "json" };
+import { fromHex } from "../../cli/src/core/bytes.ts";
+import { TEST_DEPLOYMENT, XLM } from "../../cli/src/core/deployments.ts";
+import type { PackageEvent } from "../../cli/src/core/history.ts";
+import { UserError } from "../../cli/src/core/user-error.ts";
+import { AMOUNT, openPackagePage, RIPE_CLAIM } from "../test/package-page.tsx";
+import { ALICE, BOB, deferred, HASH, LEDGER_TIME, renderPage, settle, stubEscrow, stubMode } from "../test/stubs.tsx";
 import { PackagePage } from "./package-page.tsx";
 
-const AMOUNT = 5_0000000n;
-/** The page must not need a press on "Refresh", only the time that passes: longer than its clock's step. */
-const SOON = { timeout: 4000 };
+const region = (name: string) => screen.findByRole("region", { name });
+/** The step of the claim that the page says is under way. */
+const currentStep = (claim: HTMLElement) => claim.querySelector('[aria-current="step"] h3')?.textContent;
 
-/** When the page first asked for the network's time, on this computer's clock. */
-let askedAt: number;
-
-/** Fails if the page says that 2 seconds passed before they did. */
-const assertNotEarly = () => {
-  const passed = performance.now() - askedAt;
-  assert.ok(passed >= 2000, `the button appeared after ${Math.round(passed)} ms`);
-};
-
-/** Opens the page of a package that 5 XLM wait for. */
-function openPage(replaced: Partial<EscrowStub>) {
-  const escrow = stubEscrow({
-    balance: async (_name, token) => (token === XLM.contractId ? AMOUNT : 0n),
-    ...replaced,
-  });
-  askedAt = performance.now();
-  renderPage(<PackagePage mode={stubMode(escrow)} name="express" />, stubWallet());
-}
-
-const paidAt = (fundedAt: number): EscrowStub["getDeposit"] => async (_payer, _name, token) =>
-  token === XLM.contractId ? { amount: AMOUNT, fundedAt } : null;
+/** A claim published on npm, with the signature of a real version. */
+const findClaim = async () => ({
+  claim: { sequence: 3, address: BOB, version: `0.0.0-stellar.3.${BOB}` },
+  manifest: npm.published,
+});
 
 afterEach(cleanup);
 
-test("the refund button appears by itself when its date passes", async () => {
-  const { refundPeriod } = stubMode(stubEscrow()).deployment;
-  openPage({ getDeposit: paidAt(LEDGER_TIME + 2 - refundPeriod) });
-  await screen.findByText(/You can take it back from/);
-  assert.ok(!screen.queryByRole("button", { name: "Take back 5 XLM" }));
-  const refund = await screen.findByRole("button", { name: "Take back 5 XLM" }, SOON);
-  assertNotEarly();
-  fireEvent.click(refund);
-  await screen.findByText("The money is back in your account");
-});
-
-test("the release button appears by itself when the delay ends, and stays", async () => {
-  let readings = 0;
-  openPage({
-    getClaim: async () => ({ sequence: 1, payout: BOB, releaseAt: LEDGER_TIME + 2 }),
-    // The page reads again at the end of the delay, before the network closed a ledger.
-    ledgerTime: async () => LEDGER_TIME + (readings++ === 0 ? 0 : 1),
+test("a package without a claim shows its money, its history and how to pay it", async () => {
+  openPackagePage({
+    history: async () => ({
+      since: LEDGER_TIME - 86_400,
+      events: [
+        { type: "funded", hash: HASH, time: LEDGER_TIME - 60, payer: ALICE, token: XLM.contractId, amount: AMOUNT },
+        { type: "funded", hash: "cd".repeat(32), time: LEDGER_TIME - 90, payer: ALICE, token: BOB, amount: 1n },
+      ],
+    }),
   });
-  await screen.findByText(/left, until/);
-  assert.ok(!screen.queryByRole("button", { name: "Send 5 XLM" }));
-  await screen.findByRole("button", { name: "Send 5 XLM" }, SOON);
-  assertNotEarly();
-  await new Promise((resolve) => setTimeout(resolve, 100));
-  assert.equal(readings, 2);
-  assert.ok(screen.queryByRole("button", { name: "Send 5 XLM" }));
+  const money = await region("Money waiting");
+  assert.ok(await within(money).findByText("5 XLM"));
+  const pay = await within(money).findByRole("link", { name: "Pay this package" });
+  assert.equal(pay.getAttribute("href"), "#/pay/express");
+
+  const claim = await region("Claim");
+  assert.ok(within(claim).getByText("Nobody has claimed this package yet."));
+  assert.equal(currentStep(claim), "Published Now");
+  assert.ok(!screen.queryByRole("region", { name: "Send the money to the claimed address" }));
+
+  const activity = await region("Recent activity");
+  const [, known, unknown] = await within(activity).findAllByRole("row");
+  assert.match(known!.textContent!, /^5 XLM paid by GDDY…JTPR/);
+  assert.match(unknown!.textContent!, /^An unknown token paid by/);
+  assert.match(within(known!).getByRole("link").getAttribute("href")!, new RegExp(`/tx/${HASH}$`));
+  assert.ok(await region("Are you the author?"));
 });
 
-test("two presses on a refund at once ask for one", async () => {
-  let refunds = 0;
-  openPage({
-    getDeposit: paidAt(1),
-    refund: async (signer) => {
-      refunds++;
-      signer.beforeSend?.(SIGNED);
-      return { hash: HASH, value: AMOUNT };
+test("a claim shows its whole address and the step it reached", async () => {
+  openPackagePage({ getClaim: async () => ({ ...RIPE_CLAIM, releaseAt: LEDGER_TIME + 3600 }) });
+  const claim = await region("Claim");
+  assert.ok(within(claim).getByText(BOB));
+  assert.equal(currentStep(claim), "Public delay Now");
+  assert.ok(within(claim).getByText(/^1 h left, until|^59 min \d+ s left, until/));
+});
+
+test("a name that npm does not have cannot be paid", async () => {
+  openPackagePage({}, { isPublic: async () => false });
+  await screen.findByText("npm has no public package with this name");
+  assert.ok(within(await region("Money waiting")).getByText("5 XLM"));
+  assert.ok(!screen.queryByRole("link", { name: "Pay this package" }));
+});
+
+test("without an answer from npm, the money is shown but cannot be added to", async () => {
+  let fails = true;
+  const isPublic = async () => {
+    if (fails) throw new UserError("npm did not answer.");
+    return true;
+  };
+  openPackagePage({}, { isPublic });
+  assert.match((await screen.findByRole("alert")).textContent!, /npm could not be read.*npm did not answer/);
+  assert.ok(await within(await region("Money waiting")).findByText("5 XLM"));
+  assert.ok(!screen.queryByRole("link", { name: "Pay this package" }));
+  fails = false;
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+  await screen.findByRole("link", { name: "Pay this package" });
+});
+
+test("a contract that cannot be read is not shown as an empty one", async () => {
+  let fails = true;
+  openPackagePage({
+    getClaim: async () => {
+      if (fails) throw new UserError("The server gave no answer.");
+      return null;
     },
   });
-  const refund = await screen.findByRole("button", { name: "Take back 5 XLM" });
-  fireEvent.click(refund);
-  fireEvent.click(refund);
-  await screen.findByText("The money is back in your account");
-  assert.equal(refunds, 1);
+  assert.match((await screen.findByRole("alert")).textContent!, /The contract could not be read/);
+  assert.ok(!screen.queryByText(/^Nothing waits/));
+  assert.ok(!screen.queryByRole("region", { name: "Claim" }));
+  fails = false;
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+  assert.ok(await region("Claim"));
+  assert.ok(!screen.queryByRole("alert"));
+});
+
+test("\"Refresh\" reads everything again", async () => {
+  let balance = 0n;
+  let isPublic = false;
+  let events: PackageEvent[] = [];
+  openPackagePage(
+    {
+      balance: async (_name, token) => (token === XLM.contractId ? balance : 0n),
+      history: async () => ({ since: LEDGER_TIME - 86_400, events }),
+    },
+    { isPublic: async () => isPublic, findClaim: async () => (isPublic ? findClaim() : null) },
+  );
+  await screen.findByText(/^Nothing waits for this package now/);
+  await screen.findByText("Nothing happened to this package since then.");
+  await screen.findByText("npm has no public package with this name");
+  balance = AMOUNT;
+  isPublic = true;
+  events = [{ type: "refunded", hash: HASH, time: LEDGER_TIME, payer: ALICE, token: XLM.contractId, amount: 1n }];
+  fireEvent.click(await screen.findByRole("button", { name: "Refresh" }));
+  await screen.findByText("5 XLM");
+  await screen.findByText(/^0\.0000001 XLM taken back by/);
+  await screen.findByText(/^A newer claim is published/);
+  await screen.findByRole("link", { name: "Pay this package" });
+});
+
+test("an answer that comes after a newer one is dropped", async () => {
+  const late = deferred<bigint>();
+  const balances = [Promise.resolve(0n), late.promise, Promise.resolve(AMOUNT)];
+  openPackagePage({ balance: (_name, token) => (token === XLM.contractId ? balances.shift()! : Promise.resolve(0n)) });
+  await screen.findByText(/^Nothing waits for this package now/);
+  fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Refreshing…" }));
+  await screen.findByText("5 XLM");
+  late.resolve(1n);
+  await settle();
+  assert.ok(screen.getByText("5 XLM"));
+});
+
+test("a claim that npm signed and nobody submitted comes with its command", async () => {
+  openPackagePage({ npmKey: async () => fromHex(npm.contract.publicKey) }, { findClaim });
+  await screen.findByText("A newer claim is published and not submitted yet");
+  const claim = await region("Claim");
+  assert.ok(within(claim).getByText(BOB));
+  assert.ok(within(claim).getByText("npx --no bumptip claim express"));
+});
+
+test("a published claim that the contract would refuse is not to be submitted", async () => {
+  const published = { ...(await findClaim()).manifest, integrity: "sha512-altered" };
+  openPackagePage(
+    { npmKey: async () => fromHex(npm.contract.publicKey) },
+    { findClaim: async () => ({ ...(await findClaim()), manifest: published }) },
+  );
+  await screen.findByText("A newer claim is published, but the contract would refuse it");
+  assert.ok(!within(await region("Claim")).queryByRole("button", { name: "Copy command" }));
+});
+
+test("the recorded example keeps its steps once servers have forgotten them", async () => {
+  const mode = stubMode(
+    stubEscrow({
+      getClaim: async () => recorded.claim,
+      // Someone paid it since: this does not reopen the recorded claim.
+      balance: async () => AMOUNT,
+      ledgerTime: async () => recorded.recordedAt + 30 * 86_400,
+      history: async () => ({ since: recorded.recordedAt + 23 * 86_400, events: [] }),
+    }),
+    { testData: true, deployment: TEST_DEPLOYMENT },
+  );
+  renderPage(<PackagePage mode={mode} name={recorded.package} />, null);
+  const activity = await region("Recent activity");
+  await waitFor(() => assert.equal(within(activity).getAllByRole("row").length, 1 + recorded.events.length));
+  assert.ok(within(activity).getByText(/sent to the claimed address.*\(recorded\)$/));
+  assert.ok(within(await region("Claim")).getByText(/^The money was sent to the claimed address\./));
+  assert.ok(!screen.queryByRole("link", { name: "Pay this package" }));
 });

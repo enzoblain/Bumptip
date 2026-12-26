@@ -1,4 +1,5 @@
 import { TOKENS, XLM, type Token } from "../../../cli/src/core/deployments.ts";
+import { FieldHelp } from "../components/field-help.tsx";
 
 /** Asks how much to pay, and in which token. */
 export function AmountFields({
@@ -47,12 +48,11 @@ export function AmountFields({
           </select>
         </div>
       </div>
-      <p id="amount-help" class={error ? "error" : "secondary"} role={error ? "alert" : undefined}>
-        {error ??
-          (token === XLM
-            ? "Testnet XLM, worth nothing."
-            : `Testnet ${token.symbol}, worth nothing. An author needs a trustline for ${token.symbol} to collect it; XLM needs none.`)}
-      </p>
+      <FieldHelp id="amount-help" error={error}>
+        {token === XLM
+          ? "Testnet XLM, worth nothing."
+          : `Testnet ${token.symbol}, worth nothing. An author needs a trustline for ${token.symbol} to collect it; XLM needs none.`}
+      </FieldHelp>
     </section>
   );
 }

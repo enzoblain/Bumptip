@@ -1,0 +1,45 @@
+/* Narrow screens. Last: it overrides the other files. */
+
+@media (max-width: 767.98px) {
+  h1 {
+    font-size: 1.5rem;
+  }
+
+  .account {
+    margin-left: 0;
+  }
+
+  .summary {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .summary dd {
+    margin-bottom: 12px;
+  }
+
+  th,
+  td {
+    padding-inline: 12px;
+  }
+
+  .stacked thead {
+    display: none;
+  }
+
+  .stacked tr {
+    display: grid;
+    padding-block: 8px;
+    border-top: 1px solid var(--border);
+  }
+
+  .stacked tbody tr:first-child {
+    border-top: 0;
+  }
+
+  .stacked th,
+  .stacked td {
+    padding-block: 2px;
+    border: 0;
+  }
+}

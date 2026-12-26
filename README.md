@@ -78,7 +78,7 @@ sequenceDiagram
 
 A claim stands until a larger `n` replaces it: one publication is enough for later payments. [docs/contract.md](docs/contract.md) gives every function, error and rule.
 
-Bumptip runs no server of its own. The [web app](web/src/main.tsx) is a static site that reads npm and Stellar from the browser. The [`bumptip` command](cli/src/main.ts) verifies, claims and releases ([docs/cli.md](docs/cli.md)).
+Bumptip runs no server of its own. The [web app](web/src/app.tsx) is a static site that reads npm and Stellar from the browser. The [`bumptip` command](cli/src/main.ts) verifies, claims and releases ([docs/cli.md](docs/cli.md)).
 
 ## Built with Stellar
 

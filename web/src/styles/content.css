@@ -1,0 +1,161 @@
+/* What people read. */
+
+.money {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+  font-size: 1.75rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.summary {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: baseline;
+  gap: 8px 24px;
+}
+
+.summary dt {
+  color: var(--text-secondary);
+}
+
+.summary dd {
+  margin: 0;
+}
+
+table {
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  border-spacing: 0;
+  background: var(--surface);
+}
+
+th,
+td {
+  padding: 8px 16px;
+  font-weight: 400;
+  text-align: left;
+  vertical-align: middle;
+}
+
+thead th {
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+}
+
+tbody th,
+tbody td {
+  border-top: 1px solid var(--border);
+}
+
+.number {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: normal;
+}
+
+.notice {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--tone);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.notice-title {
+  color: var(--tone);
+  font-weight: 600;
+}
+
+.info {
+  --tone: var(--accent);
+}
+
+.success {
+  --tone: var(--success);
+}
+
+.warning {
+  --tone: var(--warning);
+}
+
+.notice.error {
+  --tone: var(--error);
+  color: inherit;
+  font-size: inherit;
+}
+
+.progress:empty {
+  display: none;
+}
+
+.timeline {
+  padding: 0;
+  list-style: none;
+}
+
+.timeline li {
+  position: relative;
+  padding: 0 0 24px 32px;
+}
+
+.timeline li:last-child {
+  padding-bottom: 0;
+}
+
+.timeline li::before {
+  content: "";
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--border-control);
+  border-radius: 50%;
+  background: var(--canvas);
+}
+
+.timeline li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: 20px;
+  bottom: 0;
+  left: 9px;
+  width: 2px;
+  background: var(--border);
+}
+
+.timeline .done::before {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.timeline .current::before {
+  border-color: var(--accent);
+}
+
+.step-state {
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+.skeleton {
+  display: grid;
+  gap: 8px;
+}
+
+.skeleton span:not(.visually-hidden) {
+  height: 24px;
+  border-radius: var(--radius);
+  background: var(--border);
+}
+
+.skeleton span:last-child {
+  width: 60%;
+}
