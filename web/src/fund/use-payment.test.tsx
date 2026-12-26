@@ -375,6 +375,26 @@ for (const from of ["here", "another tab"]) {
   });
 }
 
+for (const [outcome, result] of Object.entries({
+  expired: /did not pass: no money moved/,
+  passed: /^The payment is confirmed on testnet/,
+})) {
+  test(`a payment found ${outcome} does not erase the newer one that another tab stored`, async () => {
+    const answer = deferred<LateOutcome>();
+    localStorage.setItem(PENDING_KEY, JSON.stringify(PENDING));
+    openFundPage({ findOutcome: () => answer.promise });
+    await heading("Your last payment");
+    // The browser has not told this tab yet.
+    const newer = JSON.stringify({ ...PENDING, hash: "cd".repeat(32) });
+    localStorage.setItem(PENDING_KEY, newer);
+    answer.resolve(outcome as LateOutcome);
+    await screen.findByText(result);
+    // The page forgets a payment after a paint.
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    assert.equal(localStorage.getItem(PENDING_KEY), newer);
+  });
+}
+
 test("the page asks again by itself about a payment whose result is not known", async (t) => {
   // The page of the previous test stops its timer after a paint, and must reach the real one.
   await new Promise((resolve) => setTimeout(resolve, 100));
