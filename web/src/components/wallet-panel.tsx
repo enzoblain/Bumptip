@@ -8,8 +8,15 @@ import { Notice } from "./notice.tsx";
  * Lets the visitor choose the account that signs, or shows the current one.
  *
  * @param paidBefore - when only an account that already paid is of use, not a new one.
+ * @param createAccount - makes the throwaway account; tests replace it.
  */
-export function WalletPanel({ paidBefore = false }: { paidBefore?: boolean }) {
+export function WalletPanel({
+  paidBefore = false,
+  createAccount = createThrowaway,
+}: {
+  paidBefore?: boolean;
+  createAccount?(): Promise<Wallet>;
+}) {
   const { wallet, setWallet } = useWallet();
   const panel = useRef<HTMLDivElement>(null);
   const shown = useRef(wallet);
@@ -26,7 +33,11 @@ export function WalletPanel({ paidBefore = false }: { paidBefore?: boolean }) {
       {wallet ? (
         <ConnectedAccount wallet={wallet} onLeave={() => setWallet(null)} />
       ) : (
-        <AccountChoices paidBefore={paidBefore} onConnect={setWallet} />
+        <AccountChoices
+          paidBefore={paidBefore}
+          createAccount={createAccount}
+          onConnect={setWallet}
+        />
       )}
     </div>
   );
@@ -87,9 +98,11 @@ function DiscardAccount({ address, onDiscard }: { address: string; onDiscard(): 
 
 function AccountChoices({
   paidBefore,
+  createAccount,
   onConnect,
 }: {
   paidBefore: boolean;
+  createAccount(): Promise<Wallet>;
   onConnect(wallet: Wallet): void;
 }) {
   const [pending, setPending] = useState<Wallet["kind"] | null>(null);
@@ -100,7 +113,7 @@ function AccountChoices({
     setPending(kind);
     setError(null);
     try {
-      onConnect(await (kind === "varial" ? connectVarial() : createThrowaway()));
+      onConnect(await (kind === "varial" ? connectVarial() : createAccount()));
     } catch (failure) {
       setError(explain(failure));
     } finally {

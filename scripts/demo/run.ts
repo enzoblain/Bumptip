@@ -19,6 +19,7 @@ import {
 } from "../../cli/src/core/deployments.ts";
 import { Escrow } from "../../cli/src/core/escrow.ts";
 import { formatAmount, formatDuration } from "../../cli/src/core/format.ts";
+import { createAccount } from "../../cli/src/core/friendbot.ts";
 import {
   fetchPackage,
   fetchRegistryKeys,
@@ -31,7 +32,6 @@ import { proveVersion } from "../../cli/src/core/signature.ts";
 import type { Signer } from "../../cli/src/core/signer.ts";
 import type { Receipt, Resources } from "../../cli/src/core/transactions.ts";
 import { UserError } from "../../cli/src/core/user-error.ts";
-import { createAccount } from "../testnet/accounts.ts";
 import { Testnet } from "../testnet/client.ts";
 import { DELAYS, sendOnce, waitForLedger } from "../testnet/follow.ts";
 import { runScript } from "../testnet/script.ts";
@@ -104,7 +104,8 @@ await runScript(async (rpcUrl, sent) => {
   };
 
   say("Creating two throwaway accounts, funded with play money by friendbot");
-  const [payer, courier] = await Promise.all([createAccount(escrow), createAccount(escrow)]);
+  const accountExists = (address: string) => escrow.accountExists(address);
+  const [payer, courier] = await Promise.all([createAccount(accountExists), createAccount(accountExists)]);
   // Only its address is kept: the author needs no account and signs nothing.
   const author = Keypair.random().publicKey();
   const thief = Keypair.random().publicKey();

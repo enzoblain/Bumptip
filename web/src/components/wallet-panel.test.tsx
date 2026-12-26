@@ -1,18 +1,15 @@
 import "../../test/dom.ts";
 import assert from "node:assert/strict";
-import { afterEach, test, type TestContext } from "node:test";
+import { afterEach, test } from "node:test";
 import { cleanup, fireEvent, screen } from "@testing-library/preact";
-import { ALICE, deferred, renderPage } from "../../test/stubs.tsx";
+import { ALICE, deferred, renderPage, stubWallet } from "../../test/stubs.tsx";
 import { installVarial } from "../../test/varial.ts";
+import { ConnectionError } from "../../../cli/src/core/user-error.ts";
+import type { Wallet } from "../wallet.ts";
 import { WalletPanel } from "./wallet-panel.tsx";
 
 const button = (name: string) => screen.getByRole("button", { name });
 const press = (name: string) => fireEvent.click(button(name));
-
-/** Has friendbot, the only server this panel asks, answer with a status. */
-function stubFriendbot(t: TestContext, answer: () => Promise<Response>) {
-  return t.mock.method(globalThis, "fetch", answer).mock;
-}
 
 afterEach(cleanup);
 
@@ -48,15 +45,19 @@ test("Varial on another network is refused", async (t) => {
   assert.ok(!screen.queryByText(ALICE));
 });
 
-test("a throwaway account is created once, and discarded only after a confirmation", async (t) => {
-  const friendbot = deferred<Response>();
-  const asked = stubFriendbot(t, () => friendbot.promise);
-  renderPage(<WalletPanel />, null);
+test("a throwaway account is created once, and discarded only after a confirmation", async () => {
+  const account = deferred<Wallet>();
+  let asked = 0;
+  const create = () => {
+    asked++;
+    return account.promise;
+  };
+  renderPage(<WalletPanel createAccount={create} />, null);
   press("Create a throwaway account");
   fireEvent.click(await screen.findByRole("button", { name: "Creating the account…" }));
-  friendbot.resolve(new Response("{}"));
+  account.resolve({ ...stubWallet(), kind: "throwaway" });
   await screen.findByText("Throwaway testnet account");
-  assert.equal(asked.callCount(), 1);
+  assert.equal(asked, 1);
 
   press("Discard account");
   const dialog = screen.getByRole<HTMLDialogElement>("dialog");
@@ -70,9 +71,9 @@ test("a throwaway account is created once, and discarded only after a confirmati
   assert.ok(await screen.findByRole("button", { name: "Create a throwaway account" }));
 });
 
-test("an account that friendbot did not fund is not connected", async (t) => {
-  stubFriendbot(t, async () => new Response(null, { status: 500 }));
-  renderPage(<WalletPanel />, null);
+test("an account that friendbot did not fund is not connected", async () => {
+  const create = async () => Promise.reject(new ConnectionError("Friendbot did not fund the account"));
+  renderPage(<WalletPanel createAccount={create} />, null);
   press("Create a throwaway account");
   assert.match((await screen.findByRole("alert")).textContent!, /did not fund the account/);
   assert.ok(button("Create a throwaway account"));

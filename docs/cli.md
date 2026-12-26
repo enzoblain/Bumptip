@@ -87,6 +87,7 @@ The 1-day claim delay is a testnet value, chosen so that a real claim can be fol
 | `connection.ts` | asks a Stellar server, once it proved to be on testnet |
 | `transactions.ts` | builds, sends and follows a transaction: the only place that reads a server's answer to a sent transaction |
 | `history.ts` | reads past events |
+| `friendbot.ts` | creates a testnet account, for the web app and the demo |
 | `signer.ts` | what signs, and a signer for a key held in memory |
 | `deployments.ts`, `format.ts` | give the addresses and links; write amounts, durations and commands |
 

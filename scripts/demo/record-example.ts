@@ -13,8 +13,8 @@ import { join } from "node:path";
 import { Keypair } from "@stellar/stellar-sdk/base";
 import { TEST_DEPLOYMENT, TOKENS, XLM } from "../../cli/src/core/deployments.ts";
 import { Escrow } from "../../cli/src/core/escrow.ts";
+import { createAccount } from "../../cli/src/core/friendbot.ts";
 import { retry } from "../../cli/src/core/retry.ts";
-import { createAccount } from "../testnet/accounts.ts";
 import { DELAYS, sendOnce, waitForLedger } from "../testnet/follow.ts";
 import { runScript } from "../testnet/script.ts";
 import { publishTestClaim } from "./claims.ts";
@@ -27,7 +27,7 @@ await runScript(async (rpcUrl, sent) => {
   if (await retry(() => escrow.getClaim(NAME))) {
     throw new Error(`${NAME} is already claimed on this contract, for good`);
   }
-  const signer = await createAccount(escrow);
+  const signer = await createAccount((address) => escrow.accountExists(address));
   const payout = Keypair.random().publicKey();
   const proof = await publishTestClaim(NAME, { sequence: Number.MAX_SAFE_INTEGER, address: payout });
   sent.push(await sendOnce(escrow, () => escrow.fund(signer, XLM.contractId, [{ package: NAME, amount: 50_000_000n }])));

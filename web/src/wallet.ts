@@ -1,8 +1,9 @@
 import varial from "@stellar/varial-sdk";
-import { Keypair } from "@stellar/stellar-sdk/base";
-import { friendbotUrl, NETWORK } from "../../cli/src/core/deployments.ts";
-import { keypairSigner, type Signer } from "../../cli/src/core/signer.ts";
-import { ConnectionError, UserError } from "../../cli/src/core/user-error.ts";
+import { Connection } from "../../cli/src/core/connection.ts";
+import { NETWORK } from "../../cli/src/core/deployments.ts";
+import { createAccount } from "../../cli/src/core/friendbot.ts";
+import type { Signer } from "../../cli/src/core/signer.ts";
+import { UserError } from "../../cli/src/core/user-error.ts";
 
 /** Varial's code for a request the person declined. */
 const DECLINED = -4;
@@ -59,26 +60,21 @@ export async function connectVarial(extension: Varial = varial): Promise<Wallet>
   };
 }
 
+const TESTNET = new Connection(NETWORK.rpcUrl);
+
 /**
  * Creates a testnet account whose key only exists in the memory of this page,
  * and has friendbot fund it with play money.
+ *
+ * @param accountExists - asks the network; tests replace it.
+ * @param delays - waits between two attempts, in milliseconds: fewer than for
+ * scripts, since a visitor is watching.
  */
 export async function createThrowaway(
-  request: (url: string) => Promise<Response> = (url) => fetch(url),
+  accountExists = async (address: string) => (await TESTNET.findAccount(address)) !== null,
+  delays: readonly number[] = [2000, 5000],
 ): Promise<Wallet> {
-  const keypair = Keypair.random();
-  let funded: boolean;
-  try {
-    funded = (await request(friendbotUrl(keypair.publicKey()))).ok;
-  } catch {
-    funded = false;
-  }
-  if (!funded) {
-    throw new ConnectionError(
-      "Friendbot, the service that hands out testnet money, did not fund the account. Try again in a minute.",
-    );
-  }
-  return { kind: "throwaway", ...keypairSigner(keypair) };
+  return { kind: "throwaway", ...(await createAccount(accountExists, { delays })) };
 }
 
 async function requireTestnet(extension: Varial): Promise<void> {

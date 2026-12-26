@@ -64,12 +64,14 @@ test("explains a declined signature and another account", async () => {
   await assert.rejects((await connectVarial(other)).sign("xdr"), /another account/);
 });
 
-test("creates a throwaway account that signs, and only if friendbot funds it", async () => {
+test("creates a throwaway account that signs, and only if friendbot funds it", async (t) => {
   const urls: string[] = [];
-  const wallet = await createThrowaway(async (url) => {
+  let status = 200;
+  t.mock.method(globalThis, "fetch", async (url: string) => {
     urls.push(url);
-    return new Response("{}");
+    return new Response("{}", { status });
   });
+  const wallet = await createThrowaway(async () => true, []);
   assert.deepEqual(urls, [`https://friendbot.stellar.org/?addr=${wallet.address}`]);
   const transaction = new TransactionBuilder(new Account(wallet.address, "0"), {
     fee: "100",
@@ -82,6 +84,6 @@ test("creates a throwaway account that signs, and only if friendbot funds it", a
   const signature = signed.signatures[0]!.signature.value;
   assert.ok(Keypair.fromPublicKey(wallet.address).verify(transaction.hash(), signature));
 
-  await assert.rejects(createThrowaway(async () => new Response("", { status: 429 })), /Friendbot/);
-  await assert.rejects(createThrowaway(() => Promise.reject(new TypeError("offline"))), /Friendbot/);
+  status = 429;
+  await assert.rejects(createThrowaway(async () => false, []), /Friendbot/);
 });
