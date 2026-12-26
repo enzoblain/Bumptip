@@ -24,8 +24,9 @@ const INTEGRITY_LEN: usize = INTEGRITY_PREFIX.len() + 88;
 /// not a point of the curve: no claim could be checked with it.
 ///
 /// The host only checks a point while verifying a signature, so this gives it
-/// one. For any key, `r = s = x` signs the digest zero, `x` being the key's
-/// first coordinate: anyone can write that signature, it proves nothing else.
+/// one. When the key's first coordinate `x` is not zero, `r = s = x` signs the
+/// digest zero: anyone can write that signature, it proves nothing else. The
+/// two valid keys where `x` is zero are refused, see docs/contract.md.
 pub fn check_key(env: &Env, key: &BytesN<65>) -> Result<(), Error> {
     if key.get_unchecked(0) != 4 {
         return Err(Error::InvalidKey);
