@@ -24,7 +24,7 @@ Last updated: 2026-12-26. All times are Europe/Paris (UTC+1). Days are targets: 
 | T1 | Repository skeleton, CI, npm test package ready to publish and signature fetch script (hard) | Dec 25 | — | `feat/skeleton` | /, scripts/ | CI is green; `scripts/npm-spike` builds the test package and, once the user has published it, fetches and checks its registry signature. The go/no-go result is written in docs/npm-spike.md | 🔄 built; go/no-go waits for the npm publication |
 
 ## Track A — build · enzoblain, single account
-Features, each merged into `main` when finished: `feature/claim` (T2, T3); `feature/app` (T4, T5). T1 and T6 to T11 go straight to `main`.
+Features, each merged into `main` when finished: `feature/claim` (T2, T3); `feature/app` (T4, T5). T1 and T6 to T12 go straight to `main`.
 
 | # | Task | When | Depends on | Branch | Files | Done when | Status |
 |---|------|------|------------|--------|-------|-----------|--------|
@@ -42,6 +42,7 @@ Features, each merged into `main` when finished: `feature/claim` (T2, T3); `feat
 | T9 | **UI** A refund or release whose result is not known is no longer offered again: it is followed after a reload and in other tabs, as payments are | Dec 26 | T8 | `fix/unconfirmed-escrow-actions` | web/, docs/ | What is followed has tests that fail without the fix; other tests guard that other packages, tokens and accounts are not blocked; a late answer about an older transaction, payments included, never erases a newer one; the page works without browser storage | ✅ PR 17 |
 | T10 | Split the contract and its tests into small files; CI checks file sizes | Dec 26 | T9 | `refactor/contract-split` | soroban/, .github/, docs/ | No file over the limits of [hygiene.md](agents/hygiene.md) and no exception; the Wasm keeps the hash deployed on testnet; same tests as before; the `file-size` job blocks a merge into `main` | ✅ PR 18 |
 | T11 | Guarantees that no test covered, duplicated testnet code, dependency audit in CI, public vectors for the cryptography written by hand | Dec 26 | T10 | `fix/cli-guarantees` | cli/, scripts/, web/src/wallet.ts, soroban/, .github/, docs/ | Each new test fails when the code it covers is broken; one connection and one friendbot function for the CLI, the scripts and the web app; the `audit` job blocks a merge, with two exceptions explained in [audit.toml](../soroban/.cargo/audit.toml); the Wasm keeps the deployed hash | ✅ PR 19 |
+| T12 | **UI** Payment hook split by job, and tests for what broke unnoticed: a second press during the signature, the sample, dropped files, the draft, the copy button, the site's security policy | Dec 26 | T11 | `refactor/web-payment-hooks` | web/, scripts/demo/, soroban/src/npm.rs (a comment), docs/ | Tests written before the split pass after it, and fail when the code they cover is broken; a payment stored by the version already online is still followed; the Wasm keeps the deployed hash | ✅ PR 20 |
 
 ## Crunch mode (from Dec 29, 09:00)
 - Only demo-path fixes on `hotfix/...` branches; merge freeze at 20:30; submission at 21:00.
