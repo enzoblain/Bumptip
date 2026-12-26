@@ -148,6 +148,24 @@ test("only calls a missing transaction expired while the server would know it", 
   assert.equal(await outcome(now - 7 * DAY + 60, now - 7 * DAY), "forgotten");
 });
 
+test("leaves 5 minutes between servers before it calls a missing transaction expired", async (t) => {
+  const outcome = async (validUntil: number, keptSince: number) => {
+    const { escrow } = await serve(t, {
+      getTransaction: { ...NOT_FOUND, oldestLedgerCloseTime: String(keptSince) },
+    });
+    return escrow.findOutcome(HASH, validUntil);
+  };
+  // It can still pass in a ledger that closes at its last second.
+  assert.equal(await outcome(NOW, NOW - DAY), "unknown");
+  assert.equal(await outcome(NOW - 1, NOW - DAY), "expired");
+  // It was signed up to 180 s before its expiry, by a clock that may be 300 s ahead or behind.
+  // "expired" lets the payer pay again: a server that may have forgotten it must not say so.
+  assert.equal(await outcome(NOW - 60, NOW - 60 - 480), "expired");
+  assert.equal(await outcome(NOW - 60, NOW - 60 - 479), "forgotten");
+  assert.equal(await outcome(NOW + 480, NOW - DAY), "unknown");
+  assert.equal(await outcome(NOW + 481, NOW - DAY), "forgotten");
+});
+
 /** A server that takes a transaction, then answers this about it. */
 const taken = (outcome: (transaction: string) => unknown): Answers => {
   let transaction: string;

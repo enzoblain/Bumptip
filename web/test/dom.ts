@@ -29,3 +29,12 @@ Object.assign(globalThis, {
 });
 
 Object.defineProperty(globalThis, "navigator", { value: { locks: createLocks() }, configurable: true });
+
+/** Reads the text of an element on one line. A date, which depends on the time zone, becomes `<Unix seconds>`. */
+export function visibleText(element: Element): string {
+  const copy = element.cloneNode(true) as Element;
+  for (const time of copy.querySelectorAll("time")) {
+    time.textContent = `<${Date.parse(time.dateTime) / 1000}>`;
+  }
+  return copy.textContent.replace(/\s+/g, " ").trim();
+}
