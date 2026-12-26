@@ -24,7 +24,7 @@ Last updated: 2026-12-26. All times are Europe/Paris (UTC+1). Days are targets: 
 | T1 | Repository skeleton, CI, npm test package ready to publish and signature fetch script (hard) | Dec 25 | — | `feat/skeleton` | /, scripts/ | CI is green; `scripts/npm-spike` builds the test package and, once the user has published it, fetches and checks its registry signature. The go/no-go result is written in docs/npm-spike.md | ✅ PR 3. The check of a signature is now `bumptip verify` (T3), and the package was replaced in T13. **Still open**: the publication by the owner, which gives the go/no-go: [npm-spike.md](npm-spike.md) |
 
 ## Track A — build · enzoblain, single account
-Features, each merged into `main` when finished: `feature/claim` (T2, T3); `feature/app` (T4, T5). T1 and T6 to T14 go straight to `main`.
+Features, each merged into `main` when finished: `feature/claim` (T2, T3); `feature/app` (T4, T5). T1 and T6 to T15 go straight to `main`.
 
 | # | Task | When | Depends on | Branch | Files | Done when | Status |
 |---|------|------|------------|--------|-------|-----------|--------|
@@ -45,6 +45,7 @@ Features, each merged into `main` when finished: `feature/claim` (T2, T3); `feat
 | T12 | **UI** Payment hook split by job, and tests for what broke unnoticed: a second press during the signature, the sample, dropped files, the draft, the copy button, the site's security policy | Dec 26 | T11 | `refactor/web-payment-hooks` | web/, scripts/demo/, soroban/src/npm.rs (a comment), docs/ | Tests written before the split pass after it, and fail when the code they cover is broken; a payment stored by the version already online is still followed; the Wasm keeps the deployed hash | ✅ PR 20 |
 | T13 | npm package with real code, `bumptip-claim-version`, and its claim, ready for the owner to publish | Dec 26 | T12 | `feat/npm-test-package` | scripts/npm-spike/, cli/src/core/claim-version.ts, docs/ | Both versions build, install in an empty folder and pass `npm publish --dry-run`; the claim comes from the code that authors use; [npm-spike.md](npm-spike.md) gives each command, its expected result and what npm's own documents say | ✅ PR 21. **Still open**: the publication, by the owner (T1) |
 | T14 | Second pass on small defects: unchecked stored draft, the same logic or constant written twice, a site published before `ci` ended, examples of another product in the agent rules, scripts without tests | Dec 26 | T13 | `fix/second-pass` | web/, scripts/, cli/test/, soroban/src/storage.rs (comments), .github/, docs/ | Each new test fails when the code it covers is broken; the site is published only once `ci` passed on the same commit; the Wasm keeps the deployed hash and `npm run spike:build` its output | ✅ PR 22. A linter waits on the branch `ci/lint` for the owner's approval |
+| T15 | First impression: README opening, sourced figures, contestable claims, submission text | Dec 26 | T14 | `docs/first-impression` | README.md, docs/, web/index.html (description) | Every figure was read at its source and dated; the submission text answers each judging criterion and holds no internal note; the README is no longer than before | 🔄 |
 
 ## Crunch mode (from Dec 29, 09:00)
 - Only demo-path fixes on `hotfix/...` branches; merge freeze at 20:30; submission at 21:00.

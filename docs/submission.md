@@ -1,25 +1,21 @@
-# Submission text
+# Bumptip
 
-Ready to paste into DoraHacks, so links are full URLs. Keep it in step with the README.
+Pay any public npm package, even if its author never signed up. Whoever can publish the package collects the money, by publishing a version whose number holds their Stellar address.
 
-## Pitch
+- Live app, on testnet: https://enzoblain.github.io/Bumptip/
+- Code: https://github.com/enzoblain/Bumptip
 
-Pay a public npm package, even if its author never signed up: they collect by publishing a version whose number holds their Stellar address.
+One step has not been tried: whether npm accepts and signs such a version. Every claim so far uses test data signed with a fake key.
 
 ## Problem
 
-Many ways to pay an open-source author need the author to act first. Some tools already hold money for people who have not signed up: Drips for a GitHub repository (https://docs.drips.network/get-support/claim-your-repository/), dotkeys for a GitHub account that publishes a plain ed25519 SSH key (https://github.com/a252937166/dotkeys). A package.json lists npm packages, so Bumptip holds money for an npm package name and takes npm's own signature as the proof of who collects. In Tidelift's 2024 survey of more than 400 maintainers, 60% described themselves as unpaid hobbyists (https://dev.to/tidelift/60-of-maintainers-are-still-not-paid-for-their-work-35jo).
+A package.json lists dozens of packages. To pay their authors, most tools need each author to sign up first. Some already hold money for people who have not: Drips for a GitHub repository, dotkeys for a GitHub account with an SSH key. We found none that does it for an npm package name.
 
 ## Solution
 
-Drop your package.json and an amount. Bumptip splits it between your public npm packages, up to 35 in one payment, and sets it aside in a Soroban contract, under each package's name. An author collects by publishing a version such as 0.0.0-stellar.1.G... The contract verifies the npm registry's P-256 signature over it with secp256r1_verify, waits for a public delay, then sends the money. If nobody claims a package, its payer can take the money back after 180 days.
+Drop your package.json and choose an amount. Bumptip splits it between the public npm packages it lists, up to 35 in one transaction. A Soroban contract keeps the money under each package's name.
 
-One step has not been tried: whether npm accepts and signs that version. Claims on testnet use test data signed with a fake key.
-
-## Demo
-
-- Live app: https://enzoblain.github.io/Bumptip/
-- Code: https://github.com/enzoblain/Bumptip
+To collect, someone who can publish the package publishes a version such as 0.0.0-stellar.1.G... The contract checks the npm registry's P-256 signature on it with secp256r1_verify, waits for a public delay, then the money can be sent to that address. If nobody claims a package, its payer can take the money back after 180 days.
 
 ## How to test
 
@@ -32,14 +28,34 @@ From a terminal, with Node 22.18 or later (about 2 minutes, no key or account):
 
 It runs on testnet: a real npm signature accepted by a contract, then, with test data, a payment, three refused claims, a claim and a release, with a link to every transaction.
 
-## Criteria and evidence
+## Working product
 
-| Criterion | Evidence |
-|---|---|
-| Working product | Live app, one-command demo, transactions including refused ones (https://github.com/enzoblain/Bumptip/blob/main/README.md#proof) |
-| Innovation | npm's own signature, checked on chain, as the proof of who gets paid (https://github.com/enzoblain/Bumptip/blob/main/soroban/src/npm.rs) |
-| Market fit | Pay up to 35 packages of a package.json in one transaction, before their authors sign up (https://github.com/enzoblain/Bumptip/blob/main/README.md#the-problem, https://github.com/enzoblain/Bumptip/blob/main/README.md#similar-projects) |
-| Code quality | Contract tests (https://github.com/enzoblain/Bumptip/tree/main/soroban/src/test), CI (https://github.com/enzoblain/Bumptip/blob/main/.github/workflows/ci.yml), contract reference (https://github.com/enzoblain/Bumptip/blob/main/docs/contract.md) |
+Paying works from the live app, with real package names and testnet money. Claims, releases and refunds work on testnet with test data. A contract has accepted a real npm signature, for express@5.3.0. Each of these has a public transaction, and so do three refused claims: https://github.com/enzoblain/Bumptip/blob/main/README.md#what-works-with-proof
+
+## Innovation
+
+The new part is the proof: a Soroban contract verifies the npm registry's own signature to decide who collects. The author needs no Bumptip account and adds no file to a repository. On 2026-12-26 we searched for another project that verifies an npm registry signature in a smart contract and found none; a search is not proof. Holding money for someone who has not signed up is not new, and the README compares Bumptip with six projects: https://github.com/enzoblain/Bumptip/blob/main/README.md#similar-projects
+
+Contract code: https://github.com/enzoblain/Bumptip/blob/main/soroban/src/npm.rs
+
+## Market fit
+
+For teams that want to pay their dependencies, and for the people who publish them. Figures read on 2026-12-26:
+
+- Members of the Open Source Pledge "have paid maintainers" $4,360,687 "in the past year" (https://opensourcepledge.com/members/).
+- Sentry raised its yearly budget to $1,000,000 in 2026 and sent $495,000 of it to thanks.dev, for the packages it uses (https://blog.sentry.io/another-year-another-1-000-000-to-open-source-maintainers/).
+- Of the 300 most downloaded npm packages, 125 (42%) have a "funding" field. We measured it on the npm registry; the README says how. Some of the others may take money elsewhere.
+- In Tidelift's 2024 survey of more than 400 maintainers, 60% described themselves as unpaid hobbyists (https://dev.to/tidelift/60-of-maintainers-are-still-not-paid-for-their-work-35jo).
+
+They show a need, not demand for Bumptip: we have no user feedback to show.
+
+## Code quality
+
+The contract, the command line tool, the web app and the scripts have tests, run by CI on every pull request. The contract tests include a real npm signature, altered data, replays and key changes. CI also checks that the code builds to the hash recorded for the deployed escrows, and audits the dependencies.
+
+- Contract tests: https://github.com/enzoblain/Bumptip/tree/main/soroban/src/test
+- CI: https://github.com/enzoblain/Bumptip/blob/main/.github/workflows/ci.yml
+- Contract reference: https://github.com/enzoblain/Bumptip/blob/main/docs/contract.md
 
 ## Contracts and transactions (Stellar testnet)
 
@@ -54,19 +70,11 @@ It runs on testnet: a real npm signature accepted by a contract, then, with test
 
 ## Limits
 
-- Publishing a claim version on npm has not been tried; claims use test data.
+- Publishing a claim version on npm has not been tried; claims use test data. If npm refuses or does not sign such a version, the design does not work.
 - The Varial wallet (formerly Freighter) has only been tested with a stand-in.
 - Someone has to tell the author.
-- A stolen npm account can claim if nobody reacts during the delay, and later payments follow that claim.
+- The proof is the right to publish: any maintainer, or a stolen npm account or token, can claim. One address takes all, and later payments follow that claim.
+- If a package is removed from npm and someone else gets its name, they could claim what waits.
+- Only the packages listed in the package.json are paid, not their own dependencies.
 - npm can remove a version; whoever sets npm's key in the contract is trusted.
 - Testnet only, not audited.
-
-## Optional video (about 2 minutes)
-
-1. 0:00 The pitch, over the pay page.
-2. 0:15 "Use a sample": packages listed, skipped ones with their reason.
-3. 0:30 Throwaway account, review, pay; open the transaction in the explorer.
-4. 0:55 A package page: money waiting, the empty claim timeline. Say: "npm has not been asked to publish such a version yet."
-5. 1:10 The complete claim, under the TEST DATA banner: published, submitted, delay, paid.
-6. 1:30 In a terminal, `npm run demo` (cut the minute of waiting): open one refused transaction.
-7. 1:50 The limits in one sentence, then the live link.
