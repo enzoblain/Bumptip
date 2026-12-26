@@ -62,7 +62,15 @@ export function FundPage({ mode, name }: { mode: Mode; name?: string }) {
   };
 
   if (state.status === "done" && paid) {
-    return <PaymentDone paid={paid} testData={testData} onStartAgain={startAgain} />;
+    return (
+      <PaymentDone
+        paid={paid}
+        claimed={review && review.claims.map((claim) => claim.name)}
+        mode={mode}
+        findAuthorPage={list.findAuthorPage}
+        onStartAgain={startAgain}
+      />
+    );
   }
   if (paid && !review && state.status !== "idle") {
     return (

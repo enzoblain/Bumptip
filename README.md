@@ -56,7 +56,7 @@ Figures read on 2026-12-26. They show a need, not demand for Bumptip: we have no
 
 ## The solution
 
-1. Drop a `package.json` in the web app and choose an amount. It is split between the public npm packages the file lists, up to 35, and sent in one transaction. The packages left out are shown with the reason.
+1. Drop a `package.json` in the web app and choose an amount. It is split between the public npm packages the file lists, up to 35, and sent in one transaction. The packages left out are shown with the reason. The page of each unclaimed package then has a message to copy for its author.
 2. The money waits in a Soroban contract, under each package's name.
 3. Someone who can publish the package, normally its author, publishes a small version, `0.0.0-stellar.<n>.<address>`, under a separate tag.
 4. Anyone brings npm's signature on it to the contract. After a public delay, the money goes to that address. If nobody claims the package, its payer can take the money back after 180 days.
@@ -111,7 +111,7 @@ Both escrows run the code of this repository: [how to check it](docs/testnet.md#
 
 ## Limits
 
-- **Bumptip does not notify authors.** Someone has to tell them.
+- **Bumptip does not notify authors.** The app writes a message for the author of an unclaimed package; a person still has to find them and send it.
 - **The proof is the right to publish, not authorship.** Any maintainer of the package can claim, and so can a stolen account or token: in 2025 the Shai-Hulud worm [compromised over 500 npm packages](https://www.cisa.gov/news-events/alerts/2025/09/23/widespread-supply-chain-compromise-impacting-npm-ecosystem). Nothing is split between maintainers: one address takes all, unless a claim with a larger number replaces it before the money leaves.
 - **A stolen claim lasts until the owner replaces it.** Payers can leave during the delay, only for claims that arrive after their payment. Once only the owner can publish, they [take the claim back for good](docs/contract.md#take-a-claim-back), but it can take one publication for each version the thief kept, each within the delay, and some versions can be hidden. Money already sent is lost, and so is what is paid while the thief's claim has its delay over. The app shows a standing claim before asking for money.
 - **A package name can change hands.** The contract knows only the name. npm lets the owners of some packages [remove them](https://docs.npmjs.com/policies/unpublish), and gives names ["on a first-come, first-served basis"](https://docs.npmjs.com/policies/disputes). Someone else who gets the name could claim what waits.

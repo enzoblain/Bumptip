@@ -24,6 +24,15 @@
   margin: 0;
 }
 
+/* Shown as it is copied, line breaks included. */
+.message {
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  white-space: pre-wrap;
+}
+
 table {
   width: 100%;
   border: 1px solid var(--border);

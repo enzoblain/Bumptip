@@ -16,11 +16,13 @@ export interface SkippedPackage extends Skipped {
 }
 
 /** The packages of a `package.json`: what npm says about each, and which ones the visitor leaves out. */
-export function usePackageList({ isPublic }: Pick<Mode, "isPublic">) {
+export function usePackageList({ findPackage }: Pick<Mode, "findPackage">) {
   const [dependencies, setDependencies] = useState<Dependencies | null>(null);
   const [availability, setAvailability] = useState<ReadonlyMap<string, Availability>>(new Map());
   const [checking, setChecking] = useState(false);
   const [leftOut, setLeftOut] = useState<ReadonlySet<string>>(new Set());
+  /** Never cleared: they stay true whatever the list. */
+  const authorPages = useRef(new Map<string, string | null>()).current;
   const requests = useRef(new LatestRequest()).current;
 
   const selection = useMemo(
@@ -48,7 +50,9 @@ export function usePackageList({ isPublic }: Pick<Mode, "isPublic">) {
       if (!isLatest()) return;
       let answer: Availability;
       try {
-        answer = (await retry(() => isPublic(name), [1000])) ? "public" : "not-public";
+        const found = await retry(() => findPackage(name), [1000]);
+        if (found) authorPages.set(name, found.authorPage);
+        answer = found ? "public" : "not-public";
       } catch {
         answer = "unchecked";
       }
@@ -72,6 +76,8 @@ export function usePackageList({ isPublic }: Pick<Mode, "isPublic">) {
     paid: selection.paid,
     skipped,
     leftOut,
+    /** Where the author of a package can be written to, if npm said so. */
+    findAuthorPage: (name: string) => authorPages.get(name) ?? null,
     /** Shows a new list, with every package taken. */
     open(found: Dependencies) {
       setLeftOut(new Set());

@@ -62,8 +62,14 @@ export function stubEscrow(replaced: Partial<EscrowStub> = {}): EscrowStub {
   };
 }
 
+/** What a test replaces in the mode. `isPublic` is `findPackage` for the tests that need no link. */
+export type ModeStub = Partial<Mode> & { isPublic?(name: string): Promise<boolean> };
+
 /** The app's default mode, with every package public on npm. */
-export function stubMode(escrow: EscrowStub, replaced: Partial<Mode> = {}): Mode {
+export function stubMode(
+  escrow: EscrowStub,
+  { isPublic = async () => true, ...replaced }: ModeStub = {},
+): Mode {
   const deployment: Deployment = {
     contractId: "stub",
     deployTransaction: HASH,
@@ -78,7 +84,7 @@ export function stubMode(escrow: EscrowStub, replaced: Partial<Mode> = {}): Mode
     // The class also has private fields, which no page can reach.
     escrow: escrow as Escrow,
     sample: "{}",
-    isPublic: async () => true,
+    findPackage: async (name) => ((await isPublic(name)) ? { authorPage: null } : null),
     findClaim: async () => null,
     ...replaced,
   };

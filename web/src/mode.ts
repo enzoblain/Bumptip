@@ -5,7 +5,14 @@ import {
 } from "../../cli/src/core/deployments.ts";
 import { Escrow } from "../../cli/src/core/escrow.ts";
 import { CLAIM_TAG } from "../../cli/src/core/claim-version.ts";
-import { fetchTaggedClaim, isPublished, NPM_REGISTRY } from "../../cli/src/core/registry.ts";
+import { fetchLatest, fetchTaggedClaim, NPM_REGISTRY } from "../../cli/src/core/registry.ts";
+import { findAuthorPage } from "./author-page.ts";
+
+/** A package that anyone can install. */
+export interface PublicPackage {
+  /** Where its author can be written to, or null when npm gives no link that can be shown. */
+  authorPage: string | null;
+}
 
 /** A contract and where its packages are published: never mixed. */
 export interface Mode {
@@ -14,7 +21,8 @@ export interface Mode {
   escrow: Escrow;
   /** A `package.json` to try the app with. */
   sample: string;
-  isPublic(name: string): Promise<boolean>;
+  /** Returns null when npm has no public package with this name. */
+  findPackage(name: string): Promise<PublicPackage | null>;
   /** Finds the published claim that the CLI's tag points to. Always null for test data. */
   findClaim(name: string): ReturnType<typeof fetchTaggedClaim>;
 }
@@ -41,7 +49,10 @@ export const REAL: Mode = {
     null,
     2,
   ),
-  isPublic: (name) => isPublished(NPM_REGISTRY, name),
+  findPackage: async (name) => {
+    const latest = await fetchLatest(NPM_REGISTRY, name);
+    return latest && { authorPage: findAuthorPage(latest) };
+  },
   findClaim: (name) => fetchTaggedClaim(NPM_REGISTRY, name, CLAIM_TAG),
 };
 
@@ -55,6 +66,6 @@ export const TEST: Mode = {
     null,
     2,
   ),
-  isPublic: async () => true,
+  findPackage: async () => ({ authorPage: null }),
   findClaim: async () => null,
 };

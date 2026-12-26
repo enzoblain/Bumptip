@@ -4,7 +4,6 @@ import { cleanup } from "@testing-library/preact";
 import { XLM } from "../../cli/src/core/deployments.ts";
 import { UnconfirmedError } from "../../cli/src/core/user-error.ts";
 import { PackagePage } from "../src/package-page.tsx";
-import type { Mode } from "../src/mode.ts";
 import type { Wallet } from "../src/wallet.ts";
 import {
   BOB,
@@ -16,6 +15,7 @@ import {
   stubMode,
   stubWallet,
   type EscrowStub,
+  type ModeStub,
 } from "./stubs.tsx";
 
 /** 5 XLM. */
@@ -34,7 +34,7 @@ export function openPackagePage(
     wallet = stubWallet(),
     name = "express",
     ...mode
-  }: Partial<Mode> & { wallet?: Wallet | null; name?: string } = {},
+  }: ModeStub & { wallet?: Wallet | null; name?: string } = {},
 ) {
   const openedAt = performance.now();
   const escrow = stubEscrow({ balance: inXlm(AMOUNT, 0n), ...replaced });

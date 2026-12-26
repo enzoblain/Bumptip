@@ -1,6 +1,8 @@
+import { formatAmount } from "../../cli/src/core/format.ts";
 import { ExternalLink } from "./components/links.tsx";
 import { LoadError } from "./components/loading.tsx";
 import { Notice } from "./components/notice.tsx";
+import { TellAuthor } from "./components/tell-author.tsx";
 import { useWallet } from "./hooks.ts";
 import type { Mode } from "./mode.ts";
 import { Activity } from "./package/activity.tsx";
@@ -37,7 +39,7 @@ export function PackagePage({ mode, name }: { mode: Mode; name: string }) {
           <ExternalLink standalone href={`https://www.npmjs.com/package/${name}`}>View on npm</ExternalLink>
         </p>
       )}
-      {published.data === false && (
+      {published.data === null && (
         <Notice tone="warning" title="npm has no public package with this name">
           <p>
             It may be private, removed or misspelled. Do not pay it: nobody could claim the money.{" "}
@@ -55,7 +57,7 @@ export function PackagePage({ mode, name }: { mode: Mode; name: string }) {
         testData={testData}
         state={state}
         waiting={waiting}
-        payable={published.data === true && !recording}
+        payable={Boolean(published.data) && !recording}
       />
       {state.data && (
         <>
@@ -69,6 +71,14 @@ export function PackagePage({ mode, name }: { mode: Mode; name: string }) {
             history={history}
             recording={recording}
           />
+          {!testData && published.data && !claim && waiting.length > 0 && (
+            <TellAuthor
+              name={name}
+              amounts={waiting.map(({ amount, token }) => formatAmount(amount, token))}
+              authorPage={published.data.authorPage}
+              deployment={deployment}
+            />
+          )}
           {claim && now >= claim.releaseAt && (
             <Release name={name} mode={mode} waiting={waiting} claim={claim} onDone={reload} />
           )}
