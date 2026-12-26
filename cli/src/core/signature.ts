@@ -82,7 +82,14 @@ export function toLowS(signature: Bytes): Bytes {
   return fromHex(r + (P256_ORDER - s).toString(16).padStart(64, "0"));
 }
 
-/** Converts a DER ECDSA signature to `r || s`, 32 bytes each. */
+/**
+ * Converts a DER ECDSA signature to `r || s`, 32 bytes each.
+ *
+ * Written here because browsers only verify `r || s`, and nothing among the
+ * dependencies converts to it. Takes only the one encoding DER allows.
+ *
+ * @throws if the signature has any other form.
+ */
 export function derToRaw(der: Bytes): Bytes {
   if (der[0] !== 0x30 || der[1] !== der.length - 2) throw new Error("Malformed DER signature");
   const r = readDerInteger(der, 2);
@@ -94,7 +101,10 @@ export function derToRaw(der: Bytes): Bytes {
 function readDerInteger(der: Bytes, offset: number): { hex: string; end: number } {
   const start = offset + 2;
   const end = start + (der[offset + 1] ?? 0);
-  if (der[offset] !== 0x02 || end === start || end > der.length) {
+  const [first = 0, second = 0] = der.subarray(start, end);
+  const isNegative = first >= 0x80;
+  const isPadded = end - start > 1 && first === 0 && second < 0x80;
+  if (der[offset] !== 0x02 || end === start || end > der.length || isNegative || isPadded) {
     throw new Error("Malformed DER signature");
   }
   const hex = BigInt(`0x${toHex(der.subarray(start, end))}`).toString(16).padStart(64, "0");

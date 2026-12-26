@@ -15,6 +15,27 @@ fn accepts_any_key_on_the_curve() {
     }
 }
 
+/// Public vectors of Project Wycheproof, with keys of extreme coordinates.
+#[test]
+fn agrees_with_the_wycheproof_points() {
+    let setup = Setup::new();
+    let data = shared(include_str!("../../../contracts/wycheproof-p256.json"));
+    for vector in data["points"].as_array().unwrap() {
+        let point: [u8; 65] = hex(vector, "point");
+        let key = BytesN::from_array(&setup.env, &point);
+        // The two points whose first coordinate is zero are the only ones on
+        // the curve that are refused: no signature has `r = 0`.
+        let expected = text(vector, "result") == "valid" && point[1..33] != [0; 32];
+        assert_eq!(
+            setup.escrow.try_announce_key(&key).is_ok(),
+            expected,
+            "{}: {}",
+            vector["tcId"],
+            text(vector, "comment")
+        );
+    }
+}
+
 #[test]
 fn checks_the_values_given_at_deployment() {
     let deploy = |key: [u8; 65], claim: u64, refund: u64, rotation: u64| {
