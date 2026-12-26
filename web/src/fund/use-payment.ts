@@ -30,15 +30,15 @@ export function usePayment(
   const [paid, setPaid] = useState<PendingTransaction | null>(() => payments.get());
   const transaction = useTransaction(escrow, undefined, paid);
   const { preview, errors, setErrors, validateAmount } = useFormCheck(form);
-  const reviewing = useReview(escrow, transaction.reset);
+  const reviewFlow = useReview(escrow, transaction.reset);
 
   const cancelReview = () => {
-    reviewing.cancel();
+    reviewFlow.cancel();
     setErrors({});
   };
   const closeReview = () => {
     cancelReview();
-    reviewing.close();
+    reviewFlow.close();
   };
   const followOther = useFollowing(payments, transaction, (other) => {
     closeReview();
@@ -48,7 +48,7 @@ export function usePayment(
   useLayoutEffect(closeReview, [wallet]);
 
   const openReview = async () => {
-    if (reviewing.loading || followOther()) return;
+    if (reviewFlow.loading || followOther()) return;
     if (!validateAmount()) {
       focusAmount();
       return;
@@ -59,7 +59,7 @@ export function usePayment(
     }
     setErrors({});
     const { token, packages } = form;
-    await reviewing.load({ wallet, token, amount: readForm(form).amount, packages }, (error) => {
+    await reviewFlow.load({ wallet, token, amount: readForm(form).amount, packages }, (error) => {
       if (error instanceof InsufficientBalance) {
         setErrors({ amount: error.message });
         focusAmount();
@@ -82,15 +82,15 @@ export function usePayment(
   };
   const confirmAndSend = async (reviewed: Review) => {
     if (followOther()) return;
-    await reviewing.confirm(reviewed, () => send(reviewed));
+    await reviewFlow.confirm(reviewed, () => send(reviewed));
   };
   const pay = useSinglePress(async (reviewed: Review) => {
-    reviewing.setStopped(null);
+    reviewFlow.setStopped(null);
     try {
       await payments.exclusively(() => confirmAndSend(reviewed));
     } catch (error) {
       // The other tab may have sent its payment since: show it rather than a refusal.
-      if (!followOther()) reviewing.setStopped(explain(error));
+      if (!followOther()) reviewFlow.setStopped(explain(error));
     }
   });
 
@@ -102,16 +102,16 @@ export function usePayment(
     /** Drops the review that loads: it would describe another payment than the form does now. */
     cancelReview,
     openReview,
-    reviewing: reviewing.loading,
-    review: reviewing.review,
+    reviewing: reviewFlow.loading,
+    review: reviewFlow.review,
     /** Goes back from the review to the form, and forgets what became of the last try. */
     edit() {
       transaction.reset();
-      reviewing.close();
+      reviewFlow.close();
     },
     pay,
-    stopped: reviewing.stopped,
-    confirming: reviewing.confirming,
+    stopped: reviewFlow.stopped,
+    confirming: reviewFlow.confirming,
     busy: isUnderWay(transaction.state),
     /** The payment that was sent last, from here or from another tab. */
     paid,
@@ -121,7 +121,7 @@ export function usePayment(
     closeResult() {
       if (paid) payments.settle(paid.hash);
       transaction.reset();
-      reviewing.close();
+      reviewFlow.close();
       setPaid(null);
       followOther();
     },
