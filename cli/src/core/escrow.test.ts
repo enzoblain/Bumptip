@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
-import { Account, Address, nativeToScVal, TransactionBuilder } from "@stellar/stellar-sdk/base";
+import { Account, Address, nativeToScVal, TransactionBuilder, xdr } from "@stellar/stellar-sdk/base";
 import {
   ACCOUNT,
   contractMap,
@@ -114,6 +114,31 @@ test("sends the same transaction again only when the server turned it away", asy
     );
     assert.equal(sent.length, attempts);
   }
+});
+
+test("says why the network refused a transaction, and only that it can be sent again when that helps", async (t) => {
+  const { TransactionResultResult: Result } = xdr;
+  const refusal = async (result?: xdr.TransactionResultResult) => {
+    const errorResultXdr =
+      result &&
+      new xdr.TransactionResult({ feeCharged: 0n, result, ext: xdr.TransactionResultExt.v0() }).toXDR("base64");
+    const { escrow, sent } = await serve(t, {
+      ...READY,
+      sendTransaction: { status: "ERROR", hash: HASH, errorResultXdr },
+    });
+    const error: unknown = await fund(escrow, () => {}).catch((reason: unknown) => reason);
+    assert.ok(error instanceof UserError && !(error instanceof UnconfirmedError));
+    assert.equal(sent.length, 1);
+    assert.match(error.message, /^Testnet refused transaction [0-9a-f]{64} \(\w+\) and did not run it\. /);
+    assert.doesNotMatch(error.message, /in a minute/);
+    return error.message;
+  };
+  assert.match(await refusal(Result.txInsufficientBalance()), /\(txInsufficientBalance\).*enough XLM for the network fee.*Add XLM/);
+  assert.match(await refusal(Result.txBadSeq()), /\(txBadSeq\).*sent another transaction meanwhile.*latest transactions/);
+  assert.match(await refusal(Result.txTooLate()), /\(txTooLate\).*expired.*within 3 minutes/);
+  assert.match(await refusal(Result.txInsufficientFee()), /\(txInsufficientFee\).*higher fee.*Try again later/);
+  assert.match(await refusal(Result.txMalformed()), /\(txMalformed\).*may give the same answer/);
+  assert.match(await refusal(), /\(ERROR\).*may give the same answer/);
 });
 
 test("recognises a transaction that ended, even long after it expired", async (t) => {

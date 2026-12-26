@@ -102,7 +102,7 @@ export async function sendTransaction<T>(
     }
     if (answer === "refused") {
       throw new UserError(
-        `Testnet refused transaction ${hash} (${status}). Nothing changed: try again in a minute.`,
+        `Testnet refused transaction ${hash} (${status}) and did not run it. ${explainRefusal(status)}`,
       );
     }
   };
@@ -135,7 +135,7 @@ export async function sendTransaction<T>(
  *
  * - `taken`: the network will run it, or already has it;
  * - `busy`: the server took nothing, so the same transaction can be sent again;
- * - `refused`: the network will not run it as it is;
+ * - `refused`: the network will not run it as it is, and `status` is its reason, such as `txBadSeq`;
  * - `lost`: no answer came, so it may have been taken.
  */
 export async function handOver(
@@ -143,14 +143,31 @@ export async function handOver(
   signed: Transaction | FeeBumpTransaction,
 ): Promise<{ answer: "taken" | "busy" | "refused" | "lost"; status?: string }> {
   let status: Api.SendTransactionStatus;
+  let errorResult: Api.SendTransactionResponse["errorResult"];
   try {
-    ({ status } = await server.sendTransaction(signed));
+    ({ status, errorResult } = await server.sendTransaction(signed));
   } catch (error) {
     return wasTurnedAway(error) ? { answer: "busy", status: "429" } : { answer: "lost" };
   }
   if (status === "TRY_AGAIN_LATER") return { answer: "busy", status };
-  if (status === "ERROR") return { answer: "refused", status };
+  if (status === "ERROR") return { answer: "refused", status: errorResult?.result.type ?? status };
   return { answer: "taken", status };
+}
+
+/** Says what to do about a transaction that the network refused to run, from the reason it gave. */
+function explainRefusal(reason: string | undefined): string {
+  switch (reason) {
+    case "txInsufficientBalance":
+      return "The signing account does not have enough XLM for the network fee, on top of the reserve that it must keep. Add XLM to it, then try again.";
+    case "txBadSeq":
+      return "The signing account probably sent another transaction meanwhile. Look at its latest transactions, then start again if you still need to.";
+    case "txTooLate":
+      return `It had expired: it must be signed and sent within ${TRANSACTION_TIMEOUT / 60} minutes. Start again, and approve it sooner.`;
+    case "txInsufficientFee":
+      return "Testnet is busy and asks for a higher fee than Bumptip offers. Try again later.";
+    default:
+      return "Trying again may give the same answer: the code in brackets is the network's reason.";
+  }
 }
 
 /**
