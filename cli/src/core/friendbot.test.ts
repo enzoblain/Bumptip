@@ -63,3 +63,10 @@ test("says so when the network does not show an account that was funded", async 
   await assert.rejects(createAccount(async () => false, FAST), /funded an account that the Stellar server does not show/);
   assert.equal(asked.length, 1);
 });
+
+test("gives friendbot 30 seconds for each answer", async (t) => {
+  stubFriendbot(t, async () => new Response("{}"));
+  const limits = t.mock.method(AbortSignal, "timeout").mock;
+  await createAccount(async () => true);
+  assert.deepEqual(limits.calls.map((call) => call.arguments), [[30_000]]);
+});

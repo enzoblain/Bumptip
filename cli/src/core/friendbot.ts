@@ -1,4 +1,5 @@
 import { Keypair } from "@stellar/stellar-sdk/base";
+import { ANSWER_TIMEOUT } from "./connection.ts";
 import { friendbotUrl } from "./deployments.ts";
 import { retry } from "./retry.ts";
 import { keypairSigner, type Signer } from "./signer.ts";
@@ -21,7 +22,7 @@ interface Patience {
  */
 export async function createAccount(
   accountExists: (address: string) => Promise<boolean>,
-  { delays = [2000, 5000, 10_000, 20_000], timeout = 30_000 }: Patience = {},
+  { delays = [2000, 5000, 10_000, 20_000], timeout = ANSWER_TIMEOUT }: Patience = {},
 ): Promise<Signer> {
   const signer = keypairSigner(Keypair.random());
   let funded = false;
