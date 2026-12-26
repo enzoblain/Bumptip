@@ -141,6 +141,8 @@ test("a claim that npm signed and nobody submitted comes with its command", asyn
   assert.ok(within(claim).getByText(BOB));
   assert.ok(within(claim).getByText(`npx --no bumptip claim express@0.0.0-stellar.3.${BOB}`));
   assert.ok(!within(claim).queryByText(/instead of the one above/));
+  assert.ok(within(claim).getByText(/Check with the author that this address is theirs first\./));
+  assert.ok(within(claim).getByText(/only reads the version that npm's/));
 });
 
 test("a published claim for another address says that it would redirect the payments", async () => {
@@ -150,6 +152,27 @@ test("a published claim for another address says that it would redirect the paym
   );
   await screen.findByText("A newer claim is published and not submitted yet");
   assert.ok(within(await region("Claim")).getByText(/go to this address instead of the one above/));
+});
+
+test("an author whose claim is stale learns why it does not count", async () => {
+  const npmKey = async () => fromHex(npm.contract.publicKey);
+  // The published claim has number 3 and pays BOB.
+  const page = openPackagePage({ npmKey, getClaim: async () => ({ ...RIPE_CLAIM, sequence: 5, payout: ALICE }) }, { findClaim });
+  await screen.findByText("Another claim is published, but the contract would refuse it");
+  const claim = await region("Claim");
+  assert.ok(within(claim).getByText(/number is too small: .* from 6 to 105 now/));
+  assert.ok(within(claim).getByRole("link", { name: /^take the claim back/ }));
+  assert.ok(!within(claim).queryByRole("button", { name: "Copy command" }));
+  page.unmount();
+
+  // An older claim of the address that stands is no news, nor is the standing one.
+  for (const sequence of [3, 5]) {
+    const same = openPackagePage({ npmKey, getClaim: async () => ({ ...RIPE_CLAIM, sequence }) }, { findClaim });
+    await region("Claim");
+    await settle();
+    assert.ok(!screen.queryByText(/claim is published/));
+    same.unmount();
+  }
 });
 
 test("a signed claim whose number is out of reach is not to be submitted", async () => {

@@ -21,12 +21,12 @@ export interface PackageState {
   now: number;
 }
 
-/** A claim published on npm that nobody brought to the contract yet. */
-export interface UnsubmittedClaim extends PublishedClaim {
+/** A claim published on npm that is not the one that stands. */
+export interface OtherClaim extends PublishedClaim {
   /** Whether the contract would accept its signature. */
   signed: boolean;
   /** Whether the contract would accept its number now. */
-  placement: Exclude<Placement, "stale">;
+  placement: Placement;
 }
 
 /** Reads everything the page of a package shows, each part on its own: one that fails does not hide the others. */
@@ -70,7 +70,7 @@ export function usePackage({ escrow, isPublic, findClaim }: Mode, name: string) 
     /** Whether npm has the package. */
     published,
     publishedClaim,
-    unsubmitted: state.data ? findUnsubmitted(publishedClaim.data, state.data.claim) : null,
+    otherClaim: state.data ? describeOther(publishedClaim.data, state.data.claim) : null,
     /** What waits for the package, without the tokens it has none of. */
     waiting: state.data?.balances.filter(({ amount }) => amount > 0n) ?? [],
     now,
@@ -78,12 +78,17 @@ export function usePackage({ escrow, isPublic, findClaim }: Mode, name: string) 
   };
 }
 
-/** Keeps a published claim that could replace the one that stands, now or later. */
-function findUnsubmitted(
-  published: Omit<UnsubmittedClaim, "placement"> | null | undefined,
+/**
+ * Keeps a published claim that the contract does not have. A stale one only
+ * matters when it pays someone else than the claim that stands: its author
+ * needs to know why it does not count.
+ */
+function describeOther(
+  published: Omit<OtherClaim, "placement"> | null | undefined,
   standing: StandingClaim | null,
-): UnsubmittedClaim | null {
+): OtherClaim | null {
   if (!published) return null;
   const placement = placeNumber(published.sequence, standing);
-  return placement === "stale" ? null : { ...published, placement };
+  if (placement === "stale" && published.address === standing?.payout) return null;
+  return { ...published, placement };
 }

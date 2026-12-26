@@ -1,7 +1,7 @@
 import { MAX_CLAIM_STEP } from "../../../cli/src/core/claim-rule.ts";
 import { bumptipCommand } from "../../../cli/src/core/format.ts";
 import { Command } from "../components/command.tsx";
-import { ExternalLink } from "../components/links.tsx";
+import { ExternalLink, TakeBackLink } from "../components/links.tsx";
 import type { Mode } from "../mode.ts";
 
 /** Tells the author how to collect with the command line tool. */
@@ -30,10 +30,7 @@ export function AuthorHelp({ name, mode: { testData } }: { name: string; mode: M
       <p>
         The tool picks the number: the contract takes a first claim up to {MAX_CLAIM_STEP}, then at
         most {MAX_CLAIM_STEP} above the claim that stands. If someone else claimed your package,{" "}
-        <ExternalLink href="https://github.com/enzoblain/Bumptip/blob/main/docs/contract.md#take-a-claim-back">
-          take the claim back
-        </ExternalLink>
-        .
+        <TakeBackLink />.
       </p>
       {!testData && (
         <p class="secondary">

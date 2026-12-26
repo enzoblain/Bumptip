@@ -1,24 +1,25 @@
 import { describeAccepted, isStanding } from "../../../cli/src/core/claim-rule.ts";
+import { CLAIM_TAG } from "../../../cli/src/core/claim-version.ts";
 import type { StandingClaim } from "../../../cli/src/core/contract-values.ts";
 import { bumptipCommand } from "../../../cli/src/core/format.ts";
 import type { History } from "../../../cli/src/core/history.ts";
 import { describeClaim } from "../claim-status.ts";
 import { Command } from "../components/command.tsx";
-import { FullAddress } from "../components/links.tsx";
+import { FullAddress, TakeBackLink } from "../components/links.tsx";
 import { Notice } from "../components/notice.tsx";
 import { Time } from "../components/time.tsx";
 import type { Loaded } from "../hooks.ts";
 import type { Mode } from "../mode.ts";
 import type { Recording } from "../recorded.ts";
 import { ClaimTimeline } from "./claim-timeline.tsx";
-import type { UnsubmittedClaim } from "./use-package.ts";
+import type { OtherClaim } from "./use-package.ts";
 
 /** Shows who collects the package's money, and how far they are. */
 export function Claim({
   name,
   mode,
   claim,
-  unsubmitted,
+  otherClaim,
   waiting,
   now,
   history,
@@ -27,7 +28,7 @@ export function Claim({
   name: string;
   mode: Mode;
   claim: StandingClaim | null;
-  unsubmitted: UnsubmittedClaim | null;
+  otherClaim: OtherClaim | null;
   /** Whether money waits. */
   waiting: boolean;
   now: number;
@@ -51,7 +52,7 @@ export function Claim({
       ) : (
         <p>Nobody has claimed this package yet.</p>
       )}
-      {unsubmitted && <Unsubmitted name={name} claim={unsubmitted} standing={claim} />}
+      {otherClaim && <PublishedClaim name={name} claim={otherClaim} standing={claim} />}
       <ClaimTimeline
         name={name}
         mode={mode}
@@ -119,47 +120,66 @@ function RecordedClaim({
   );
 }
 
+/** Why the contract would refuse a published claim now; null when it would take it. */
+function findRefusal({ placement, signed }: OtherClaim): "stale" | "unsigned" | "out-of-reach" | null {
+  if (placement === "stale") return placement;
+  if (!signed) return "unsigned";
+  return placement === "accepted" ? null : placement;
+}
+
 /** A claim published on npm that the contract does not have: how to submit it, or why not to. */
-function Unsubmitted({
+function PublishedClaim({
   name,
   claim,
   standing,
 }: {
   name: string;
-  claim: UnsubmittedClaim;
+  claim: OtherClaim;
   standing: StandingClaim | null;
 }) {
-  const accepted = claim.signed && claim.placement === "accepted";
+  const refusal = findRefusal(claim);
+  const redirects = standing !== null && standing.payout !== claim.address;
   return (
     <Notice
-      tone={accepted ? "info" : "warning"}
+      tone={refusal ? "warning" : "info"}
       title={
-        accepted
+        refusal === null
           ? "A newer claim is published and not submitted yet"
-          : "A newer claim is published, but the contract would refuse it"
+          : refusal === "stale"
+            ? "Another claim is published, but the contract would refuse it"
+            : "A newer claim is published, but the contract would refuse it"
       }
     >
       <p>
         Claim {claim.sequence} pays <FullAddress address={claim.address} />.
       </p>
-      {accepted ? (
+      {refusal === null && (
         <>
           <p>
             Its npm signature matches the contract's key. Anyone can submit it
-            {standing && standing.payout !== claim.address
-              ? ", and new payments would then go to this address instead of the one above. Check with the author which one is theirs:"
-              : ":"}
+            {redirects && ", and new payments would then go to this address instead of the one above"}.
+            {(redirects || !standing) && " Check with the author that this address is theirs first."}
           </p>
           <Command text={bumptipCommand("claim", `${name}@${claim.version}`)} />
         </>
-      ) : claim.signed ? (
-        <p>
-          Its number is too large: for this package, the contract only accepts numbers{" "}
-          {describeAccepted(standing)} now.
-        </p>
-      ) : (
-        <p>Its signature does not match the npm key the contract trusts.</p>
       )}
+      {refusal === "unsigned" && <p>Its signature does not match the npm key the contract trusts.</p>}
+      {(refusal === "stale" || refusal === "out-of-reach") && (
+        <p>
+          Its number is too {refusal === "stale" ? "small" : "large"}: for this package, the contract
+          only accepts numbers {describeAccepted(standing)} now.
+          {refusal === "stale" && (
+            <>
+              {" "}
+              If this address is yours, <TakeBackLink />.
+            </>
+          )}
+        </p>
+      )}
+      <p class="secondary">
+        This page only reads the version that npm's <code>{CLAIM_TAG}</code> tag points to. The
+        package can have other claims, for other addresses: the command line tool reads them all.
+      </p>
     </Notice>
   );
 }
