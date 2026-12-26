@@ -1,5 +1,6 @@
 /** Gives the tests of a file a browser page. Import it before anything that reads the page. */
 import { Window } from "happy-dom";
+import { createLocks } from "./locks.ts";
 
 const page = new Window({ url: "https://bumptip.test/", width: 1280, height: 800 });
 const names = [
@@ -27,17 +28,4 @@ Object.assign(globalThis, {
   scrollTo: () => {},
 });
 
-/** The browser's locks, which Node 22 does not have. Only `ifAvailable` requests, as the app makes. */
-const held = new Set<string>();
-const locks = {
-  async request(name: string, _options: LockOptions, run: (lock: Lock | null) => unknown) {
-    if (held.has(name)) return run(null);
-    held.add(name);
-    try {
-      return await run({ name, mode: "exclusive" });
-    } finally {
-      held.delete(name);
-    }
-  },
-};
-Object.defineProperty(globalThis, "navigator", { value: { locks }, configurable: true });
+Object.defineProperty(globalThis, "navigator", { value: { locks: createLocks() }, configurable: true });

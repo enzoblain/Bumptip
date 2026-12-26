@@ -1,7 +1,7 @@
 import { FocusedHeading } from "../components/focused-heading.tsx";
 import { CompleteClaimLink, TransactionLink } from "../components/links.tsx";
 import { TransactionProgress } from "../components/transaction-progress.tsx";
-import type { PendingPayment } from "../pending.ts";
+import type { PendingTransaction } from "../pending.ts";
 import { formatRoute } from "../route.ts";
 import { countPackages } from "./split.tsx";
 import type { PaymentFlow } from "./use-payment.ts";
@@ -12,7 +12,7 @@ export function PaymentDone({
   testData,
   onStartAgain,
 }: {
-  paid: PendingPayment;
+  paid: PendingTransaction;
   testData: boolean;
   onStartAgain(): void;
 }) {
@@ -52,7 +52,7 @@ export function LastPayment({
   state,
   check,
   onClose,
-}: Pick<PaymentFlow, "state" | "check"> & { paid: PendingPayment; onClose(): void }) {
+}: Pick<PaymentFlow, "state" | "check"> & { paid: PendingTransaction; onClose(): void }) {
   return (
     <>
       <FocusedHeading>Your last payment</FocusedHeading>
@@ -69,6 +69,6 @@ export function LastPayment({
   );
 }
 
-function nameRecipients({ packages }: PendingPayment): string {
+function nameRecipients({ packages }: PendingTransaction): string {
   return packages.length === 1 ? packages[0]! : countPackages(packages.length);
 }

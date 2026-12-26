@@ -3,7 +3,7 @@ import type { Escrow } from "../../../cli/src/core/escrow.ts";
 import type { Signer } from "../../../cli/src/core/signer.ts";
 import type { Receipt } from "../../../cli/src/core/transactions.ts";
 import { useTransaction } from "../hooks.ts";
-import type { PendingPayment, PendingPayments } from "../pending.ts";
+import type { PendingTransaction, PendingTransactions } from "../pending.ts";
 import type { Wallet } from "../wallet.ts";
 
 /**
@@ -12,9 +12,9 @@ import type { Wallet } from "../wallet.ts";
  *
  * @param pending - where it is remembered: always the same one for a component.
  */
-export function useEscrowAction(escrow: Escrow, pending: PendingPayments, onDone: () => void) {
+export function useEscrowAction(escrow: Escrow, pending: PendingTransactions, onDone: () => void) {
   /** What was sent last, from here or from another tab. */
-  const [sent, setSent] = useState<PendingPayment | null>(() => pending.get());
+  const [sent, setSent] = useState<PendingTransaction | null>(() => pending.get());
   const transaction = useTransaction(escrow, onDone, sent);
   const { state } = transaction;
 
@@ -41,7 +41,7 @@ export function useEscrowAction(escrow: Escrow, pending: PendingPayments, onDone
   const run = async (
     wallet: Wallet,
     send: (signer: Signer) => Promise<Receipt<unknown>>,
-    about: Pick<PendingPayment, "total" | "packages">,
+    about: Pick<PendingTransaction, "total" | "packages">,
   ) => {
     if (follow()) return;
     let isStored = false;

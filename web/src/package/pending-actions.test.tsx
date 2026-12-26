@@ -277,6 +277,27 @@ for (const [action, { key, section, button, otherToken, done, doneForOther, abou
     assert.equal(sent, 0);
   });
 
+  test(`presses on a ${action} while the account signs ask for one signature`, async () => {
+    const signature = deferred<string>();
+    let asked = 0;
+    const wallet = stubWallet(ALICE, () => {
+      asked++;
+      return signature.promise;
+    });
+    openPackagePage(state, { wallet });
+    const press = await screen.findByRole("button", { name: button });
+    fireEvent.click(press);
+    fireEvent.click(press);
+    await screen.findByText(/Approve it in Varial/);
+    assert.equal(localStorage.getItem(key), null, "only the guard stops the next press");
+    fireEvent.click(screen.getByRole("button", { name: button }));
+    await settle();
+    assert.equal(asked, 1);
+    signature.resolve("signed");
+    await screen.findByText(done);
+    assert.equal(asked, 1);
+  });
+
   test(`a ${action} that another tab sends during the signature is shown, and this one stops`, async () => {
     let sent = 0;
     openPackagePage({

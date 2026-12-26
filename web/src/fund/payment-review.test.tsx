@@ -2,7 +2,8 @@ import "../../test/dom.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { act, fireEvent, screen } from "@testing-library/preact";
-import { ConnectionError } from "../../../cli/src/core/user-error.ts";
+import type { StandingClaim } from "../../../cli/src/core/contract-values.ts";
+import { ConnectionError, UserError } from "../../../cli/src/core/user-error.ts";
 import {
   button,
   CLAIM,
@@ -133,4 +134,81 @@ test("\"Review payment\" shows a payment that another tab just stored", async ()
   localStorage.setItem(PENDING_KEY, JSON.stringify(PENDING));
   fireEvent.click(button("Review payment"));
   await heading("Your last payment");
+});
+
+test("a late error about a form that has changed is not shown", async () => {
+  const fee = deferred<bigint>();
+  openFundPage({ fundFee: () => fee.promise });
+  await listPackages();
+  fireEvent.click(button("Review payment"));
+  await settle();
+  type("Total to share equally", "20");
+  fee.reject(new UserError("The server gave no answer."));
+  await settle();
+  assert.ok(!screen.queryByRole("alert"));
+});
+
+test("a new review does not repeat why an earlier press sent nothing", async () => {
+  let fails = false;
+  openFundPage({
+    getClaim: async () => {
+      if (fails) throw new UserError("The server gave no answer.");
+      return null;
+    },
+  });
+  await openReview();
+  fails = true;
+  fireEvent.click(button("Pay 10 XLM"));
+  await screen.findByRole("alert");
+  await settle();
+  fails = false;
+  fireEvent.click(button("Edit payment"));
+  fireEvent.click(await screen.findByRole("button", { name: "Review payment" }));
+  await heading("Review your payment");
+  assert.ok(!screen.queryByText("Nothing was sent"));
+});
+
+test("a check that the change of account stopped says nothing on the next review", async () => {
+  const reading = deferred<null>();
+  let getClaim = async (): Promise<StandingClaim | null> => null;
+  const { connect } = openFundPage({ getClaim: () => getClaim() });
+  await openReview();
+  getClaim = () => reading.promise;
+  fireEvent.click(button("Pay 10 XLM"));
+  await screen.findByRole("button", { name: "Checking the claims again…" });
+  act(() => connect(stubWallet(BOB)));
+  getClaim = async () => null;
+  fireEvent.click(button("Review payment"));
+  await heading("Review your payment");
+  assert.ok(button("Pay 10 XLM"));
+
+  reading.reject(new UserError("The server gave no answer."));
+  await settle();
+  assert.ok(!screen.queryByRole("alert"));
+  assert.deepEqual(sent, []);
+});
+
+test("a review is read from its top, and again when its claims change", async (t) => {
+  const scroll = t.mock.method(globalThis, "scrollTo", () => {});
+  let claim: StandingClaim | null = null;
+  openFundPage({ getClaim: async () => claim });
+  await listPackages();
+  assert.equal(scroll.mock.callCount(), 0);
+  fireEvent.click(button("Review payment"));
+  await heading("Review your payment");
+  claim = CLAIM;
+  fireEvent.click(button("Pay 10 XLM"));
+  await screen.findByRole("alert");
+  assert.deepEqual(scroll.mock.calls.map((call) => call.arguments), [[0, 0], [0, 0]]);
+});
+
+test("a review asked for as soon as the account appears is not dropped", async () => {
+  const { connect } = openFundPage({}, { wallet: null });
+  await listPackages();
+  // Neither `act` nor `findBy`: they would let the page finish what it leaves for after a paint.
+  connect(stubWallet(BOB));
+  for (let step = 0; step < 100 && !screen.queryByText(BOB); step++) await Promise.resolve();
+  assert.ok(screen.getByText(BOB));
+  fireEvent.click(button("Review payment"));
+  await heading("Review your payment");
 });

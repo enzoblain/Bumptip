@@ -5,7 +5,7 @@ import { UserError } from "../../cli/src/core/user-error.ts";
 export const STORAGE_PREFIX = "bumptip:";
 
 /** A signed payment, refund or release whose result was not shown to the visitor yet. */
-export interface PendingPayment extends SignedTransaction {
+export interface PendingTransaction extends SignedTransaction {
   /** The amount and its token, such as `10 XLM`. */
   total: string;
   packages: string[];
@@ -18,16 +18,16 @@ export type Locks = Pick<LockManager, "request">;
 export type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
 /**
- * Remembers the payment under way, one per name, until its result is
- * shown. Every tab of the browser shares it, so that none offers to pay again
- * meanwhile. Never holds a key.
+ * Remembers the transaction under way, one per name, until its result is
+ * shown. Every tab of the browser shares it, so that none offers to send it
+ * again meanwhile. Never holds a key.
  */
-export class PendingPayments {
+export class PendingTransactions {
   readonly #key: string;
   readonly #store: () => Store;
   readonly #listeners = new Set<() => void>();
   /** Stands in for the store when it is blocked or full: other pages of this tab still see it. */
-  #memory: PendingPayment | null = null;
+  #memory: PendingTransaction | null = null;
 
   readonly #locks: Locks | undefined;
 
@@ -70,8 +70,8 @@ export class PendingPayments {
     if (!asked) await pay();
   }
 
-  /** Returns the payment under way, if any. */
-  get(): PendingPayment | null {
+  /** Returns the transaction under way, if any. */
+  get(): PendingTransaction | null {
     if (this.#memory) return this.#memory;
     try {
       return readPending(JSON.parse(this.#store().getItem(this.#key) ?? "null"));
@@ -81,25 +81,25 @@ export class PendingPayments {
   }
 
   /**
-   * Records a payment that is about to be sent.
+   * Records a transaction that is about to be sent.
    *
    * @throws UserError if another one has no known result: this one must not be sent.
    */
-  add(payment: PendingPayment): void {
+  add(transaction: PendingTransaction): void {
     if (this.get()) {
       throw new UserError(
         "Another payment from this browser is still waiting for its result. This one was not sent.",
       );
     }
     try {
-      this.#store().setItem(this.#key, JSON.stringify(payment));
+      this.#store().setItem(this.#key, JSON.stringify(transaction));
     } catch {
-      this.#memory = payment;
+      this.#memory = transaction;
     }
     for (const listener of this.#listeners) listener();
   }
 
-  /** Forgets a payment once its result was shown. Leaves any other one. */
+  /** Forgets a transaction once its result was shown. Leaves any other one. */
   settle(hash: string): void {
     if (this.get()?.hash !== hash) return;
     this.#memory = null;
@@ -110,7 +110,7 @@ export class PendingPayments {
     }
   }
 
-  /** Calls `listener` when a payment starts, here or in another tab. Returns how to stop. */
+  /** Calls `listener` when a transaction starts, here or in another tab. Returns how to stop. */
   watch(listener: () => void): () => void {
     const onStorage = ({ key }: StorageEvent) => {
       if (key === this.#key) listener();
@@ -130,7 +130,7 @@ export class PendingPayments {
  * clock may be the one that is wrong: `Escrow.findOutcome` compares it with
  * the network's time.
  */
-function readPending(value: unknown): PendingPayment | null {
+function readPending(value: unknown): PendingTransaction | null {
   if (typeof value !== "object" || value === null) return null;
   const { hash, validUntil, total, packages } = value as Record<string, unknown>;
   const isValid =
@@ -141,5 +141,5 @@ function readPending(value: unknown): PendingPayment | null {
     Array.isArray(packages) &&
     packages.length > 0 &&
     packages.every((name) => typeof name === "string");
-  return isValid ? (value as PendingPayment) : null;
+  return isValid ? (value as PendingTransaction) : null;
 }

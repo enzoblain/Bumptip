@@ -114,7 +114,8 @@ test("a claim that appears before \"Pay\" is shown first, and nothing is sent", 
   assert.ok(within(claimed).getByText(BOB));
   assert.deepEqual(sent, []);
 
-  // Read again: the visitor accepts it.
+  // Read again: the visitor accepts it, once the first press is over.
+  await settle();
   fireEvent.click(button("Pay 10 XLM"));
   await heading("10 XLM set aside for 2 packages");
   assert.equal(sent.length, 1);
@@ -165,6 +166,55 @@ test("two presses on \"Pay\" at once send one payment, without a false alarm", a
   reading.resolve(null);
   await heading("10 XLM set aside for 2 packages");
   assert.equal(sent.length, 1);
+});
+
+test("presses on \"Pay\" while the account signs ask for one signature", async () => {
+  const signature = deferred<string>();
+  let asked = 0;
+  const wallet = stubWallet(ALICE, () => {
+    asked++;
+    return signature.promise;
+  });
+  openFundPage({}, { wallet });
+  await openReview();
+  const pay = button("Pay 10 XLM");
+  fireEvent.click(pay);
+  fireEvent.click(pay);
+  await screen.findByText(/Approve it in Varial/);
+  assert.equal(localStorage.getItem(PENDING_KEY), null, "only the guard stops the next press");
+  fireEvent.click(button("Paying…"));
+  await settle();
+  assert.equal(asked, 1);
+  assert.ok(!screen.queryByRole("alert"));
+  signature.resolve("signed");
+  await heading("10 XLM set aside for 2 packages");
+  assert.equal(asked, 1);
+  assert.equal(sent.length, 1);
+});
+
+test("without the browser's locks, a payment to sign still stops one from another account", async (t) => {
+  t.mock.method(navigator.locks, "request", () => Promise.reject(new Error("SecurityError")));
+  const signature = deferred<string>();
+  const asked: string[] = [];
+  const signer = (address: string) =>
+    stubWallet(address, () => {
+      asked.push(address);
+      return signature.promise;
+    });
+  const { connect } = openFundPage({}, { wallet: signer(ALICE) });
+  await openReview();
+  fireEvent.click(button("Pay 10 XLM"));
+  await screen.findByText(/Approve it in Varial/);
+
+  act(() => connect(signer(BOB)));
+  fireEvent.click(button("Review payment"));
+  await heading("Review your payment");
+  fireEvent.click(button("Pay 10 XLM"));
+  await settle();
+  assert.deepEqual(asked, [ALICE]);
+  signature.resolve("signed");
+  await heading("10 XLM set aside for 2 packages");
+  assert.deepEqual(sent.map(({ payer }) => payer), [ALICE]);
 });
 
 test("the review stays while its own payment is sent", async () => {
@@ -226,6 +276,21 @@ test("\"Pay\" sends nothing while another tab is paying", async () => {
   const paying = navigator.locks.request("bumptip:pending", { ifAvailable: true }, () => other.promise);
   fireEvent.click(button("Pay 10 XLM"));
   assert.match((await screen.findByRole("alert")).textContent!, /Another tab of this browser is paying/);
+  assert.deepEqual(sent, []);
+  other.resolve();
+  await paying;
+});
+
+test("the payment that another tab just sent is shown, rather than a refusal", async () => {
+  const other = deferred<void>();
+  openFundPage();
+  await openReview();
+  const paying = navigator.locks.request(PENDING_KEY, { ifAvailable: true }, () => other.promise);
+  // The browser has not told this tab yet.
+  localStorage.setItem(PENDING_KEY, JSON.stringify(PENDING));
+  fireEvent.click(button("Pay 10 XLM"));
+  await heading("Your last payment");
+  assert.ok(!screen.queryByText(/Another tab of this browser is paying/));
   assert.deepEqual(sent, []);
   other.resolve();
   await paying;
@@ -307,6 +372,26 @@ for (const from of ["here", "another tab"]) {
     assert.ok(!screen.queryByRole("button", { name: /^Pay/ }));
     assert.equal(JSON.parse(localStorage.getItem(PENDING_KEY)!).hash, next);
     assert.equal(sent.length, from === "here" ? 2 : 1);
+  });
+}
+
+for (const [outcome, result] of Object.entries({
+  expired: /did not pass: no money moved/,
+  passed: /^The payment is confirmed on testnet/,
+})) {
+  test(`a payment found ${outcome} does not erase the newer one that another tab stored`, async () => {
+    const answer = deferred<LateOutcome>();
+    localStorage.setItem(PENDING_KEY, JSON.stringify(PENDING));
+    openFundPage({ findOutcome: () => answer.promise });
+    await heading("Your last payment");
+    // The browser has not told this tab yet.
+    const newer = JSON.stringify({ ...PENDING, hash: "cd".repeat(32) });
+    localStorage.setItem(PENDING_KEY, newer);
+    answer.resolve(outcome as LateOutcome);
+    await screen.findByText(result);
+    // The page forgets a payment after a paint.
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    assert.equal(localStorage.getItem(PENDING_KEY), newer);
   });
 }
 
