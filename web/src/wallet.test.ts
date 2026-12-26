@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Account, Asset, Keypair, Operation, TransactionBuilder } from "@stellar/stellar-sdk/base";
 import { NETWORK } from "../../cli/src/core/deployments.ts";
+import { stubTestnet } from "../test/testnet.ts";
 import { connectVarial, createThrowaway, type Varial } from "./wallet.ts";
 
 const ADDRESS = Keypair.random().publicKey();
@@ -86,4 +87,20 @@ test("creates a throwaway account that signs, and only if friendbot funds it", a
 
   status = 429;
   await assert.rejects(createThrowaway(async () => false, []), /Friendbot/);
+});
+
+test("by default, asks the network for the account, and tries 3 times", async (t) => {
+  const waits: (number | undefined)[] = [];
+  const { setTimeout: start } = globalThis;
+  t.mock.method(globalThis, "setTimeout", (run: () => void, delay?: number) => {
+    waits.push(delay);
+    return start(run, 0);
+  });
+  const asked = stubTestnet(t, false, false);
+  await assert.rejects(createThrowaway(), /did not fund the account/);
+  assert.equal(asked.length, 3);
+  assert.deepEqual(waits, [2000, 5000]);
+  // Its answer was lost, but the network shows the account.
+  stubTestnet(t, false, true);
+  assert.equal((await createThrowaway()).kind, "throwaway");
 });

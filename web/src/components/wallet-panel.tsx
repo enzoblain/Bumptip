@@ -4,6 +4,9 @@ import { connectVarial, createThrowaway, type Wallet } from "../wallet.ts";
 import { FullAddress, shortAddress } from "./links.tsx";
 import { Notice } from "./notice.tsx";
 
+/** In milliseconds. Creating an account usually takes about 2 seconds. */
+const SLOW_AFTER = 5000;
+
 /**
  * Lets the visitor choose the account that signs, or shows the current one.
  *
@@ -108,17 +111,32 @@ function AccountChoices({
   const [pending, setPending] = useState<Wallet["kind"] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  /** The latest request: the answer to any other one, given up or left behind, is dropped. */
+  const latest = useRef(0);
+  const createButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => () => void latest.current++, []);
+
   const connect = async (kind: Wallet["kind"]) => {
-    if (pending) return;
+    // Varial can replace an account that is slow to come, not the other way round.
+    if (pending === "varial" || pending === kind) return;
+    const request = ++latest.current;
     setPending(kind);
     setError(null);
     try {
-      onConnect(await (kind === "varial" ? connectVarial() : createAccount()));
+      const wallet = await (kind === "varial" ? connectVarial() : createAccount());
+      if (request === latest.current) onConnect(wallet);
     } catch (failure) {
-      setError(explain(failure));
+      if (request === latest.current) setError(explain(failure));
     } finally {
-      setPending(null);
+      if (request === latest.current) setPending(null);
     }
+  };
+
+  const giveUp = () => {
+    latest.current++;
+    setPending(null);
+    // The button that was pressed goes away.
+    createButton.current?.focus();
   };
 
   return (
@@ -133,6 +151,7 @@ function AccountChoices({
         {!paidBefore && (
           <div>
             <button
+              ref={createButton}
               type="button"
               aria-busy={pending === "throwaway"}
               onClick={() => connect("throwaway")}
@@ -143,6 +162,7 @@ function AccountChoices({
               No extension needed: this page creates a testnet account with 10,000 XLM of play
               money, worth nothing. Its key stays in the page's memory until you reload.
             </p>
+            <SlowCreation pending={pending === "throwaway"} onGiveUp={giveUp} />
           </div>
         )}
       </div>
@@ -150,6 +170,32 @@ function AccountChoices({
         <Notice tone="error" title="No account connected">
           <p>{error}</p>
         </Notice>
+      )}
+    </>
+  );
+}
+
+/** Explains a creation that lasts, and gives a way out of it. */
+function SlowCreation({ pending, onGiveUp }: { pending: boolean; onGiveUp(): void }) {
+  const [isSlow, setSlow] = useState(false);
+  useEffect(() => {
+    if (!pending) return;
+    const timer = setTimeout(() => setSlow(true), SLOW_AFTER);
+    return () => {
+      clearTimeout(timer);
+      setSlow(false);
+    };
+  }, [pending]);
+  return (
+    <>
+      <p role="status">
+        {isSlow &&
+          "Testnet is slow to create the account. This page tries up to 3 times, which can take more than a minute. You can wait, cancel, or connect Varial instead."}
+      </p>
+      {isSlow && (
+        <button type="button" onClick={onGiveUp}>
+          Cancel account creation
+        </button>
       )}
     </>
   );
