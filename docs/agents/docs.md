@@ -5,7 +5,7 @@ Read when your task changes behavior, setup, architecture, environment variables
 | If your change... | Update |
 |---|---|
 | adds or changes a user-facing feature | README: *The solution*, *Demo* screenshots if the UI changed |
-| changes the architecture, a component or a data flow | README: *How it works* diagram, and `docs/architecture.md` |
+| changes the architecture, a component or a data flow | README: *How it works* diagram, and [`docs/contract.md`](../contract.md) for the contract |
 | adds, removes or changes how a sponsor technology is used | README: *Built with* section, with links to the files |
 | changes setup, commands, dependencies or prerequisites | README: *Getting started*, and the commands in `CLAUDE.md` |
 | adds or renames an environment variable | `.env.example` |

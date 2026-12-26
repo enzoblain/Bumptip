@@ -116,6 +116,7 @@ The signature check is a build of commit 962be9b (hash `36d36d5d…14c2`). Both 
 - **A token's issuer can freeze or claw back** what the contract holds in that token.
 - **An address that cannot receive a token** (no USDC trustline, for example) blocks its release until fixed.
 - **One payment covers 35 packages at most**, a network limit.
+- **Two browser tabs can act at the same instant.** If both sign the same refund or release, both can send it: the contract refuses the second, which costs a network fee at most. Payments are guarded by a browser lock, which needs HTTPS: on a page without it, two tabs could send the same payment twice.
 - **Past activity is short-lived**: Stellar servers keep events for a few days. Current balances and claims are read from the contract.
 
 [docs/contract.md](docs/contract.md#who-is-trusted) gives the details.
