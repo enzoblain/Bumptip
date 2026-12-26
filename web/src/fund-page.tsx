@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { TOKENS, XLM } from "../../cli/src/core/deployments.ts";
-import { Notice, WalletPanel } from "./components.tsx";
+import { Notice } from "./components/notice.tsx";
+import { WalletPanel } from "./components/wallet-panel.tsx";
 import { AmountFields } from "./fund/amount-fields.tsx";
 import { FileChooser } from "./fund/file-chooser.tsx";
 import { HowItWorks } from "./fund/how-it-works.tsx";

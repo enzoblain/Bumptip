@@ -1,9 +1,6 @@
-import {
-  CompleteClaimLink,
-  FocusedHeading,
-  TransactionLink,
-  TransactionProgress,
-} from "../components.tsx";
+import { FocusedHeading } from "../components/focused-heading.tsx";
+import { CompleteClaimLink, TransactionLink } from "../components/links.tsx";
+import { TransactionProgress } from "../components/transaction-progress.tsx";
 import type { PendingPayment } from "../pending.ts";
 import { formatRoute } from "../route.ts";
 import { countPackages } from "./split.tsx";

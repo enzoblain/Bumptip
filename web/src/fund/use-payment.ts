@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { Token } from "../../../cli/src/core/deployments.ts";
 import { formatAmount } from "../../../cli/src/core/format.ts";
-import { explain, useTransaction, useWallet } from "../hooks.ts";
+import { explain, isUnderWay, useTransaction, useWallet } from "../hooks.ts";
 import type { Mode } from "../mode.ts";
 import { parseAmount, splitAmount } from "../payment.ts";
 import { PendingPayments, type PendingPayment } from "../pending.ts";
@@ -50,7 +50,7 @@ export function usePayment(
   const beingPaid = useRef<Review | null>(null);
   const transaction = useTransaction(escrow, undefined, paid);
   const { state } = transaction;
-  const busy = state.status === "signing" || state.status === "sending";
+  const busy = isUnderWay(state);
 
   /** Drops the review under way: it would describe another payment than the form does now. */
   const cancelReview = () => {

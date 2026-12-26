@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { NETWORK } from "../../cli/src/core/deployments.ts";
-import { CompleteClaimLink, ExternalLink, shortAddress } from "./components.tsx";
+import { CompleteClaimLink, ExternalLink, shortAddress } from "./components/links.tsx";
 import { FindPage } from "./find-page.tsx";
 import { FundPage } from "./fund-page.tsx";
 import { WalletContext } from "./hooks.ts";

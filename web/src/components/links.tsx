@@ -1,0 +1,52 @@
+import type { ComponentChildren } from "preact";
+import { NETWORK, transactionUrl } from "../../../cli/src/core/deployments.ts";
+import { COMPLETE_CLAIM } from "../recorded.ts";
+import { formatRoute } from "../route.ts";
+
+/** A link that leaves the app. */
+export function ExternalLink({
+  href,
+  standalone = false,
+  children,
+}: {
+  href: string;
+  /** For a link alone on its line, which needs a full-size touch target. */
+  standalone?: boolean;
+  children: ComponentChildren;
+}) {
+  return (
+    <a href={href} class={standalone ? "standalone" : undefined} target="_blank" rel="noreferrer">
+      {children}
+      <span class="visually-hidden"> (opens in a new tab)</span>
+    </a>
+  );
+}
+
+/** A link to a transaction in the explorer. */
+export function TransactionLink({ hash, children }: { hash: string; children?: ComponentChildren }) {
+  return <ExternalLink href={transactionUrl(hash)}>{children ?? "View transaction"}</ExternalLink>;
+}
+
+/** A whole Stellar address: people must be able to compare every character. */
+export function FullAddress({ address }: { address: string }) {
+  return (
+    <ExternalLink href={`${NETWORK.explorerUrl}/account/${address}`}>
+      <code>{address}</code>
+    </ExternalLink>
+  );
+}
+
+/** Shortens an address where it only serves as a reminder. */
+export function shortAddress(address: string): string {
+  return `${address.slice(0, 4)}…${address.slice(-4)}`;
+}
+
+/** Shows a visitor how a payment ends, long before a real claim gets there. */
+export function CompleteClaimLink() {
+  const href = formatRoute({ testData: true, page: "package", name: COMPLETE_CLAIM });
+  return (
+    <p>
+      <a class="standalone" href={href}>See how it ends: a complete claim, made with test data</a>
+    </p>
+  );
+}

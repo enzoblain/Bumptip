@@ -13,20 +13,13 @@ import {
   type StepState,
   type Timeline,
 } from "./claim-status.ts";
-import {
-  Command,
-  ExternalLink,
-  FullAddress,
-  inWords,
-  LoadError,
-  Notice,
-  shortAddress,
-  Skeleton,
-  Time,
-  TransactionLink,
-  TransactionProgress,
-  WalletPanel,
-} from "./components.tsx";
+import { Command } from "./components/command.tsx";
+import { ExternalLink, FullAddress, shortAddress, TransactionLink } from "./components/links.tsx";
+import { LoadError, Skeleton } from "./components/loading.tsx";
+import { Notice } from "./components/notice.tsx";
+import { inWords, Time } from "./components/time.tsx";
+import { TransactionProgress } from "./components/transaction-progress.tsx";
+import { WalletPanel } from "./components/wallet-panel.tsx";
 import { useLedgerClock, useLoad, useTransaction, useWallet, type Loaded } from "./hooks.ts";
 import type { Mode } from "./mode.ts";
 import { findMissing, findRecording, type Recording } from "./recorded.ts";

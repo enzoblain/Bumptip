@@ -4,7 +4,7 @@ import { afterEach, test, type TestContext } from "node:test";
 import { cleanup, fireEvent, screen } from "@testing-library/preact";
 import { ALICE, deferred, renderPage } from "../../test/stubs.tsx";
 import { installVarial } from "../../test/varial.ts";
-import { WalletPanel } from "../components.tsx";
+import { WalletPanel } from "./wallet-panel.tsx";
 
 const button = (name: string) => screen.getByRole("button", { name });
 const press = (name: string) => fireEvent.click(button(name));

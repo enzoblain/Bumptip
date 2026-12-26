@@ -2,7 +2,10 @@ import { isRecord } from "../../cli/src/core/json.ts";
 import { isPackageName, parsePackageSpec } from "../../cli/src/core/package-spec.ts";
 import { UserError } from "../../cli/src/core/user-error.ts";
 
-const MAX_LENGTH = 1024 * 1024;
+/** The largest file that is read, in bytes or in characters. */
+export const MAX_LENGTH = 1024 * 1024;
+/** What to say of a larger one. */
+export const TOO_LARGE = "This file is over 1 MB, too large for a package.json. Choose another one.";
 const MAX_SHOWN_NAME = 80;
 /** Far more than a project lists, and few enough for a browser to show at once. */
 const MAX_DEPENDENCIES = 1000;
@@ -44,9 +47,7 @@ export interface Dependencies {
  */
 export function readDependencies(text: string): Dependencies {
   if (text.trim() === "") throw new UserError("Add a package.json first: paste it, choose a file or use the sample.");
-  if (text.length > MAX_LENGTH) {
-    throw new UserError("This file is over 1 MB, too large for a package.json. Choose another one.");
-  }
+  if (text.length > MAX_LENGTH) throw new UserError(TOO_LARGE);
   let content: unknown;
   try {
     // Some editors start files with an invisible mark that JSON does not allow.
