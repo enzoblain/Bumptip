@@ -39,10 +39,12 @@ struct StoredDeposit {
     round: u32,
 }
 
+/// Returns the values fixed at deployment. Never missing: the constructor stores them.
 pub fn config(env: &Env) -> Config {
     env.storage().instance().get(&DataKey::Config).unwrap()
 }
 
+/// Stores the configuration. Only for the constructor: payers rely on delays that never change.
 pub fn set_config(env: &Env, config: &Config) {
     env.storage().instance().set(&DataKey::Config, config);
 }
@@ -56,6 +58,8 @@ pub fn npm_key(env: &Env) -> BytesN<65> {
     }
 }
 
+/// Stores the key in use while no announced key is effective. The caller checks
+/// the key, and that the admin asked for it.
 pub fn set_npm_key(env: &Env, key: &BytesN<65>) {
     env.storage().instance().set(&DataKey::NpmKey, key);
 }
@@ -66,6 +70,8 @@ pub fn next_key(env: &Env) -> Option<NextKey> {
     (!is_effective(env, &next)).then_some(next)
 }
 
+/// Stores an announced key in place of any earlier one: put that one in use
+/// first if its time has come. The caller checks the key and the admin.
 pub fn set_next_key(env: &Env, next: &NextKey) {
     env.storage().instance().set(&DataKey::NextKey, next);
 }
@@ -74,18 +80,23 @@ fn is_effective(env: &Env, next: &NextKey) -> bool {
     env.ledger().timestamp() >= next.effective_at
 }
 
+/// Returns the claim that stands for a package, whether or not its delay is over.
 pub fn claim(env: &Env, package: &BytesN<32>) -> Option<Claim> {
     env.storage()
         .persistent()
         .get(&DataKey::Claim(package.clone()))
 }
 
+/// Replaces the standing claim. The caller checks npm's signature and that the
+/// sequence is larger: an older claim could be replayed otherwise.
 pub fn set_claim(env: &Env, package: &BytesN<32>, claim: &Claim) {
     let key = DataKey::Claim(package.clone());
     env.storage().persistent().set(&key, claim);
     keep_alive(env, &key);
 }
 
+/// Returns the money waiting for a package, in the smallest unit of the token.
+/// A pot that was never paid is empty, in its first round.
 pub fn pot(env: &Env, package: &BytesN<32>, token: &Address) -> Pot {
     env.storage()
         .persistent()
@@ -121,6 +132,11 @@ pub fn deposit(
     (stored.round == pot(env, package, token).round).then_some(stored.deposit)
 }
 
+/// Adds `amount`, in the smallest unit of the token, to a payer's deposit and
+/// to the pot. The caller checks that it is positive and transfers it.
+///
+/// `now` dates the whole deposit, earlier payments included: the refund period
+/// starts again.
 pub fn add_deposit(
     env: &Env,
     package: &BytesN<32>,
@@ -167,6 +183,8 @@ pub fn keep_instance_alive(env: &Env) {
     env.storage().instance().extend_ttl(ttl - TTL_SLACK, ttl);
 }
 
+/// Extends the claim, if there is one, when money moves for its package: a
+/// claim that is only read is not extended.
 pub fn keep_claim_alive(env: &Env, package: &BytesN<32>) {
     let key = DataKey::Claim(package.clone());
     if env.storage().persistent().has(&key) {
