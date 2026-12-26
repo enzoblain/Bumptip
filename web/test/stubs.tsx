@@ -1,5 +1,6 @@
 /** Stands in for npm, the contract and the wallet, at the edge of the app. */
-import { act, configure, render } from "@testing-library/preact";
+import { afterEach } from "node:test";
+import { act, configure, getConfig, render } from "@testing-library/preact";
 import type { ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
 import { TOKENS, type Deployment } from "../../cli/src/core/deployments.ts";
@@ -9,8 +10,11 @@ import { WalletContext } from "../src/hooks.ts";
 import type { Mode } from "../src/mode.ts";
 import type { Wallet } from "../src/wallet.ts";
 
-// The first page of a file can take over a second, the default, on a busy computer.
+// The first page of a file loads everything the others reuse: on a busy
+// computer, it can take longer than the default, which the next ones keep.
+const { asyncUtilTimeout } = getConfig();
 configure({ asyncUtilTimeout: 5000 });
+afterEach(() => configure({ asyncUtilTimeout }));
 
 /** The network's time when a test starts: far from this computer's, which must not be used. */
 export const LEDGER_TIME = 2_000_000_000;
