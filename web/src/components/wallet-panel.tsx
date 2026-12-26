@@ -160,7 +160,7 @@ function AccountChoices({
               {pending === "throwaway" ? "Creating the account…" : "Create a throwaway account"}
             </button>
             <p class="secondary">
-              No extension needed: this page creates a testnet account with 10,000 XLM of play
+              No extension needed: this page creates a testnet account with 10000 XLM of play
               money, worth nothing. Its key stays in the page's memory until you reload.
             </p>
             <SlowCreation pending={pending === "throwaway"} onGiveUp={giveUp} />

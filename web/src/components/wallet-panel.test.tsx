@@ -6,6 +6,8 @@ import { useState } from "preact/hooks";
 import { ALICE, BOB, deferred, renderPage, settle, stubWallet } from "../../test/stubs.tsx";
 import { stubTestnet } from "../../test/testnet.ts";
 import { installVarial } from "../../test/varial.ts";
+import { XLM } from "../../../cli/src/core/deployments.ts";
+import { formatAmount } from "../../../cli/src/core/format.ts";
 import { ConnectionError } from "../../../cli/src/core/user-error.ts";
 import type { Wallet } from "../wallet.ts";
 import { useWallet } from "../wallet-context.ts";
@@ -46,6 +48,11 @@ test("Varial on another network is refused", async (t) => {
   press("Connect Varial");
   assert.match((await screen.findByRole("alert")).textContent!, /Varial is not on testnet/);
   assert.ok(!screen.queryByText(ALICE));
+});
+
+test("the play money of a throwaway account is written as everywhere else", () => {
+  renderPage(<WalletPanel />, null);
+  assert.ok(screen.getByText(new RegExp(`with ${formatAmount(10_000_0000000n, XLM)} of play money`)));
 });
 
 test("a throwaway account is created once, and discarded only after a confirmation", async () => {
