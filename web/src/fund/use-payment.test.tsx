@@ -280,6 +280,21 @@ test("\"Pay\" sends nothing while another tab is paying", async () => {
   await paying;
 });
 
+test("the payment that another tab just sent is shown, rather than a refusal", async () => {
+  const other = deferred<void>();
+  openFundPage();
+  await openReview();
+  const paying = navigator.locks.request(PENDING_KEY, { ifAvailable: true }, () => other.promise);
+  // The browser has not told this tab yet.
+  localStorage.setItem(PENDING_KEY, JSON.stringify(PENDING));
+  fireEvent.click(button("Pay 10 XLM"));
+  await heading("Your last payment");
+  assert.ok(!screen.queryByText(/Another tab of this browser is paying/));
+  assert.deepEqual(sent, []);
+  other.resolve();
+  await paying;
+});
+
 test("a payment whose answer was lost is not offered again while it may have passed", async () => {
   const outcomes: LateOutcome[] = ["unknown", "passed"];
   openFundPage({
