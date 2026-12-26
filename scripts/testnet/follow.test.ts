@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ConnectionError, UnconfirmedError } from "../../cli/src/core/user-error.ts";
-import { createAccount } from "./accounts.ts";
 import { sendOnce, waitForLedger } from "./follow.ts";
 import { runScript } from "./script.ts";
 
@@ -73,17 +72,4 @@ test("a failed script lists what it sent, and explains a wrong environment", asy
   errors.length = 0;
   await runScript(fail, { STELLAR_RPC_URL: "not an address" });
   assert.match(errors.join("\n"), /^\nStopped: STELLAR_RPC_URL is not a web address/);
-});
-
-test("asks friendbot a few times, and accepts an account whose answer was lost", async () => {
-  let asked = 0;
-  const refuse = async () => {
-    asked++;
-    return new Response(null, { status: 429 });
-  };
-  await assert.rejects(createAccount({ accountExists: async () => false }, refuse, [0, 0]), /Friendbot/);
-  assert.equal(asked, 3);
-  const signer = await createAccount({ accountExists: async () => true }, refuse, [0, 0]);
-  assert.match(signer.address, /^G/);
-  assert.equal(asked, 4);
 });

@@ -39,8 +39,8 @@ export function contractEntries(label: string, contractId: string, wasmHash: str
 
 /** Reads the hash of the code a contract runs. */
 export async function readWasmHash(testnet: Testnet, contractId: string): Promise<string> {
-  const { entries } = await testnet.read(() =>
-    testnet.server.getLedgerEntries(new Contract(contractId).getFootprint()),
+  const { entries } = await testnet.read((server) =>
+    server.getLedgerEntries(new Contract(contractId).getFootprint()),
   );
   const hash = /"wasm":"([0-9a-f]{64})"/.exec(JSON.stringify(entries[0]?.val ?? null))?.[1];
   if (!hash) throw new Error(`${contractId} has no code on testnet: it was archived, or testnet was reset`);
@@ -50,7 +50,7 @@ export async function readWasmHash(testnet: Testnet, contractId: string): Promis
 /** Finds the packages an escrow holds something about, as far back as the server keeps events. */
 export async function findActivity(testnet: Testnet, contractId: string): Promise<Activity[]> {
   const { events } = await listEvents(
-    (request) => testnet.read(() => request(testnet.server)),
+    (request) => testnet.read(request),
     { type: "contract", contractIds: [contractId] },
     MAX_PAGES,
     new Error(`${contractId} has too many events to list`),

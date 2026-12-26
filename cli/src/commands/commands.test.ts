@@ -55,6 +55,12 @@ function setUp(answers: Answers, standing: StandingClaim | null = null, waiting 
   return { context, submitted, released, output: () => lines.join("\n") };
 }
 
+/** The same registry under another package name: its signatures cover the first one. */
+function forge(answers: Answers): Answers {
+  return JSON.parse(JSON.stringify(answers).replaceAll("example", "examplf")) as Answers;
+}
+const FORGED = "@bumptip/examplf";
+
 const version = (sequence: number, address: string) => `0.0.0-stellar.${sequence}.${address}`;
 
 test("verify tells a normal version from a claim", async () => {
@@ -65,6 +71,16 @@ test("verify tells a normal version from a claim", async () => {
   const claimed = setUp(registryWith(version(1, ALICE), version(2, BOB)));
   assert.equal(await verify(claimed.context, NAME), true);
   assert.match(claimed.output(), new RegExp(`number 2, pays ${BOB}`));
+});
+
+test("verify fails on a signature that does not cover the version", async () => {
+  for (const claims of [[], [version(1, ALICE)]]) {
+    const { context, output } = setUp(forge(registryWith(...claims)));
+    assert.equal(await verify(context, FORGED), false);
+    assert.match(output(), /FAIL {2}Signature: Invalid registry signature.*Do not trust this version/);
+    assert.doesNotMatch(output(), /ok {4}Signature|Result: (?:valid|authentic)/);
+    assert.match(output(), /Result: at least one check failed/);
+  }
 });
 
 test("verify fails on a malformed claim and on a changed file", async () => {
@@ -78,6 +94,22 @@ test("verify fails on a malformed claim and on a changed file", async () => {
   const changed = setUp({ ...answers, [file]: "AAAA" });
   assert.equal(await verify(changed.context, NAME), false);
   assert.match(changed.output(), /FAIL {2}Contents/);
+});
+
+test("verify notes a key that the contract does not have, and a claim tagged `latest`", async () => {
+  const plain = setUp(registryWith(version(1, ALICE)));
+  await verify(plain.context, NAME);
+  assert.doesNotMatch(plain.output(), /note/);
+
+  const rotated = setUp(registryWith(version(1, ALICE)));
+  rotated.context.mode.deployment = { ...TEST_DEPLOYMENT, registryPublicKey: "04" };
+  assert.equal(await verify(rotated.context, NAME), true);
+  assert.match(rotated.output(), /note {2}Key: it is not the one the Bumptip contract was deployed with/);
+
+  const claimed = { name: NAME, version: version(2, ALICE), tag: "latest", tarball };
+  const tagged = setUp(publish(registryWith(), claimed));
+  assert.equal(await verify(tagged.context, NAME), true);
+  assert.match(tagged.output(), /note {2}Tag: `latest` points to this claim/);
 });
 
 test("claim prepares a version above every number ever used, without submitting", async () => {
@@ -113,6 +145,31 @@ test("claim --to prepares a larger number even when a published claim pays that 
     assert.deepEqual(submitted, []);
     rmSync(/Files +(\S+)/.exec(output())![1]!, { recursive: true });
   }
+});
+
+test("claim --to says what the new claim would change, only when it does", async () => {
+  const prepare = async (answers: Answers, standing: StandingClaim | null, exists: boolean) => {
+    const { context, output } = setUp(answers, standing);
+    context.escrow.accountExists = async () => exists;
+    await claim(context, NAME, ALICE);
+    rmSync(/Files +(\S+)/.exec(output())![1]!, { recursive: true });
+    return output();
+  };
+  const notes = [
+    /Claim 2 is already published and pays the same address/,
+    new RegExp(`It will replace claim 1, which pays ${BOB}`),
+    /This account does not exist on testnet yet/,
+    /Your `stellar` tag points to 2\.0\.0/,
+  ];
+  const nothing = await prepare(registryWith(), null, true);
+  for (const note of notes) assert.doesNotMatch(nothing, note);
+
+  const published = registryWith(version(2, ALICE));
+  const moved = publish(published, { name: NAME, version: "2.0.0", tag: "stellar", tarball });
+  const all = await prepare(moved, { sequence: 1, payout: BOB, releaseAt: 0 }, false);
+  for (const note of notes) assert.match(all, note);
+  // The tag of an earlier claim is there to be moved.
+  assert.doesNotMatch(await prepare(published, null, true), /tag points to/);
 });
 
 test("only a folder prepared for npm can be published there", async () => {
@@ -179,11 +236,8 @@ test("claim never submits what the contract would refuse", async () => {
   await assert.rejects(claim(rotated.context, NAME), /key the contract does not use/);
 
   // The signed name is another package's: the registry copied its signature.
-  const renamed = JSON.parse(
-    JSON.stringify(registryWith(version(1, ALICE))).replaceAll("example", "examplf"),
-  ) as Answers;
-  const stolen = setUp(renamed);
-  await assert.rejects(claim(stolen.context, "@bumptip/examplf"), /Invalid registry signature/);
+  const stolen = setUp(forge(registryWith(version(1, ALICE))));
+  await assert.rejects(claim(stolen.context, FORGED), /Invalid registry signature/);
 
   for (const { submitted } of [twins, stale, recorded, rotated, stolen]) {
     assert.deepEqual(submitted, []);

@@ -1,6 +1,7 @@
 import { TransactionBuilder, type Transaction, type xdr } from "@stellar/stellar-sdk/base";
-import { Api, assembleTransaction, Server } from "@stellar/stellar-sdk/rpc";
+import { Api, assembleTransaction, type Server } from "@stellar/stellar-sdk/rpc";
 import { toHex } from "../../cli/src/core/bytes.ts";
+import { Connection } from "../../cli/src/core/connection.ts";
 import { NETWORK } from "../../cli/src/core/deployments.ts";
 import { readAccount, readLedgerTime } from "../../cli/src/core/ledger.ts";
 import { retry } from "../../cli/src/core/retry.ts";
@@ -27,34 +28,22 @@ export interface Outcome {
  * fail, which it never sends, and those that are not calls to the escrow.
  */
 export class Testnet {
-  readonly server: Server;
+  readonly #connection: Connection;
   readonly #delays: readonly number[];
 
   /** @param delays - waits between two attempts, in milliseconds. */
   constructor(rpcUrl: string, delays: readonly number[] = DELAYS) {
-    this.server = new Server(rpcUrl, { allowHttp: new URL(rpcUrl).protocol === "http:" });
+    this.#connection = new Connection(rpcUrl);
     this.#delays = delays;
   }
 
-  /** @throws UserError if the server belongs to another network, where nothing of the project exists. */
-  async requireTestnet(): Promise<void> {
-    const { passphrase } = await this.read(() => this.server.getNetwork());
-    if (passphrase === NETWORK.passphrase) return;
-    throw new UserError(
-      "The server is not a testnet one: unset STELLAR_RPC_URL or give a testnet address.",
-    );
-  }
-
-  /** Asks the server again when it does not answer. Never use it to send. */
-  read<T>(request: () => Promise<T>): Promise<T> {
-    return retry(async () => {
-      try {
-        return await request();
-      } catch {
-        // The server's address may hold an access key, so its own message is left out.
-        throw new ConnectionError("The Stellar testnet server does not answer. Try again in a minute.");
-      }
-    }, this.#delays);
+  /**
+   * Asks the server again when it does not answer. Never use it to send.
+   *
+   * @throws UserError if the server belongs to another network, where nothing of the project exists.
+   */
+  read<T>(request: (server: Server) => Promise<T>): Promise<T> {
+    return retry(() => this.#connection.ask(request), this.#delays);
   }
 
   /** Runs an operation without sending it. */
@@ -64,7 +53,7 @@ export class Testnet {
     resources?: Resources,
   ): Promise<{ error: string } | { error: null; transaction: Transaction; resources: Resources }> {
     const draft = await this.build(address, operation, resources);
-    const simulation = await this.read(() => this.server.simulateTransaction(draft));
+    const simulation = await this.read((server) => server.simulateTransaction(draft));
     if (Api.isSimulationError(simulation)) return { error: simulation.error };
     return {
       error: null,
@@ -75,10 +64,10 @@ export class Testnet {
 
   /** Builds a transaction that declares `resources`, without checking what it does. */
   async build(address: string, operation: xdr.Operation, resources?: Resources): Promise<Transaction> {
-    const account = await this.read(() => readAccount(this.server, address));
+    const account = await this.read((server) => readAccount(server, address));
     if (!account) throw new UserError(`The account ${address} does not exist on testnet.`);
     // This computer's clock may be wrong, and the network would refuse the transaction.
-    const now = await this.read(() => readLedgerTime(this.server));
+    const now = await this.read(readLedgerTime);
     return buildTransaction(account, operation, now + VALIDITY, resources);
   }
 
@@ -94,7 +83,7 @@ export class Testnet {
     let maybeSent = false;
     try {
       await retry(async () => {
-        const { answer } = await handOver(this.server, signed);
+        const { answer } = await this.#connection.ask((server) => handOver(server, signed));
         if (answer === "lost") {
           maybeSent = true;
           throw new ConnectionError("No answer");
@@ -114,7 +103,7 @@ export class Testnet {
 
     let result;
     try {
-      result = await this.read(() => this.server.pollTransaction(hash, { attempts: VALIDITY + 10 }));
+      result = await this.read((server) => server.pollTransaction(hash, { attempts: VALIDITY + 10 }));
     } catch {
       throw unknownResult(hash);
     }

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import examples from "../../../contracts/claims.json" with { type: "json" };
 import npm from "../../../contracts/npm-signature.json" with { type: "json" };
+import wycheproof from "../../../contracts/wycheproof-p256.json" with { type: "json" };
 import { fromBase64, fromHex, toHex, utf8, type Bytes } from "./bytes.ts";
 import { derToRaw, isValidProof, proveVersion, signedMessage, toLowS } from "./signature.ts";
 
@@ -70,4 +71,23 @@ test("rejects malformed DER signatures", () => {
     oversized,
   ];
   for (const malformed of cases) assert.throws(() => derToRaw(malformed), /Malformed/);
+});
+
+test("agrees with the public Wycheproof vectors on DER signatures", async () => {
+  // `s` and `n - s` add up to the order of the curve.
+  const order = BigInt(`0x${EXPECTED.highSSignature.slice(64)}`) + BigInt(`0x${EXPECTED.signature.slice(64)}`);
+  for (const { tcId, comment, point, msg, sig, result } of wycheproof.signatures) {
+    const label = `${tcId}: ${comment}`;
+    const check = async () => {
+      const signature = toLowS(derToRaw(fromHex(sig)));
+      // The contract refuses the larger of the two values of `s`.
+      if (result === "valid") assert.ok(BigInt(`0x${toHex(signature.subarray(32))}`) <= order / 2n, label);
+      return isValidProof({ publicKey: fromHex(point), message: fromHex(msg), signature });
+    };
+    const passed = await check().catch((error: Error) => {
+      if (error instanceof assert.AssertionError || !/Malformed DER/.test(error.message)) throw error;
+      return false;
+    });
+    assert.equal(passed, result === "valid", label);
+  }
 });

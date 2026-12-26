@@ -4,6 +4,9 @@ import { NETWORK } from "./deployments.ts";
 import { readAccount, readLedgerTime } from "./ledger.ts";
 import { ConnectionError, UserError } from "./user-error.ts";
 
+/** In milliseconds. The longest that a server can take to answer one request. */
+export const ANSWER_TIMEOUT = 30_000;
+
 /** A Stellar server, asked nothing before it proved to be on testnet. */
 export class Connection {
   /** Names the server in messages: its full address may hold an access key. */
@@ -11,10 +14,11 @@ export class Connection {
   readonly #server: Server;
   #checkedNetwork: Promise<void> | undefined;
 
-  constructor(rpcUrl: string) {
+  /** @param timeout - for each request, sent transactions included: one without an answer may have passed. */
+  constructor(rpcUrl: string, timeout = ANSWER_TIMEOUT) {
     const { host, protocol } = new URL(rpcUrl);
     this.host = host;
-    this.#server = new Server(rpcUrl, { allowHttp: protocol === "http:" });
+    this.#server = new Server(rpcUrl, { allowHttp: protocol === "http:", timeout });
   }
 
   /**
@@ -55,7 +59,7 @@ export class Connection {
   async #reach<T>(
     request: (server: Server) => Promise<T>,
     failure: UserError = new ConnectionError(
-      `Could not get an answer from the Stellar server ${this.host}. Check your connection and try again.`,
+      `Could not get an answer from the Stellar server ${this.host}. It may be busy or down: check your connection, then try again in a minute.`,
     ),
   ): Promise<T> {
     try {

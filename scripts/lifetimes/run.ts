@@ -56,8 +56,8 @@ async function listEntries(testnet: Testnet): Promise<Entry[]> {
 async function readLifetimes(testnet: Testnet, entries: Entry[]): Promise<{ entry: Entry; left: number }[]> {
   const found: { entry: Entry; left: number }[] = [];
   for (const batch of inBatches(entries)) {
-    const answer = await testnet.read(() =>
-      testnet.server.getLedgerEntries(...batch.map(({ key }) => key)),
+    const answer = await testnet.read((server) =>
+      server.getLedgerEntries(...batch.map(({ key }) => key)),
     );
     const byKey = new Map(batch.map((entry) => [entry.key.toXDR("base64"), entry]));
     for (const { key, liveUntilLedgerSeq } of answer.entries) {
@@ -75,7 +75,7 @@ async function readMaximum(testnet: Testnet): Promise<number> {
   const key = xdr.LedgerKey.configSetting(
     new xdr.LedgerKeyConfigSetting({ configSettingId: xdr.ConfigSettingId.configSettingStateArchival }),
   );
-  const { entries } = await testnet.read(() => testnet.server.getLedgerEntries(key));
+  const { entries } = await testnet.read((server) => server.getLedgerEntries(key));
   const maximum = /"max_entry_ttl":(\d+)/.exec(JSON.stringify(entries[0]?.val ?? null))?.[1];
   if (!maximum) throw new Error("The network did not tell its longest lifetime");
   // The current ledger counts.
@@ -118,7 +118,6 @@ async function extend(
 
 await runScript(async (rpcUrl, sent) => {
   const testnet = new Testnet(rpcUrl);
-  await testnet.requireTestnet();
   const [entries, maximum] = await Promise.all([listEntries(testnet), readMaximum(testnet)]);
   let lifetimes = await readLifetimes(testnet, entries);
   if (process.argv.includes("--extend")) {
@@ -127,7 +126,7 @@ await runScript(async (rpcUrl, sent) => {
     else await extend(testnet, short, maximum, sent);
     lifetimes = await readLifetimes(testnet, entries);
   }
-  const now = await testnet.read(() => readLedgerTime(testnet.server));
+  const now = await testnet.read(readLedgerTime);
   console.log(`\nThe network keeps an entry until ${describe(maximum, now)}, at most.\n`);
   // Packages come and go: only the first to expire matters.
   const contracts = lifetimes.filter(({ entry }) => /(instance|code|balance)$/.test(entry.label));

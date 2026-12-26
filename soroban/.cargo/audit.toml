@@ -1,0 +1,32 @@
+# Read by `cargo audit` when it runs in soroban/. Every ignored advisory has its
+# reason here. What to do about a new one: docs/agents/hygiene.md.
+#
+# `cargo audit` also prints 11 warnings. They do not fail the job: they are not
+# known vulnerabilities, and no update of Cargo.lock removes them. Read on
+# 2026-12-26:
+# - chrono (RUSTSEC-2026-0543) and paste (RUSTSEC-2024-0436) are unmaintained.
+#   Cargo.lock names chrono but nothing here compiles it; paste is a macro of the
+#   test host. Neither is in the contract.
+# - heapless 0.8.0 is unsound in 9 ways (RUSTSEC-2026-0574 to 0582). It IS in the
+#   contract's dependencies, through stellar-strkey 0.0.16, which only uses its
+#   `String` and `Vec`. Eight are about other types. The ninth, 0577, includes
+#   the iterator that empties a `Vec`, when dropping an element panics:
+#   stellar-strkey only stores bytes, and dropping a byte runs no code.
+# A new warning does not fail the job either: read the job's log before a release.
+
+[advisories]
+ignore = [
+    # Both come from soroban-env-host 28.0.2, the host that runs the contract in
+    # tests; the first also from p256, a test dependency. That host does not take
+    # the patched versions, so updating Cargo.lock cannot fix them. Neither crate
+    # is compiled into the contract: this command prints nothing for them.
+    #   cargo tree --locked -e normal,build --target wasm32v1-none
+    # Remove them when soroban-sdk moves to patched versions.
+
+    # crypto-bigint 0.5.5: its timing can reveal a secret number. The only
+    # secrets in the tests are fake keys, derived from public labels.
+    "RUSTSEC-2026-0387",
+    # curve25519-dalek 4.1.3: wrong results with AVX-512, which this version only
+    # uses when built with nightly Rust. rust-toolchain.toml pins a stable one.
+    "RUSTSEC-2026-0620",
+]

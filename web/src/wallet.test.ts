@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Account, Asset, Keypair, Operation, TransactionBuilder } from "@stellar/stellar-sdk/base";
 import { NETWORK } from "../../cli/src/core/deployments.ts";
+import { stubTestnet } from "../test/testnet.ts";
 import { connectVarial, createThrowaway, type Varial } from "./wallet.ts";
 
 const ADDRESS = Keypair.random().publicKey();
@@ -64,12 +65,14 @@ test("explains a declined signature and another account", async () => {
   await assert.rejects((await connectVarial(other)).sign("xdr"), /another account/);
 });
 
-test("creates a throwaway account that signs, and only if friendbot funds it", async () => {
+test("creates a throwaway account that signs, and only if friendbot funds it", async (t) => {
   const urls: string[] = [];
-  const wallet = await createThrowaway(async (url) => {
+  let status = 200;
+  t.mock.method(globalThis, "fetch", async (url: string) => {
     urls.push(url);
-    return new Response("{}");
+    return new Response("{}", { status });
   });
+  const wallet = await createThrowaway(async () => true, []);
   assert.deepEqual(urls, [`https://friendbot.stellar.org/?addr=${wallet.address}`]);
   const transaction = new TransactionBuilder(new Account(wallet.address, "0"), {
     fee: "100",
@@ -82,6 +85,22 @@ test("creates a throwaway account that signs, and only if friendbot funds it", a
   const signature = signed.signatures[0]!.signature.value;
   assert.ok(Keypair.fromPublicKey(wallet.address).verify(transaction.hash(), signature));
 
-  await assert.rejects(createThrowaway(async () => new Response("", { status: 429 })), /Friendbot/);
-  await assert.rejects(createThrowaway(() => Promise.reject(new TypeError("offline"))), /Friendbot/);
+  status = 429;
+  await assert.rejects(createThrowaway(async () => false, []), /Friendbot/);
+});
+
+test("by default, asks the network for the account, and tries 3 times", async (t) => {
+  const waits: (number | undefined)[] = [];
+  const { setTimeout: start } = globalThis;
+  t.mock.method(globalThis, "setTimeout", (run: () => void, delay?: number) => {
+    waits.push(delay);
+    return start(run, 0);
+  });
+  const asked = stubTestnet(t, false, false);
+  await assert.rejects(createThrowaway(), /did not fund the account/);
+  assert.equal(asked.length, 3);
+  assert.deepEqual(waits, [2000, 5000]);
+  // Its answer was lost, but the network shows the account.
+  stubTestnet(t, false, true);
+  assert.equal((await createThrowaway()).kind, "throwaway");
 });
