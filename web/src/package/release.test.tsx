@@ -115,7 +115,7 @@ test("a release that passed while the page was reloaded is not offered again", a
 
   openPackagePage(replaced);
   await screen.findByText(/^Nothing waits for this package now/);
-  assert.ok(!screen.queryByRole("button", SEND));
+  assert.ok(!screen.queryByRole("heading", { name: "Send the money to the claimed address" }));
   answer.resolve({ hash: HASH, value: AMOUNT });
 });
 
