@@ -63,10 +63,12 @@ test("picks a claim that can be submitted before one that cannot", () => {
   assert.equal(pickClaim([], null), undefined);
 });
 
-test("only the addresses that can still win compete", () => {
+test("every address competes while a claim can be submitted", () => {
   const compete = (list: [number, string][], standing: number | null) =>
     competingAddresses(claims(...list), standing === null ? null : standingAt(standing));
-  assert.deepEqual(compete([[1, THIEF], [2, OWNER], [3, OWNER]], 2), [OWNER]);
+  assert.deepEqual(compete([[2, OWNER], [3, OWNER]], 2), [OWNER]);
+  // The stale one can be the owner's: it counts too.
+  assert.deepEqual(compete([[1, THIEF], [2, OWNER], [3, OWNER]], 2), [OWNER, THIEF]);
   assert.deepEqual(compete([[1, OWNER], [2, THIEF]], 1), [OWNER, THIEF]);
   assert.deepEqual(compete([[1, OWNER], [LARGEST, THIEF]], null), [THIEF, OWNER]);
   assert.deepEqual(compete([[1, THIEF]], 2), []);
@@ -87,11 +89,24 @@ test("chooses an unused number that no version can replace", () => {
   assert.equal(choose([[95, OWNER], [190, THIEF]]), 1);
   // No number is safe: the largest leaves the fewest above it.
   assert.equal(choose([[50, THIEF], [110, THIEF]]), 100);
-  assert.equal(choose([[50, THIEF], [100, THIEF], [110, THIEF]]), 99);
+  // Exactly 100 above is still in reach.
+  assert.equal(choose([[101, THIEF]]), 100);
 });
 
-test("says when every number is used", () => {
-  assert.equal(chooseNumber(hoard(8, 100), standingAt(7), OWNER), null);
-  assert.equal(chooseNumber(hoard(1, 100), null, OWNER), 0);
-  assert.equal(chooseNumber(hoard(0, 101), null, OWNER), null);
+test("shares a number with another address rather than stay below it", () => {
+  // Every number below 107 leaves the thief's 107 above it.
+  assert.equal(chooseNumber(hoard(8, 100), standingAt(7, THIEF), OWNER), 107);
+  assert.equal(chooseNumber(hoard(9, 99), standingAt(7, THIEF), OWNER), 107);
+  assert.equal(chooseNumber(hoard(1, 100), null, OWNER), 100);
+  // Shared and not safe, but the largest.
+  assert.equal(chooseNumber(claims([100, THIEF], [110, THIEF]), null, OWNER), 100);
+  // A number that nobody used comes first when it is as safe.
+  assert.equal(chooseNumber(claims([1, THIEF]), null, OWNER), 2);
+});
+
+test("only runs out of numbers that the same address used", () => {
+  assert.equal(chooseNumber(hoard(8, 100), standingAt(7), THIEF), null);
+  assert.equal(chooseNumber(hoard(8, 99), standingAt(7), THIEF), 107);
+  assert.equal(chooseNumber(hoard(1, 100), null, THIEF), 0);
+  assert.equal(chooseNumber(hoard(0, 101), null, THIEF), null);
 });

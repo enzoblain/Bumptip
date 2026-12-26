@@ -2,7 +2,7 @@ import {
   chooseNumber,
   describeAccepted,
   findRivals,
-  pickClaim,
+  findTwin,
   placeNumber,
 } from "../core/claim-rule.ts";
 import {
@@ -19,11 +19,11 @@ import type { Context } from "./context.ts";
 
 /**
  * Writes the next claim of a package to a folder and explains how to publish
- * it. Its number is one that nobody used on npm and that the contract accepts.
+ * it. Its number is one that the contract accepts and that this address never used.
  *
  * @param standing - the claim the contract has now.
  * @param address - the account the claim pays.
- * @throws UserError if every number the contract accepts is used.
+ * @throws UserError if this address used every number that the contract accepts.
  */
 export async function prepareClaim(
   { mode, escrow, print }: Context,
@@ -32,18 +32,18 @@ export async function prepareClaim(
   address: string,
 ): Promise<void> {
   const { name, distTags } = found;
-  const claims = listClaims(found);
   const used = found.usedVersions.flatMap((version) => parseClaimVersion(version) ?? []);
   const sequence = chooseNumber(used, standing, address);
-  const accepted = pickClaim(claims, standing);
-  const published =
-    accepted && placeNumber(accepted.sequence, standing) === "accepted" ? accepted : null;
+  // The largest one of this address that can be submitted as it is.
+  const published = listClaims(found).find(
+    (claim) => claim.address === address && placeNumber(claim.sequence, standing) === "accepted",
+  );
   if (sequence === null) {
     throw new UserError(
-      `Every number that the contract accepts for ${name}, ${describeAccepted(standing)}, is already used on npm. ${
+      `npm never takes a version twice, and this address already used every number that the contract accepts for ${name}, ${describeAccepted(standing)}. ${
         published
-          ? `Submit the largest one, which moves the limit up, then run this command again at once: \`${mode.command("claim", `${name}@${published.version}`)}\`. Until your own claim replaces it, it pays ${published.address}.`
-          : "None of these versions is on npm any more, so no claim can be prepared."
+          ? `Submit the largest one: \`${mode.command("claim", `${name}@${published.version}`)}\``
+          : "None of these versions is on npm any more: prepare a claim for another address of yours."
       }`,
     );
   }
@@ -56,12 +56,17 @@ export async function prepareClaim(
   print(`  Pays     ${address}`);
   print(`  Files    ${folder}`);
   print("");
-  if (published?.address === address) {
+  if (published && findRivals(published.sequence, used, address).length === 0) {
     print(
       `Claim ${published.sequence} is already published and pays the same address. Try to submit it first: \`${mode.command("claim", `${name}@${published.version}`)}\``,
     );
   }
   if (standing) print(`It will replace claim ${standing.sequence}, which pays ${standing.payout}.`);
+  if (findTwin(sequence, used, address)) {
+    print(
+      `Claim ${sequence} was also published for another address. If someone submits that one first, run this command again.`,
+    );
+  }
   const [rival] = findRivals(sequence, used, address);
   if (rival) {
     print(

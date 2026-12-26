@@ -33,9 +33,9 @@ Any funded testnet account can submit a claim or release money: it only pays the
 3. Run the second command it shows, `npx --no bumptip claim <package>@<version>`, to submit it.
 4. After the delay, anyone runs `npx --no bumptip release <package>`.
 
-The contract accepts a number at most [100 above the standing claim](contract.md#claim-numbers), and at most 100 for a first claim. Step 1 ignores published numbers beyond that. Within it, it takes one that nobody used and that no version on npm can replace at once; if there is none, it takes the largest and says which version threatens it.
+The contract accepts a number at most [100 above the standing claim](contract.md#claim-numbers), and at most 100 for a first claim. Step 1 ignores published numbers beyond that. Within it, it prefers a number that nobody used and that no other version can replace at once, removed versions included. Then comes such a number that another address used too: npm takes it, because the address is part of the version, but the other version could be submitted first. If no number is safe, it takes the largest and says which version threatens it.
 
-`npx --no bumptip claim <package>` also works while every claim that counts pays the same address. As soon as two addresses compete, the standing claim's included, it sends nothing and lists them with the command for each: the largest number can be a thief's. A version out of reach is refused before anything is sent. If someone else claimed your package, see [take a claim back](contract.md#take-a-claim-back).
+`npx --no bumptip claim <package>` also works while every claim that counts pays the same address. As soon as two addresses compete, those of the standing claim and of older ones included, it sends nothing and lists them with the command for each: the largest number can be a thief's. A version out of reach is refused before anything is sent. If someone else claimed your package, see [take a claim back](contract.md#take-a-claim-back).
 
 **Not tested yet:** whether the npm registry accepts and signs such a version. See [npm-spike.md](npm-spike.md).
 

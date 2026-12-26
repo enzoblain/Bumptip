@@ -158,5 +158,5 @@ function describeAddress(
   // `competingAddresses` only returns the standing address and published ones.
   return address === standing?.payout
     ? `  ${address}, claim ${standing.sequence}: it stands now`
-    : `  ${address}, claim ${candidate!.sequence}: refused for now, the contract only accepts numbers ${describeAccepted(standing)}`;
+    : `  ${address}, claim ${candidate!.sequence}: refused now, the contract only accepts numbers ${describeAccepted(standing)}. If it is yours, \`${mode.command("claim", name, ` --to ${address}`)}\` prepares a new one`;
 }

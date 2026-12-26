@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { rmSync } from "node:fs";
 import { test } from "node:test";
+import type { Answers } from "../../test-registry/registry.ts";
 import { ALICE, BOB, NAME, registryWith, setUp, version } from "../../test/command-context.ts";
 import type { StandingClaim } from "../core/contract-values.ts";
 import { ConnectionError } from "../core/user-error.ts";
@@ -11,9 +12,23 @@ import { verify } from "./verify.ts";
 const LARGEST = Number.MAX_SAFE_INTEGER;
 const standingAt = (sequence: number, payout: string): StandingClaim => ({ sequence, payout, releaseAt: 0 });
 
+/** A registry whose claims were all removed: npm still lists their numbers and dates. */
+function withRemoved(...claims: string[]): Answers {
+  const answers = structuredClone(registryWith(...claims));
+  for (const body of Object.values(answers)) {
+    if (typeof body === "string" || !("versions" in body)) continue;
+    for (const removed of claims) delete (body.versions as Record<string, unknown>)[removed];
+  }
+  return answers;
+}
+
 /** Runs `claim --to` for Alice and returns what it printed. */
-async function prepare(published: string[], standing: StandingClaim | null = null): Promise<string> {
-  const { context, submitted, output } = setUp(registryWith(...published), standing);
+async function prepare(
+  published: string[] | Answers,
+  standing: StandingClaim | null = null,
+): Promise<string> {
+  const answers = Array.isArray(published) ? registryWith(...published) : published;
+  const { context, submitted, output } = setUp(answers, standing);
   await claim(context, NAME, ALICE);
   assert.deepEqual(submitted, []);
   rmSync(/Files +(\S+)/.exec(output())![1]!, { recursive: true });
@@ -41,13 +56,35 @@ test("claim --to does not offer a published claim that is out of reach", async (
   assert.match(await prepare([version(100, ALICE)]), /Claim 100 is already published/);
 });
 
-test("claim --to explains how to go on when every number is used", async () => {
-  const all = Array.from({ length: 100 }, (_, index) => version(8 + index, BOB));
-  const { context } = setUp(registryWith(...all), standingAt(7, BOB));
-  await assert.rejects(claim(context, NAME, ALICE), ({ message }: Error) => {
-    assert.match(message, /from 8 to 107, is already used/);
-    return message.includes(`claim ${NAME}@${version(107, BOB)}`);
-  });
+test("claim --to takes a thief's number for the owner's address", async () => {
+  const thief = Array.from({ length: 100 }, (_, index) => version(8 + index, BOB));
+  for (const published of [thief, withRemoved(...thief)]) {
+    const output = await prepare(published, standingAt(7, BOB));
+    assert.match(output, new RegExp(`Version  ${version(107, ALICE)}`));
+    assert.match(output, /Claim 107 was also published for another address\. If someone submits that one first/);
+    assert.doesNotMatch(output, /could then replace it/);
+  }
+});
+
+test("claim --to counts the versions that were removed from npm", async () => {
+  const output = await prepare(withRemoved(version(60, BOB), version(150, BOB)));
+  assert.match(output, new RegExp(`Version  ${version(100, ALICE)}`));
+  assert.match(output, /replace it with claim 150, published before/);
+});
+
+test("claim --to explains how to go on when the address used every number", async () => {
+  const own = Array.from({ length: 100 }, (_, index) => version(8 + index, ALICE));
+  const refused = async (answers: Answers) => {
+    let message = "";
+    await assert.rejects(claim(setUp(answers, standingAt(7, BOB)).context, NAME, ALICE), (error: Error) => {
+      message = error.message;
+      return true;
+    });
+    assert.match(message, /already used every number that the contract accepts .* from 8 to 107/);
+    return message;
+  };
+  assert.ok((await refused(registryWith(...own))).includes(`claim ${NAME}@${version(107, ALICE)}`));
+  assert.match(await refused(withRemoved(...own)), /for another address of yours/);
 });
 
 test("claim never chooses between different addresses", async () => {
@@ -57,6 +94,8 @@ test("claim never chooses between different addresses", async () => {
     [[version(1, ALICE), version(LARGEST, BOB)], null],
     // The only new one would replace someone else's claim.
     [[version(1, ALICE), version(2, BOB)], standingAt(1, ALICE)],
+    // The owner's is stale, the new one is the thief's.
+    [[version(3, ALICE), version(6, BOB)], standingAt(5, BOB)],
   ];
   for (const [published, standing] of cases) {
     const { context, submitted } = setUp(registryWith(...published), standing);
@@ -79,13 +118,22 @@ test("claim lists each address with its command, or why it has none", async () =
     return true;
   });
   const far = setUp(registryWith(version(1, ALICE), version(500, BOB)));
-  await assert.rejects(claim(far.context, NAME), new RegExp(`${BOB}, claim 500: refused for now, .* from 0 to 100`));
+  await assert.rejects(claim(far.context, NAME), new RegExp(`${BOB}, claim 500: refused now, .* from 0 to 100\\. If it is yours, .*claim ${NAME} --to ${BOB} --test-data`));
 });
 
 test("claim submits the version it is told to, even with other addresses around", async () => {
   const { context, submitted } = setUp(registryWith(version(1, ALICE), version(2, BOB), version(LARGEST, BOB)));
   await claim(context, `${NAME}@${version(1, ALICE)}`);
   assert.deepEqual(submitted.map((proof) => proof.version), [version(1, ALICE)]);
+});
+
+test("claim does not take a number for the claim that stands when the address differs", async () => {
+  const { context, submitted } = setUp(registryWith(version(7, ALICE)), standingAt(7, BOB));
+  await assert.rejects(
+    claim(context, `${NAME}@${version(7, ALICE)}`),
+    new RegExp(`already has claim 7, which pays ${BOB}`),
+  );
+  assert.deepEqual(submitted, []);
 });
 
 test("claim refuses a version out of reach before it asks for a signature", async () => {

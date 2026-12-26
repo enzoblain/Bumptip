@@ -53,31 +53,31 @@ export function pickClaim(
 }
 
 /**
- * Lists the addresses that compete for a package: the standing claim's, and
- * those of the published claims that are not stale. More than one means that a
- * person has to choose: npm's signature does not say which one is the owner's.
+ * Lists the addresses that compete for a package while a published claim could
+ * still be submitted: the standing claim's, and those of every published claim.
+ * More than one means that a person has to choose: npm's signature does not say
+ * which one is the owner's, whose claim may well be the stale one.
  */
 export function competingAddresses(
   claims: PublishedClaim[],
   standing: StandingClaim | null,
 ): string[] {
-  const open = claims.filter(({ sequence }) => placeNumber(sequence, standing) !== "stale");
-  // A standing claim that nothing can replace has no competitor.
-  if (open.length === 0) return [];
-  return [...new Set([...(standing ? [standing.payout] : []), ...open.map(({ address }) => address)])];
+  if (claims.every(({ sequence }) => placeNumber(sequence, standing) === "stale")) return [];
+  return [...new Set([...(standing ? [standing.payout] : []), ...claims.map(({ address }) => address)])];
 }
 
 /**
- * Chooses the number of the next claim to publish, among those that the
- * contract accepts and that no version ever used.
+ * Chooses the number of the next claim to publish for an address. npm refuses a
+ * version twice, address included: only this address's own numbers are taken.
  *
- * Takes the first one that no other version could replace at once, else the
- * first that only versions for the same address could. If there is none, takes
- * the largest, which leaves the fewest versions for other addresses above it.
+ * Prefers a number that nobody used and that no other version could replace at
+ * once, then one that only versions for the same address could. Then comes one
+ * that another address used too, if nothing could replace it. If no number is
+ * safe, takes the largest, which leaves the fewest versions above it.
  *
  * @param used - every claim ever published, removed ones included: whoever
  *   kept a signature can still submit it.
- * @returns null if every number is used.
+ * @returns null if this address used every number that the contract accepts.
  */
 export function chooseNumber(
   used: Claim[],
@@ -85,18 +85,26 @@ export function chooseNumber(
   address: string,
 ): number | null {
   const { first, last } = acceptedNumbers(standing);
-  const taken = new Set(used.map(({ sequence }) => sequence));
+  const own = new Set(used.filter((claim) => claim.address === address).map(({ sequence }) => sequence));
   const free: number[] = [];
   // 0 only comes last: the contract takes it as a first claim, but people count from 1.
   for (let sequence = Math.max(first, 1); sequence <= last; sequence++) {
-    if (!taken.has(sequence)) free.push(sequence);
+    if (!own.has(sequence)) free.push(sequence);
   }
+  const safe = free.filter((sequence) => findRivals(sequence, used, address).length === 0);
+  const unshared = safe.filter((sequence) => !findTwin(sequence, used, address));
   return (
-    free.find((sequence) => findNext(sequence, used).length === 0) ??
-    free.find((sequence) => findRivals(sequence, used, address).length === 0) ??
+    unshared.find((sequence) => findNext(sequence, used).length === 0) ??
+    unshared[0] ??
+    safe[0] ??
     free.at(-1) ??
-    (first === 0 && !taken.has(0) ? 0 : null)
+    (first === 0 && !own.has(0) ? 0 : null)
   );
+}
+
+/** Finds a version for another address with the same number: the first of the two to be submitted wins. */
+export function findTwin(sequence: number, used: Claim[], address: string): Claim | undefined {
+  return used.find((claim) => claim.sequence === sequence && claim.address !== address);
 }
 
 /** Lists the versions for another address that could replace claim `sequence` as soon as it stands. */
