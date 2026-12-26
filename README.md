@@ -1,28 +1,29 @@
 # Bumptip
 
-> Pay a public npm package, even if its author never signed up: they collect by publishing a version whose number holds their Stellar address.
+> Pay any public npm package, even if its author never signed up. Whoever can publish the package collects the money, by publishing a version whose number holds their Stellar address.
 
-Built for **Stellar Hacks: Full Orbit**. Stellar testnet only.
+**Try it: <https://enzoblain.github.io/Bumptip/>**. No wallet needed: choose *Use a sample*, then *Create a throwaway account*. Stellar testnet only, with play money. Built for **Stellar Hacks: Full Orbit**.
 
-> **Not tried yet:** publishing such a version on npm. We do not know whether npm accepts and signs it ([docs/npm-spike.md](docs/npm-spike.md)). The claims we have made on testnet use test data signed with a fake key.
+- **For whom:** teams that want to pay the packages in their `package.json` now, and the people who publish those packages.
+- **Why Stellar:** a Soroban contract keeps the money and checks npm's signature itself, with the network's built-in `secp256r1_verify`. No server of ours decides who is paid. One transaction pays up to 35 packages.
+- **What is new:** the proof. npm signs the versions it publishes, and the contract takes that signature as the right to collect. If nobody claims, the payer takes the money back. On 2026-12-26 we searched for another project that verifies an npm registry signature in a smart contract and found none; a search is not proof.
+- **Not tried yet:** publishing such a version on npm. We do not know whether npm accepts and signs it ([the test that remains](docs/npm-spike.md)). Every claim so far uses test data signed with a fake key.
 
 ## Demo
 
-**Live app: <https://enzoblain.github.io/Bumptip/>**. No wallet needed: choose *Use a sample*, then *Create a throwaway account*.
-
-Or run the whole life of a payment on testnet, with three refused claims and a link to every transaction:
+Besides the [live app](https://enzoblain.github.io/Bumptip/), one command runs the whole life of a payment on testnet, with three refused claims and a link to every transaction:
 
 ```bash
 git clone https://github.com/enzoblain/Bumptip.git && cd Bumptip
 npm ci && npm run demo
 ```
 
-It needs Node 22.18 or later and a network connection: no key, account, Rust or wallet. The demo takes about 2 minutes, 1 minute of which is the public delay of the test contract. [docs/testnet.md](docs/testnet.md) details each step.
+It needs Node 22.18 or later: no key, account, Rust or wallet. It takes about 2 minutes. [docs/testnet.md](docs/testnet.md) details each step.
 
 ![Pay page of the web app](docs/images/pay.jpg)
 ![A complete claim, made with test data](docs/images/claim.jpg)
 
-## Proof
+## What works, with proof
 
 "Real" means data published by npm. "Test data" means a fake registry, a **fake npm key that anyone can use**, and a separate contract. All transactions are on testnet.
 
@@ -30,7 +31,7 @@ It needs Node 22.18 or later and a network connection: no key, account, Rust or 
 |---|---|---|
 | A Soroban contract accepts npm's real P-256 signature, on `express@5.3.0` (on a separate contract without money, with the same host function as the escrow) | Real | [transaction](https://stellar.expert/explorer/testnet/tx/759f6793a32e0499a086f95d07829ac04fb598cceaea861c53bb8ad838ceab3a), [that contract's source](https://github.com/enzoblain/Bumptip/blob/962be9bdfc9c53b458492ae8cba4d4935774cede/soroban/src/lib.rs), [`npm.rs`](soroban/src/npm.rs) in the escrow |
 | One transaction pays four packages from the live app | Real names, play money | [transaction](https://stellar.expert/explorer/testnet/tx/5ef969058bfcfd81df083af04749bad83fe8240905a12a721dbf292f5308fae5), [`fund`](soroban/src/escrow.rs) |
-| A claim records the author's address | Test data | [transaction](https://stellar.expert/explorer/testnet/tx/3a78538ceb60284ccc30e92342174b10e9d16f69b37e2369f676728318098337) |
+| A claim records the address in the version | Test data | [transaction](https://stellar.expert/explorer/testnet/tx/3a78538ceb60284ccc30e92342174b10e9d16f69b37e2369f676728318098337) |
 | After the delay the money reaches an address that had no account before | Test data | [transaction](https://stellar.expert/explorer/testnet/tx/407801d10a9820da600386a4649ff9019be47f84c021118684291f4b3281fe31), [the check](scripts/demo/run.ts) |
 | A claimed address receives testnet USDC | Test data | [transaction](https://stellar.expert/explorer/testnet/tx/8796294421aff4727e23f37a75a9eb7c7a286a0513bdbf6b12c5274c47ce2f9d) |
 | Refused: the address in the version was replaced | Test data | [failed transaction](https://stellar.expert/explorer/testnet/tx/16822f3de44d929da47f15d814afcae6e3d299e7855f5ed4ccf2462bf6cc8ede) |
@@ -40,22 +41,23 @@ It needs Node 22.18 or later and a network connection: no key, account, Rust or 
 | The contract's rules are unit tested, with a real npm signature among the cases | Both | [contract tests](soroban/src/test), run by [CI](.github/workflows/ci.yml) |
 | The web app and the CLI check signatures with the same code | | [`signature.ts`](cli/src/core/signature.ts) |
 
-A refused transaction shows as "Failed" in the explorer, without the reason. The reason is in the Stellar server's logs, kept about 7 days: the failed transactions above stay, and `npm run demo` makes fresh ones with their reasons ([how refusals are proven](docs/testnet.md#how-refusals-are-proven)).
+A refused transaction shows as "Failed" in the explorer, without the reason. `npm run demo` makes fresh ones and prints their reasons ([how refusals are proven](docs/testnet.md#how-refusals-are-proven)).
 
 ## The problem
 
-Many ways to pay an open-source author need the author to act first: GitHub Sponsors, for example, asks for [bank and tax information and an approval](https://docs.github.com/en/sponsors/receiving-sponsorships-through-github-sponsors/setting-up-github-sponsors-for-your-personal-account). Some tools already hold money for people who have not signed up: [Drips](https://docs.drips.network/get-support/claim-your-repository/) for a GitHub repository, [dotkeys](https://github.com/a252937166/dotkeys#readme) for a GitHub account that publishes a plain ed25519 SSH key. Bumptip does it for an **npm package name**, the thing a `package.json` lists, and takes npm's own signature as the proof of who collects. In Tidelift's 2024 survey of more than 400 maintainers, [60% described themselves as unpaid hobbyists](https://dev.to/tidelift/60-of-maintainers-are-still-not-paid-for-their-work-35jo).
+Companies do pay for open source, but the money often waits for the author to act.
 
-Bumptip is for:
+- **Payers exist.** Members of the [Open Source Pledge](https://opensourcepledge.com/members/) "have paid maintainers" $4,360,687 "in the past year". Sentry, one of them, [raised its yearly budget to $1,000,000](https://blog.sentry.io/another-year-another-1-000-000-to-open-source-maintainers/) in 2026 and sent $495,000 of it to thanks.dev, for the packages it uses. Its list of recipients grows "as more maintainers accept our sponsorships".
+- **Many packages do not say how to pay them.** Of the 300 most downloaded npm packages, 125 (42%) have a [`funding` field](https://docs.npmjs.com/cli/v11/configuring-npm/package-json#funding). We read the `latest` version of the first 300 names of [`npm-high-impact` 1.14.0](https://unpkg.com/npm-high-impact@1.14.0/lib/top-download.js) on the npm registry. Some of the others may take money elsewhere.
+- **Many authors are unpaid.** In Tidelift's 2024 survey of more than 400 maintainers, [60% described themselves as unpaid hobbyists](https://dev.to/tidelift/60-of-maintainers-are-still-not-paid-for-their-work-35jo); 44% would appreciate being paid.
 
-- **teams and developers** who want to pay the packages in their `package.json` now, without waiting for each author;
-- **authors of npm packages**, who collect with what they already have: the right to publish their package, and a Stellar address.
+Figures read on 2026-12-26. They show a need, not demand for Bumptip: we have no user feedback to show.
 
 ## The solution
 
-1. Drop a `package.json` in the web app and choose an amount. It is split between the public npm packages and sent in one transaction, for up to 35 packages. The others are listed with the reason.
+1. Drop a `package.json` in the web app and choose an amount. It is split between the public npm packages the file lists, up to 35, and sent in one transaction. The packages left out are shown with the reason.
 2. The money waits in a Soroban contract, under each package's name.
-3. The author publishes a small version, `0.0.0-stellar.<n>.<address>`, under a separate tag.
+3. Someone who can publish the package, normally its author, publishes a small version, `0.0.0-stellar.<n>.<address>`, under a separate tag.
 4. Anyone brings npm's signature on it to the contract. After a public delay, the money goes to that address. If nobody claims the package, its payer can take the money back after 180 days.
 
 ## How it works
@@ -78,7 +80,7 @@ sequenceDiagram
 
 A claim stands until a larger `n` replaces it: one publication is enough for later payments. [docs/contract.md](docs/contract.md) gives every function, error and rule.
 
-Bumptip runs no server of its own. The [web app](web/src/app.tsx) is a static site that reads npm and Stellar from the browser. The [`bumptip` command](cli/src/main.ts) verifies, claims and releases ([docs/cli.md](docs/cli.md)).
+The [web app](web/src/app.tsx) is a static site that reads npm and Stellar from the browser. The [`bumptip` command](cli/src/main.ts) verifies, claims and releases ([docs/cli.md](docs/cli.md)).
 
 ## Built with Stellar
 
@@ -89,7 +91,7 @@ Bumptip runs no server of its own. The [web app](web/src/app.tsx) is a static si
 
 ## Contracts
 
-Network: Stellar **testnet** (`Test SDF Network ; September 2015`). Recorded in [`contracts/deployments.json`](contracts/deployments.json).
+On Stellar **testnet**, recorded in [`contracts/deployments.json`](contracts/deployments.json).
 
 | Contract | Trusted key | Claim delay / refund period |
 |---|---|---|
@@ -97,11 +99,11 @@ Network: Stellar **testnet** (`Test SDF Network ; September 2015`). Recorded in 
 | Escrow for test data: [`CABQ6BHEOGPIJZXLWDWC3AXHXBESAMHJB375REUT62PCIYWNZXEBT5KR`](https://stellar.expert/explorer/testnet/contract/CABQ6BHEOGPIJZXLWDWC3AXHXBESAMHJB375REUT62PCIYWNZXEBT5KR) ([deployment](https://stellar.expert/explorer/testnet/tx/0f761f5fbaafc60956f8916131c7f618c1c3de494c324131b4075c78e3ec15e9)) | a fake key | 1 minute / 5 minutes |
 | Signature check, holds no money ([source](https://github.com/enzoblain/Bumptip/blob/962be9bdfc9c53b458492ae8cba4d4935774cede/soroban/src/lib.rs)): [`CAQJKLUPBB4PMKMALARDLO4EX2FXLNYTL4PIHLL7L7HA7IQW6PT256YQ`](https://stellar.expert/explorer/testnet/contract/CAQJKLUPBB4PMKMALARDLO4EX2FXLNYTL4PIHLL7L7HA7IQW6PT256YQ) | | |
 
-The signature check is a build of commit 962be9b (hash `36d36d5d…14c2`). Both escrows run the code of this repository: `npm run build` (stellar CLI 28.1.0, and Rust 1.97.1, pinned in [`rust-toolchain.toml`](soroban/rust-toolchain.toml)) gives the Wasm hash `f93170b5…1c49` recorded in [`deployments.json`](contracts/deployments.json), on macOS (arm64) and on Linux (x86-64), where [CI](.github/workflows/ci.yml) checks it. Another Rust version gives another hash. CI does not read testnet; `stellar contract fetch --network testnet --id <contract>` returned a file with that SHA-256 on 2026-12-26. The contracts are [kept by testnet until 2027-06-23](docs/testnet.md#until-when-the-contracts-last), unless testnet is reset.
+Both escrows run the code of this repository: [how to check it](docs/testnet.md#the-code-on-testnet). The contracts are [kept by testnet until 2027-06-23](docs/testnet.md#until-when-the-contracts-last), unless testnet is reset.
 
 ## What is simulated, and what has not been tried
 
-- **npm has not been asked to publish a claim version.** `npm publish --dry-run` accepts the format, and nothing more is known. If the registry refuses it or does not sign it, the design does not work. [docs/npm-spike.md](docs/npm-spike.md) is the test that remains.
+- **npm has not been asked to publish a claim version.** `npm publish --dry-run` accepts the format, and nothing more is known. If the registry refuses it or does not sign it, the design does not work.
 - **Claims use test data**: a fake registry signed with a public fake key ([`registry.ts`](cli/test-registry/registry.ts)). The web app shows it under a permanent "TEST DATA" banner.
 - **The Varial extension has not been tried.** Its connection is tested with a stand-in ([`wallet.test.ts`](web/src/wallet.test.ts)); the live app has been tried with the throwaway account.
 - All money is testnet play money. The contract has not been audited.
@@ -109,30 +111,33 @@ The signature check is a build of commit 962be9b (hash `36d36d5d…14c2`). Both 
 ## Limits
 
 - **Bumptip does not notify authors.** Someone has to tell them.
-- **A stolen npm account can claim.** Payers can leave during the delay, only for claims that arrive after their payment. If the thief uses the largest number, the claim is permanent: every later payment goes to them, even after the owner recovers the account. The app shows a standing claim before asking for money.
+- **The proof is the right to publish, not authorship.** Any maintainer of the package can claim, and so can a stolen account or token: in 2025 the Shai-Hulud worm [compromised over 500 npm packages](https://www.cisa.gov/news-events/alerts/2025/09/23/widespread-supply-chain-compromise-impacting-npm-ecosystem). Nothing is split between maintainers: one address takes all, unless a claim with a larger number replaces it before the money leaves.
+- **A stolen claim can be permanent.** Payers can leave during the delay, only for claims that arrive after their payment. If the thief uses the largest number, every later payment goes to them, even after the owner recovers the account. The app shows a standing claim before asking for money.
+- **A package name can change hands.** The contract knows only the name. npm lets the owners of some packages [remove them](https://docs.npmjs.com/policies/unpublish), and gives names ["on a first-come, first-served basis"](https://docs.npmjs.com/policies/disputes). Someone else who gets the name could claim what waits.
+- **Only the packages listed in the `package.json` are paid**, not their own dependencies, and 35 at most in one payment, a network limit.
 - **The testnet delay of 1 day is short.** A mainnet deployment should use 7 days or more.
 - **npm controls the registry.** It [may remove content](https://docs.npmjs.com/policies/open-source-terms), and could refuse or stop signing such versions.
-- **Whoever sets npm's key is trusted.** The contract's admin can announce a new key, which takes effect after a public delay, and could then sign false claims and, after the claim delay, collect what waits. The contract gives the admin no other way to move money, and none to change the code.
+- **Whoever sets npm's key is trusted.** The contract's admin can announce a new key. After two public delays, they could collect what waits with false claims. They have no other way to move money, and none to change the code.
 - **A token's issuer can freeze or claw back** what the contract holds in that token.
 - **An address that cannot receive a token** (no USDC trustline, for example) blocks its release until fixed.
-- **One payment covers 35 packages at most**, a network limit.
-- **Two browser tabs can act at the same instant.** If both sign the same refund or release, both can send it: the contract refuses the second, which costs a network fee at most. Payments are guarded by a browser lock and a note of the payment under way, which need HTTPS and access to site data. Without HTTPS there is no lock: two tabs that pay at the same instant could send the same payment twice. If the browser blocks site data there is neither: a second tab, or the same one after a reload, does not know about a payment whose result is still awaited and could send it again.
-- **Two small pieces of cryptography are written by hand**, because no library we use does them. [`signature.ts`](cli/src/core/signature.ts) turns npm's DER signatures into the form the contract takes, with the smaller of the two possible `s`. `check_key` in [`npm.rs`](soroban/src/npm.rs) writes a signature that is valid for any key except two, which it [refuses](docs/contract.md#example-data), to have the host check that a new npm key is on the curve. The browser, Node and the Stellar host do the verifications themselves. Both pieces are tested with [public vectors](contracts/wycheproof-p256.json), a small part of [Project Wycheproof](https://github.com/C2SP/wycheproof)'s; no cryptographer has reviewed them.
+- **Without HTTPS or site data, the app cannot always stop a payment from being sent twice** ([details](docs/limits.md#two-browser-tabs)).
+- **Two small pieces of cryptography are written by hand**, reviewed by no cryptographer, and **two known advisories remain in the Rust test dependencies**, outside the deployed contract ([details](docs/limits.md#cryptography-written-by-hand)).
 - **Past activity is short-lived**: Stellar servers keep events for a few days. Current balances and claims are read from the contract.
-- **Two known advisories remain in the Rust test dependencies**, [RUSTSEC-2026-0387](https://rustsec.org/advisories/RUSTSEC-2026-0387) and [RUSTSEC-2026-0620](https://rustsec.org/advisories/RUSTSEC-2026-0620). They come with Soroban's test host, which does not take the patched versions; the affected crates are not in the deployed contract. CI audits npm and Rust dependencies, and ignores only these two, [with the reasons](soroban/.cargo/audit.toml).
 
-[docs/contract.md](docs/contract.md#who-is-trusted) gives the details.
+[docs/contract.md](docs/contract.md#who-is-trusted) says who is trusted with what.
 
 ## Similar projects
 
+Holding money for someone who has not signed up is not new. The npm signature as proof is what we found nowhere else.
+
 | Project | What it already does | What Bumptip does differently |
 |---|---|---|
-| [dotkeys](https://github.com/a252937166/dotkeys#readme), same hackathon | Holds money on Stellar for a GitHub account that has not signed up but publishes a plain ed25519 SSH key; the recipient collects by signing with that key | Pays an npm package name; the proof is a version signed by npm, so no SSH key is involved |
-| [Drips](https://docs.drips.network/get-support/claim-your-repository/) | Can fund a GitHub repository before its maintainers claim it; they claim with a `FUNDING.json` holding an Ethereum address | Pays an npm package name, without a repository file |
+| [dotkeys](https://github.com/a252937166/dotkeys#readme), same hackathon | Holds money on Stellar for a GitHub account that publishes a plain ed25519 SSH key; the recipient signs with that key | Pays an npm package name, without an SSH key; unclaimed money can be taken back |
+| [Drips](https://docs.drips.network/get-support/claim-your-repository/) | Funds a GitHub repository before its maintainers claim it, with a `FUNDING.json` holding an Ethereum address. Its claim service also [supports ORCID](https://github.com/drips-network/project-claim-api#readme), the researchers' identifier | Pays an npm package name, without a repository file |
+| [Liberapay](https://liberapay.com/about/faq) | Takes pledges to an account on another platform, such as GitHub; whoever controls that account can claim them | The money is already in the contract, under a package name |
+| [thanks.dev](https://thanks.dev/) | Scans a dependency tree to fund it; maintainers register to become eligible | Money can wait before anyone registers; only listed packages are paid |
 | [tea](https://docs.tea.xyz/tea/i-want-to.../begin-earning-tea-and-interact-with-the-protocol/registering-an-oss-project) | The maintainer registers the project and commits a `tea.yaml` | Money can wait before the author registers anywhere |
 | [GitHub Sponsors](https://docs.github.com/en/sponsors/receiving-sponsorships-through-github-sponsors/setting-up-github-sponsors-for-your-personal-account) | The developer signs up, gives bank and tax information and is approved | Money can wait before the author does anything |
-
-We found no other project that verifies an npm registry signature in a smart contract. That is the result of a search, not proof.
 
 ## Getting started
 
@@ -162,7 +167,7 @@ docs/        Contract reference, CLI, testnet guide, npm spike, submission text
 
 ## Roadmap
 
-First, publish [a small package and its claim](docs/npm-spike.md) and see whether npm signs it. Then try the Varial extension, and lengthen the claim delay before any mainnet use. Tasks and their state: [docs/roadmap.md](docs/roadmap.md).
+Publish [a small package and its claim](docs/npm-spike.md), try the Varial extension, and lengthen the claim delay before any mainnet use. Tasks: [docs/roadmap.md](docs/roadmap.md).
 
 ## Team
 

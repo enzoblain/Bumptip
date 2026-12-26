@@ -37,6 +37,10 @@ Requests to friendbot, npm and the Stellar server are tried again a few times, w
 
 Every run uses new package names: anyone could claim a known one with the fake key. The money of the second package stays in the test contract.
 
+## The code on testnet
+
+The signature check is a build of commit 962be9b (hash `36d36d5d…14c2`). Both escrows run the code of this repository: `npm run build` (stellar CLI 28.1.0, and Rust 1.97.1, pinned in [`rust-toolchain.toml`](../soroban/rust-toolchain.toml)) gives the Wasm hash `f93170b5…1c49` recorded in [`deployments.json`](../contracts/deployments.json), on macOS (arm64) and on Linux (x86-64), where [CI](../.github/workflows/ci.yml) checks it. Another Rust version gives another hash. CI does not read testnet; `stellar contract fetch --network testnet --id <contract>` returned a file with that SHA-256 on 2026-12-26.
+
 ## Until when the contracts last
 
 Testnet archives what nobody extends. `npm run lifetimes` shows the dates; it needs no key. Read and extended on **2026-12-25**:

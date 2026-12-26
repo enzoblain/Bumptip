@@ -1,6 +1,6 @@
 # Escrow contract
 
-Reference for the callers of [`soroban/`](../soroban/src/escrow.rs): the CLI and the web app. The contract keeps money under the name of an npm package until the package's author claims it.
+Reference for the callers of [`soroban/`](../soroban/src/escrow.rs): the CLI and the web app. The contract keeps money under the name of an npm package until someone who can publish that package, normally its author, claims it.
 
 ## Life of a payment
 
@@ -151,7 +151,9 @@ An entry nobody touched for longer is archived, not deleted. The money and the l
 ## Who is trusted
 
 - **The admin** chooses npm's key at deployment and is the only one who can announce another. A dishonest admin could announce their own key and sign false claims. The announcement is public and waits for the rotation delay, then each false claim waits for the claim delay, during which payers can leave. A false claim nobody can replace has the lasting effect described below. The admin cannot touch the money, change the durations, replace the code or name another admin.
-- **npm** is trusted to sign only what the owners of a package publish. Whether it accepts and signs a claim version [has not been tried yet](npm-spike.md). Whoever controls a package's npm account can claim its money.
+- **npm** is trusted to sign only what the owners of a package publish. Whether it accepts and signs a claim version [has not been tried yet](npm-spike.md). The signature does not say who published, so the contract cannot tell the author from someone else:
+  - Any maintainer of the package, and anyone who holds a stolen account or token that can publish it, can claim. The money is not split: `release` sends everything to the standing claim's address. Another maintainer can only replace that claim with a larger `n` before the release.
+  - A name can change hands. The [unpublish policy](https://docs.npmjs.com/policies/unpublish) lets owners remove a package that no other one depends on, within 72 hours, or later if it has a single owner and under 300 downloads a week. New versions can be published 24 hours after the last one is removed; the policy does not say that only the former owner can. Whoever gets the name could claim what waits under it.
 - **A hijacked claim can be permanent.** If the hijacker publishes the largest `n`, no claim can replace theirs. Since a claim stands, every later payment to that package goes to them, without delay, even after the owner recovers the npm account. Nobody can reset it. Interfaces must show the address and the date of the standing claim, and warn payers, before any payment.
 - **The token and its issuer.** The issuer of a Stellar asset can freeze the escrow's balance, or take it back when the asset allows clawback. Releases and refunds then fail; after a partial clawback, the first ones pass and the last ones fail, because the recorded amounts exceed what is held. A token contract that misreports transfers has the same effect. Only the money held in that token is affected.
 
