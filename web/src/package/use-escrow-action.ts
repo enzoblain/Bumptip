@@ -1,0 +1,63 @@
+import { useEffect, useState } from "preact/hooks";
+import type { Escrow } from "../../../cli/src/core/escrow.ts";
+import type { Signer } from "../../../cli/src/core/signer.ts";
+import type { Receipt } from "../../../cli/src/core/transactions.ts";
+import { useTransaction } from "../hooks.ts";
+import type { PendingPayment, PendingPayments } from "../pending.ts";
+import type { Wallet } from "../wallet.ts";
+
+/**
+ * A refund or a release that every tab knows about, from its sending to its
+ * result: until then, no tab sends it again.
+ *
+ * @param pending - where it is remembered: always the same one for a component.
+ */
+export function useEscrowAction(escrow: Escrow, pending: PendingPayments, onDone: () => void) {
+  /** What was sent last, from here or from another tab. */
+  const [sent, setSent] = useState<PendingPayment | null>(() => pending.get());
+  const transaction = useTransaction(escrow, onDone, sent);
+  const { state } = transaction;
+
+  /** Shows the transaction whose result is not known yet, if there is one. */
+  const follow = (): boolean => {
+    const underWay = pending.get();
+    if (!underWay) return false;
+    if (!transaction.busy.current) {
+      setSent(underWay);
+      transaction.follow(underWay);
+    }
+    return true;
+  };
+  useEffect(() => {
+    // One that was sent since the first reading.
+    follow();
+    return pending.watch(follow);
+  }, []);
+  useEffect(() => {
+    // `forgotten` too: it can no longer pass, and the page shows what the contract holds now.
+    const isSettled = ["done", "failed", "forgotten"].includes(state.status);
+    if (sent && isSettled) pending.settle(sent.hash);
+  }, [state]);
+
+  /** Has `wallet` sign and sends, unless it was already sent. `about` is what to remember of it. */
+  const run = async (
+    wallet: Wallet,
+    send: (signer: Signer) => Promise<Receipt<unknown>>,
+    about: Pick<PendingPayment, "total" | "packages">,
+  ) => {
+    if (follow()) return;
+    let isStored = false;
+    await transaction.run(wallet, send, (signed) => {
+      const action = { ...signed, ...about };
+      pending.add(action);
+      isStored = true;
+      setSent(action);
+    });
+    // Another tab may have sent it during the signature: show that rather than a refusal.
+    if (!isStored) follow();
+  };
+
+  return { state, check: transaction.check, run, sent };
+}
+
+export type EscrowAction = ReturnType<typeof useEscrowAction>;

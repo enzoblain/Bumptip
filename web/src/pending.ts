@@ -1,7 +1,10 @@
 import type { SignedTransaction } from "../../cli/src/core/signer.ts";
 import { UserError } from "../../cli/src/core/user-error.ts";
 
-/** A signed payment whose result was not shown to the visitor yet. */
+/** What every key starts with: other sites of the same host share the storage. */
+export const STORAGE_PREFIX = "bumptip:";
+
+/** A signed payment, refund or release whose result was not shown to the visitor yet. */
 export interface PendingPayment extends SignedTransaction {
   /** The amount and its token, such as `10 XLM`. */
   total: string;
@@ -15,7 +18,7 @@ export type Locks = Pick<LockManager, "request">;
 export type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
 /**
- * Remembers the payment under way, one per contract, until its result is
+ * Remembers the payment under way, one per name, until its result is
  * shown. Every tab of the browser shares it, so that none offers to pay again
  * meanwhile. Never holds a key.
  */
@@ -37,7 +40,7 @@ export class PendingPayments {
     store: () => Store = () => localStorage,
     locks: Locks | undefined = globalThis.navigator?.locks,
   ) {
-    this.#key = `bumptip:${name}`;
+    this.#key = `${STORAGE_PREFIX}${name}`;
     this.#store = store;
     this.#locks = locks;
   }

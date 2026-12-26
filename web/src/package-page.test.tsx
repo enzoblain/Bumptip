@@ -1,7 +1,7 @@
 import "../test/dom.ts";
 import assert from "node:assert/strict";
-import { afterEach, test } from "node:test";
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/preact";
+import { test } from "node:test";
+import { fireEvent, screen, waitFor, within } from "@testing-library/preact";
 import npm from "../../contracts/npm-signature.json" with { type: "json" };
 import recorded from "../../contracts/recorded-claim.json" with { type: "json" };
 import { fromHex } from "../../cli/src/core/bytes.ts";
@@ -21,8 +21,6 @@ const findClaim = async () => ({
   claim: { sequence: 3, address: BOB, version: `0.0.0-stellar.3.${BOB}` },
   manifest: npm.published,
 });
-
-afterEach(cleanup);
 
 test("a package without a claim shows its money, its history and how to pay it", async () => {
   openPackagePage({

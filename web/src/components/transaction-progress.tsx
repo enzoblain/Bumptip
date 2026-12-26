@@ -9,9 +9,12 @@ const CHECK_INTERVAL = 5000;
 export function TransactionProgress({
   state,
   check,
+  again = "pay again",
 }: {
   state: TransactionState;
   check(): Promise<void>;
+  /** What the visitor should not do too soon. */
+  again?: string;
 }) {
   const { wallet } = useWallet();
   return (
@@ -33,7 +36,7 @@ export function TransactionProgress({
         <Notice tone="warning" title="Nobody can tell from here whether it passed">
           <p>
             Testnet servers have no trace of it. They only keep transactions for a few days, or what
-            this browser noted about it was altered. Look at it before you pay again:{" "}
+            this browser noted about it was altered. Look at it before you {again}:{" "}
             <TransactionLink hash={state.hash} />
           </p>
         </Notice>
@@ -55,7 +58,7 @@ export function TransactionResult({
 }) {
   return (
     <>
-      <TransactionProgress state={state} check={check} />
+      <TransactionProgress state={state} check={check} again="try again" />
       {state.status === "done" && (
         <Notice tone="success" title={done}>
           <p>
