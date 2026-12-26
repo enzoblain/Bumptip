@@ -22,8 +22,8 @@ use soroban_sdk::{
 use std::{format, rc::Rc, string::ToString, vec::Vec as StdVec};
 
 use crate::{
-    npm, storage::DataKey, Claim, Claimed, Config, Error, Escrow, EscrowClient, Funded,
-    KeyAnnounced, NextKey, Payment, Refunded, Released, DAY,
+    limits::DAY, npm, storage::DataKey, Claim, Claimed, Config, Error, Escrow, EscrowClient,
+    Funded, KeyAnnounced, NextKey, Payment, Refunded, Released,
 };
 
 const CLAIM_DELAY: u64 = 7 * DAY;

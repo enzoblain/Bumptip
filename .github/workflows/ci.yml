@@ -94,7 +94,7 @@ jobs:
               - 'cli/**'
               - 'contracts/**'
               # Its tests check that every contract error has a message.
-              - 'soroban/src/lib.rs'
+              - 'soroban/src/contract_interface.rs'
               - 'package.json'
               - 'package-lock.json'
               - 'tsconfig.json'
