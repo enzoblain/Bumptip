@@ -78,7 +78,7 @@ sequenceDiagram
     Escrow->>Author: release, after the delay
 ```
 
-A claim stands until a larger `n` replaces it: one publication is enough for later payments. [docs/contract.md](docs/contract.md) gives every function, error and rule.
+A claim stands until a larger `n`, by at most 100, replaces it: one publication is enough for later payments, and a thief cannot take the last number there is ([why](docs/contract.md#claim-numbers)). [docs/contract.md](docs/contract.md) gives every function, error and rule.
 
 The [web app](web/src/app.tsx) is a static site that reads npm and Stellar from the browser. The [`bumptip` command](cli/src/main.ts) verifies, claims and releases ([docs/cli.md](docs/cli.md)).
 
@@ -112,7 +112,7 @@ Both escrows run the code of this repository: [how to check it](docs/testnet.md#
 
 - **Bumptip does not notify authors.** Someone has to tell them.
 - **The proof is the right to publish, not authorship.** Any maintainer of the package can claim, and so can a stolen account or token: in 2025 the Shai-Hulud worm [compromised over 500 npm packages](https://www.cisa.gov/news-events/alerts/2025/09/23/widespread-supply-chain-compromise-impacting-npm-ecosystem). Nothing is split between maintainers: one address takes all, unless a claim with a larger number replaces it before the money leaves.
-- **A stolen claim can be permanent.** Payers can leave during the delay, only for claims that arrive after their payment. If the thief uses the largest number, every later payment goes to them, even after the owner recovers the account. The app shows a standing claim before asking for money.
+- **A stolen claim lasts until the owner replaces it.** Payers can leave during the delay, only for claims that arrive after their payment. Once only the owner can publish, they [take the claim back for good](docs/contract.md#take-a-claim-back), but it can take one publication for each version the thief kept, each within the delay, and some versions can be hidden. Money already sent is lost, and so is what is paid while the thief's claim has its delay over. The app shows a standing claim before asking for money.
 - **A package name can change hands.** The contract knows only the name. npm lets the owners of some packages [remove them](https://docs.npmjs.com/policies/unpublish), and gives names ["on a first-come, first-served basis"](https://docs.npmjs.com/policies/disputes). Someone else who gets the name could claim what waits.
 - **Only the packages listed in the `package.json` are paid**, not their own dependencies, and 35 at most in one payment, a network limit.
 - **The testnet delay of 1 day is short.** A mainnet deployment should use 7 days or more.

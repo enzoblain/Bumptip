@@ -1,5 +1,5 @@
 {
-  "description": "TEST DATA, not signed by npm. Claims signed by a fake registry key that soroban/src/test/setup.rs derives from a public label, and values that the contract, the CLI and the web app must all accept or refuse. `signature` is the low-S `r || s` over `package@version:integrity`, in hex. Nobody holds the keys of the payout addresses.",
+  "description": "TEST DATA, not signed by npm. Claims signed by a fake registry key that soroban/src/test/setup.rs derives from a public label, and values that the contract, the CLI and the web app must all accept or refuse. `formatOnly` holds claims whose form and signature are right, but whose number no first claim can have: everyone can read them, and the contract refuses them. `signature` is the low-S `r || s` over `package@version:integrity`, in hex. Nobody holds the keys of the payout addresses.",
   "registryPublicKey": "041ef97f2b426e7648435b22534eef9ddacd54c7feb47c5d324628c6ef1cd325fa964b251c40b538aabbb936669cf3f74da3bc0f22c012efe7626e233bf7576988",
   "claims": [
     {
@@ -25,7 +25,9 @@
       "sequence": 1,
       "payout": "GBRWJBMGRFY6VRNMUM6EUDQYACUKCHMYBPHQ4N3WWMIAFYWF3OI3F3ZS",
       "signature": "84981d8624a27c2b62ca2842c97f29bf0baba642c0647a4e0ffe52eb731472c2035967c0ac067c2c53d682b89df87d5c1a6e5da87fef4d7aa0b996bb5d18b4bf"
-    },
+    }
+  ],
+  "formatOnly": [
     {
       "package": "@bumptip/_example",
       "version": "0.0.0-stellar.9007199254740991.GBRWJBMGRFY6VRNMUM6EUDQYACUKCHMYBPHQ4N3WWMIAFYWF3OI3F3ZS",

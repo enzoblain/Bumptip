@@ -120,8 +120,8 @@ function StandingClaims({
       </h2>
       <p>
         New money follows the claim that stands. Check that each address belongs to the author:
-        if someone stole the npm account, the claim can be permanent, and every later payment
-        goes to them, even after the owner recovers the account.
+        if someone stole the npm account, the money can go to them, even after the owner recovers
+        the account, until the owner replaces the claim.
       </p>
       {claims.map(({ name: claimed, claim }) => (
         <Notice

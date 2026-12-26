@@ -139,7 +139,72 @@ test("a claim that npm signed and nobody submitted comes with its command", asyn
   await screen.findByText("A newer claim is published and not submitted yet");
   const claim = await region("Claim");
   assert.ok(within(claim).getByText(BOB));
-  assert.ok(within(claim).getByText("npx --no bumptip claim express"));
+  assert.ok(within(claim).getByText(`npx --no bumptip claim express@0.0.0-stellar.3.${BOB}`));
+  assert.ok(!within(claim).queryByText(/instead of the one above/));
+  assert.ok(within(claim).getByText(/Check with the author that this address is theirs first\./));
+  assert.ok(within(claim).getByText(/only reads the version that npm's/));
+});
+
+test("a published claim for another address says that it would redirect the payments", async () => {
+  openPackagePage(
+    { npmKey: async () => fromHex(npm.contract.publicKey), getClaim: async () => ({ ...RIPE_CLAIM, payout: ALICE }) },
+    { findClaim },
+  );
+  await screen.findByText("A newer claim is published and not submitted yet");
+  assert.ok(within(await region("Claim")).getByText(/go to this address instead of the one above/));
+});
+
+test("an author whose claim is stale learns why it does not count", async () => {
+  const npmKey = async () => fromHex(npm.contract.publicKey);
+  // The published claim has number 3 and pays BOB.
+  const page = openPackagePage({ npmKey, getClaim: async () => ({ ...RIPE_CLAIM, sequence: 5, payout: ALICE }) }, { findClaim });
+  await screen.findByText("Another claim is published, but the contract would refuse it");
+  const claim = await region("Claim");
+  assert.ok(within(claim).getByText(/number is too small: .* from 6 to 105 now/));
+  assert.ok(within(claim).getByRole("link", { name: /^take the claim back/ }));
+  assert.ok(!within(claim).queryByRole("button", { name: "Copy command" }));
+  page.unmount();
+
+  // An older claim of the address that stands is no news, nor is the standing one.
+  for (const sequence of [3, 5]) {
+    const same = openPackagePage({ npmKey, getClaim: async () => ({ ...RIPE_CLAIM, sequence }) }, { findClaim });
+    await region("Claim");
+    await settle();
+    assert.ok(!screen.queryByText(/claim is published/));
+    same.unmount();
+  }
+});
+
+test("a signed claim whose number is out of reach is not to be submitted", async () => {
+  const far = async (sequence: number) => ({
+    ...(await findClaim()),
+    claim: { sequence, address: BOB, version: `0.0.0-stellar.${sequence}.${BOB}` },
+  });
+  const open = (sequence: number, getClaim: () => Promise<typeof RIPE_CLAIM | null>) =>
+    openPackagePage({ npmKey: async () => fromHex(npm.contract.publicKey), getClaim }, { findClaim: () => far(sequence) });
+
+  // RIPE_CLAIM has number 1.
+  const page = open(102, async () => RIPE_CLAIM);
+  await screen.findByText("A newer claim is published, but the contract would refuse it");
+  const claim = await region("Claim");
+  assert.ok(within(claim).getByText(/only accepts numbers from 2 to 101 now/));
+  assert.ok(!within(claim).queryByRole("button", { name: "Copy command" }));
+  assert.ok(!within(claim).queryByText(/Anyone can submit it/));
+  page.unmount();
+
+  const first = open(101, async () => null);
+  await screen.findByText(/only accepts numbers from 0 to 100 now/);
+  first.unmount();
+
+  open(101, async () => RIPE_CLAIM);
+  await screen.findByText("A newer claim is published and not submitted yet");
+});
+
+test("the author learns which numbers are accepted and how to take a claim back", async () => {
+  openPackagePage();
+  const help = await region("Are you the author?");
+  assert.ok(within(help).getByText(/a first claim up to 100, then at most 100 above the claim that stands/));
+  assert.match(within(help).getByRole("link", { name: /^take the claim back/ }).getAttribute("href")!, /contract\.md#take-a-claim-back$/);
 });
 
 test("a published claim that the contract would refuse is not to be submitted", async () => {
@@ -152,10 +217,11 @@ test("a published claim that the contract would refuse is not to be submitted", 
   assert.ok(!within(await region("Claim")).queryByRole("button", { name: "Copy command" }));
 });
 
-test("the recorded example keeps its steps once servers have forgotten them", async () => {
+/** Opens the recorded example a month later, with the claim that the contract holds then. */
+function openExample(standing: typeof RIPE_CLAIM | null) {
   const mode = stubMode(
     stubEscrow({
-      getClaim: async () => recorded.claim,
+      getClaim: async () => standing,
       // Someone paid it since: this does not reopen the recorded claim.
       balance: async () => AMOUNT,
       ledgerTime: async () => recorded.recordedAt + 30 * 86_400,
@@ -163,10 +229,31 @@ test("the recorded example keeps its steps once servers have forgotten them", as
     }),
     { testData: true, deployment: TEST_DEPLOYMENT },
   );
-  renderPage(<PackagePage mode={mode} name={recorded.package} />, null);
+  return renderPage(<PackagePage mode={mode} name={recorded.package} />, null);
+}
+
+test("the recorded example keeps its steps once servers have forgotten them", async () => {
+  openExample(recorded.claim);
   const activity = await region("Recent activity");
   await waitFor(() => assert.equal(within(activity).getAllByRole("row").length, 1 + recorded.events.length));
   assert.ok(within(activity).getByText(/sent to the claimed address.*\(recorded\)$/));
-  assert.ok(within(await region("Claim")).getByText(/^The money was sent to the claimed address\./));
+  const claim = await region("Claim");
+  assert.ok(within(claim).getByText(/^The money was sent to the claimed address\./));
+  assert.ok(within(claim).getByText("Now, this claim still stands."));
   assert.ok(!screen.queryByRole("link", { name: "Pay this package" }));
+});
+
+test("the recorded example stays a record of what happened once another claim stands", async () => {
+  // Its delay is running: the recorded steps must not follow it.
+  const taken = { sequence: 57, payout: BOB, releaseAt: recorded.recordedAt + 31 * 86_400 };
+  const page = openExample(taken);
+  const claim = await region("Claim");
+  assert.ok(within(claim).getByText(recorded.claim.payout));
+  assert.ok(within(claim).getByText(/^The money was sent to the claimed address\./));
+  assert.equal(currentStep(claim), undefined);
+  assert.match(claim.textContent!, new RegExp(`Now, another claim stands: number 57, which pays ${BOB}`));
+  page.unmount();
+
+  openExample(null);
+  assert.ok(within(await region("Claim")).getByText("Now, the contract holds no claim for this package."));
 });

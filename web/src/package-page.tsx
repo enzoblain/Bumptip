@@ -17,10 +17,10 @@ import { formatRoute } from "./route.ts";
 export function PackagePage({ mode, name }: { mode: Mode; name: string }) {
   const { deployment, testData } = mode;
   const { wallet } = useWallet();
-  const { state, history, published, publishedClaim, unsubmitted, waiting, now, reload } =
+  const { state, history, published, publishedClaim, otherClaim, waiting, now, reload } =
     usePackage(mode, name);
   const claim = state.data?.claim ?? null;
-  const recording = findRecording(deployment.contractId, name, claim);
+  const recording = findRecording(deployment.contractId, name);
   return (
     <>
       <div class="title-row">
@@ -63,7 +63,7 @@ export function PackagePage({ mode, name }: { mode: Mode; name: string }) {
             name={name}
             mode={mode}
             claim={claim}
-            unsubmitted={unsubmitted}
+            otherClaim={otherClaim}
             waiting={waiting.length > 0}
             now={now}
             history={history}
