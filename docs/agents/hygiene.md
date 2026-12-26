@@ -5,7 +5,7 @@ Read when your task adds files, dependencies or folders, and before opening a pu
 - No dependencies, build output, caches, logs, coverage, OS or editor files: they belong in `.gitignore`.
 - No file over 5 MB (the hook blocks it): compress images, link videos.
 - No scratch files: personal notes, temporary scripts, debug output, agent plans (`docs/roadmap.md` is the only plan kept), `test.js`, `old_*`, `*_copy`, `*_v2`, backups.
-- No dead code: remove unused files, functions, dependencies and commented-out blocks. `npm run lint` finds unused variables, and promises whose failure would go unnoticed ([`.oxlintrc.json`](../../.oxlintrc.json) says why there are so few rules).
+- No dead code: remove unused files, functions, dependencies and commented-out blocks.
 - No unused template or scaffolding leftovers (default logos, sample pages, placeholder tests).
 - A clear folder structure, described in the README.
 

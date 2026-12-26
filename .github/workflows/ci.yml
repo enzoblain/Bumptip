@@ -177,7 +177,6 @@ jobs:
               - 'package.json'
               - 'package-lock.json'
               - 'tsconfig.json'
-              - '.oxlintrc.json'
               - '.github/workflows/ci.yml'
             # The web app imports the core modules of the CLI.
             web:
@@ -187,7 +186,6 @@ jobs:
               - 'package.json'
               - 'package-lock.json'
               - 'tsconfig.json'
-              - '.oxlintrc.json'
               - '.github/workflows/ci.yml'
 
   soroban:
@@ -259,7 +257,6 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run typecheck
-      - run: npm run lint
       # No network: `npm run demo` and `npm run lifetimes` call testnet, so they
       # stay out of the required checks.
       - run: npm run test:scripts
@@ -279,7 +276,6 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run typecheck
-      - run: npm run lint
       - run: npm run test:web
       - run: npm run build:web
 

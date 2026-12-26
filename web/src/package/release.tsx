@@ -31,7 +31,6 @@ export function Release({
   const releases = TOKENS.map((token) => ({
     token,
     amount: waiting.find((balance) => balance.token === token)?.amount ?? 0n,
-    // oxlint-disable-next-line react/rules-of-hooks
     ...useEscrowAction(escrow, pendingRelease({ mode, name, token }), onDone),
   }));
   const offered = releases.filter(({ amount, state }) => amount > 0n && state.status !== "unconfirmed");
