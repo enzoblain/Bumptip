@@ -106,6 +106,24 @@ for (const [action, { key, section, button, otherToken, done, about, state }] of
     await waitFor(() => assert.equal(localStorage.getItem(key), null));
   });
 
+  test(`after a lost ${action}, the focus goes to the message and to no other button`, async () => {
+    const page = openPackagePage(loseAnswer);
+    const pressed = await screen.findByRole("button", { name: button });
+    await screen.findByRole("button", { name: otherToken });
+    pressed.focus();
+    fireEvent.click(pressed);
+    await screen.findByText(NOT_CONFIRMED);
+    assert.ok(document.activeElement !== offered(otherToken));
+    await waitFor(() => assert.match(document.activeElement!.textContent!, new RegExp(`^${NOT_CONFIRMED}`)));
+    page.unmount();
+
+    // Nobody pressed anything here.
+    openPackagePage(state);
+    await screen.findByText(NOT_CONFIRMED);
+    await pause();
+    assert.ok(document.activeElement === document.body);
+  });
+
   test(`a ${action} that passes at once is forgotten`, async () => {
     openPackagePage({
       ...state,

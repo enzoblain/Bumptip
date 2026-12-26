@@ -1,3 +1,4 @@
+import type { Ref } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { explain, useWallet, type TransactionState } from "../hooks.ts";
 import { TransactionLink } from "./links.tsx";
@@ -10,11 +11,14 @@ export function TransactionProgress({
   state,
   check,
   again = "pay again",
+  panel,
 }: {
   state: TransactionState;
   check(): Promise<void>;
   /** What the visitor should not do too soon. */
   again?: string;
+  /** Reaches the message shown while the result is not known. */
+  panel?: Ref<HTMLDivElement>;
 }) {
   const { wallet } = useWallet();
   return (
@@ -31,7 +35,7 @@ export function TransactionProgress({
           <p>{state.message}</p>
         </Notice>
       )}
-      {state.status === "unconfirmed" && <Unconfirmed hash={state.hash} check={check} />}
+      {state.status === "unconfirmed" && <Unconfirmed hash={state.hash} check={check} panel={panel} />}
       {state.status === "forgotten" && (
         <Notice tone="warning" title="Nobody can tell from here whether it passed">
           <p>
@@ -56,9 +60,19 @@ export function TransactionResult({
   /** What the visitor obtained. */
   done: string;
 }) {
+  const panel = useRef<HTMLDivElement>(null);
+  const previous = useRef(state.status);
+  useEffect(() => {
+    const wasUnderWay = previous.current === "signing" || previous.current === "sending";
+    previous.current = state.status;
+    // The button that was pressed is gone, and the focus with it. Not when the visitor moved on.
+    if (wasUnderWay && state.status === "unconfirmed" && document.activeElement === document.body) {
+      panel.current?.focus();
+    }
+  }, [state.status]);
   return (
     <>
-      <TransactionProgress state={state} check={check} again="try again" />
+      <TransactionProgress state={state} check={check} again="try again" panel={panel} />
       {state.status === "done" && (
         <Notice tone="success" title={done}>
           <p>
@@ -70,7 +84,15 @@ export function TransactionResult({
   );
 }
 
-function Unconfirmed({ hash, check }: { hash: string; check(): Promise<void> }) {
+function Unconfirmed({
+  hash,
+  check,
+  panel,
+}: {
+  hash: string;
+  check(): Promise<void>;
+  panel?: Ref<HTMLDivElement>;
+}) {
   const [error, setError] = useState<string | null>(null);
   const latest = useRef(check);
   latest.current = check;
@@ -88,7 +110,7 @@ function Unconfirmed({ hash, check }: { hash: string; check(): Promise<void> }) 
     return () => clearInterval(timer);
   }, []);
   return (
-    <Notice tone="warning" title="Sent, but not confirmed yet">
+    <Notice tone="warning" title="Sent, but not confirmed yet" panel={panel}>
       <p>
         The transaction may have passed. Do not send it again: this page asks testnet every few
         seconds, and it is settled one way or the other within 3 minutes.

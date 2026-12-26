@@ -47,6 +47,8 @@ export function Release({
         <div class="actions start">
           {offered.map(({ token, amount, state, run }) => (
             <button
+              // Without it, the focus would pass from a button that goes to the next token's.
+              key={token.contractId}
               type="button"
               class="primary"
               aria-busy={isUnderWay(state)}
