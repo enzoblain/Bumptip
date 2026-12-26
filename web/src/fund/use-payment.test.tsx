@@ -167,6 +167,55 @@ test("two presses on \"Pay\" at once send one payment, without a false alarm", a
   assert.equal(sent.length, 1);
 });
 
+test("presses on \"Pay\" while the account signs ask for one signature", async () => {
+  const signature = deferred<string>();
+  let asked = 0;
+  const wallet = stubWallet(ALICE, () => {
+    asked++;
+    return signature.promise;
+  });
+  openFundPage({}, { wallet });
+  await openReview();
+  const pay = button("Pay 10 XLM");
+  fireEvent.click(pay);
+  fireEvent.click(pay);
+  await screen.findByText(/Approve it in Varial/);
+  assert.equal(localStorage.getItem(PENDING_KEY), null, "only the guard stops the next press");
+  fireEvent.click(button("Paying…"));
+  await settle();
+  assert.equal(asked, 1);
+  assert.ok(!screen.queryByRole("alert"));
+  signature.resolve("signed");
+  await heading("10 XLM set aside for 2 packages");
+  assert.equal(asked, 1);
+  assert.equal(sent.length, 1);
+});
+
+test("without the browser's locks, a payment to sign still stops one from another account", async (t) => {
+  t.mock.method(navigator.locks, "request", () => Promise.reject(new Error("SecurityError")));
+  const signature = deferred<string>();
+  const asked: string[] = [];
+  const signer = (address: string) =>
+    stubWallet(address, () => {
+      asked.push(address);
+      return signature.promise;
+    });
+  const { connect } = openFundPage({}, { wallet: signer(ALICE) });
+  await openReview();
+  fireEvent.click(button("Pay 10 XLM"));
+  await screen.findByText(/Approve it in Varial/);
+
+  act(() => connect(signer(BOB)));
+  fireEvent.click(button("Review payment"));
+  await heading("Review your payment");
+  fireEvent.click(button("Pay 10 XLM"));
+  await settle();
+  assert.deepEqual(asked, [ALICE]);
+  signature.resolve("signed");
+  await heading("10 XLM set aside for 2 packages");
+  assert.deepEqual(sent.map(({ payer }) => payer), [ALICE]);
+});
+
 test("the review stays while its own payment is sent", async () => {
   const answer = deferred<Receipt<null>>();
   openFundPage({
