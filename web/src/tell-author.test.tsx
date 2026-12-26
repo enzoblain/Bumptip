@@ -57,7 +57,7 @@ This is Stellar TESTNET play money: it has no value.
 The package's page: https://enzoblain.github.io/Bumptip/#/package/%40babel%2Fcore
 How to collect: https://github.com/enzoblain/Bumptip/blob/main/docs/cli.md#claim-the-money-of-your-package
 
-Nobody has to sign up. Whoever can publish the package collects by publishing an extra version, whose number holds their Stellar address, then submitting it to the contract. The money can be sent to them after a public delay. Whether npm accepts such a version has not been tried yet.
+Nobody has to sign up. Whoever can publish the package collects by publishing an extra version, whose number holds their Stellar address, then submitting it to the contract. This starts a public delay, during which payers can still take their money back; after it, the money can be sent to that address. Whether npm accepts such a version has not been tried yet.
 
 You can ignore this message: if nobody claims the package, payers can take their money back 180 days after their latest payment.`;
   assert.equal(readMessage(section), message);
