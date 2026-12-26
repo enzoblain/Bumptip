@@ -1,6 +1,6 @@
 import type { Ref } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { explain, useWallet, type TransactionState } from "../hooks.ts";
+import { explain, isUnderWay, useWallet, type TransactionState } from "../hooks.ts";
 import { TransactionLink } from "./links.tsx";
 import { Notice } from "./notice.tsx";
 
@@ -61,10 +61,10 @@ export function TransactionResult({
   done: string;
 }) {
   const panel = useRef<HTMLDivElement>(null);
-  const previous = useRef(state.status);
+  const previous = useRef(state);
   useEffect(() => {
-    const wasUnderWay = previous.current === "signing" || previous.current === "sending";
-    previous.current = state.status;
+    const wasUnderWay = isUnderWay(previous.current);
+    previous.current = state;
     // The button that was pressed is gone, and the focus with it. Not when the visitor moved on.
     if (wasUnderWay && state.status === "unconfirmed" && document.activeElement === document.body) {
       panel.current?.focus();
