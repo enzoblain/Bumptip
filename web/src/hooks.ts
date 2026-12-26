@@ -4,6 +4,7 @@ import type { Escrow } from "../../cli/src/core/escrow.ts";
 import type { SignedTransaction, Signer } from "../../cli/src/core/signer.ts";
 import type { Receipt } from "../../cli/src/core/transactions.ts";
 import { UnconfirmedError, UserError } from "../../cli/src/core/user-error.ts";
+import { LatestRequest } from "./review.ts";
 import type { Wallet } from "./wallet.ts";
 
 /** The connected account, shared by every page. */
@@ -35,9 +36,9 @@ export function useLoad<T>(read: () => Promise<T>, dependencies: unknown[]): Loa
   const [state, setState] = useState<{ data?: T; error?: string; loading: boolean }>({
     loading: true,
   });
-  const latest = useRef(0);
+  const requests = useRef(new LatestRequest()).current;
   const load = useCallback(async () => {
-    const request = ++latest.current;
+    const isLatest = requests.start();
     setState(({ data }) => ({ data, loading: true }));
     let result: { data?: T; error?: string };
     try {
@@ -46,11 +47,11 @@ export function useLoad<T>(read: () => Promise<T>, dependencies: unknown[]): Loa
       result = { error: explain(error) };
     }
     // An answer that comes after a newer request is dropped.
-    if (request === latest.current) setState(({ data }) => ({ data, ...result, loading: false }));
+    if (isLatest()) setState(({ data }) => ({ data, ...result, loading: false }));
   }, dependencies);
   useEffect(() => {
     void load();
-    return () => void latest.current++;
+    return () => requests.cancel();
   }, [load]);
   return { ...state, reload: load };
 }
