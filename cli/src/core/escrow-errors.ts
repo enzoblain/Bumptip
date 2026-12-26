@@ -25,6 +25,7 @@ const TOKEN_ERRORS: Record<number, string> = {
   10: "The balance is too low. If it is in XLM, Stellar also keeps a part of it as the account's reserve, usually 1 XLM or more. Pay less, or add money to the paying account, then try again.",
   11: "The token's issuer has frozen an account. Ask the issuer, or use another account.",
   13: "The account that must send or receive this token has no trustline for it. Its owner must add one, then try again.",
+  14: "The address that must receive the money has no Stellar account, and this amount is under what the network asks to open one: two base reserves, 1 XLM in all. Its owner can create the account; otherwise, try again once at least 1 XLM waits.",
 };
 
 /**

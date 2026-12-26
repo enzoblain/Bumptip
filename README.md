@@ -121,6 +121,7 @@ Both escrows run the code of this repository: [how to check it](docs/testnet.md#
 - **Whoever sets npm's key is trusted.** The contract's admin can announce a new key. After two public delays, they could collect what waits with false claims. They have no other way to move money, and none to change the code.
 - **A token's issuer can freeze or claw back** what the contract holds in that token.
 - **An address that cannot receive a token** (no USDC trustline, for example) blocks its release until fixed.
+- **An XLM share under 1 XLM may have to wait.** The network opens an account only with two base reserves, 1 XLM in all. An author whose address has no account must create one, or wait until 1 XLM is there for the package.
 - **Without HTTPS or site data, the app cannot always stop a payment from being sent twice** ([details](docs/limits.md#two-browser-tabs)).
 - **Two small pieces of cryptography are written by hand**, reviewed by no cryptographer, and **two known advisories remain in the Rust test dependencies**, outside the deployed contract ([details](docs/limits.md#cryptography-written-by-hand)).
 - **Past activity is short-lived**: Stellar servers keep events for a few days. Current balances and claims are read from the contract.

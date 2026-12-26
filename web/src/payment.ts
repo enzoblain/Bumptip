@@ -8,6 +8,9 @@ import type { Skipped } from "./package-json.ts";
 /** Stellar assets hold their amounts in 64 bits. */
 const MAX_AMOUNT = 2n ** 63n - 1n;
 
+/** The least XLM that opens a Stellar account: two base reserves, set by the network. */
+const NEW_ACCOUNT_MINIMUM = 1_0000000n;
+
 /** What npm answered about a package. */
 export type Availability = "public" | "not-public" | "unchecked";
 
@@ -63,6 +66,11 @@ export function parseAmount(text: string, { symbol, decimals }: Token): bigint {
   if (amount === 0n) throw new UserError("Enter an amount above zero.");
   if (amount > MAX_AMOUNT) throw new UserError(`This is more ${symbol} than can exist. Enter a smaller amount.`);
   return amount;
+}
+
+/** Whether a share is too small to be sent, alone, to an address without a Stellar account. */
+export function isUnderNewAccountMinimum({ payments }: Split): boolean {
+  return payments.some(({ amount }) => amount < NEW_ACCOUNT_MINIMUM);
 }
 
 /**

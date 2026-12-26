@@ -41,6 +41,7 @@ export function PaymentFields({
         <AmountFields
           amount={amount}
           token={token}
+          split={payment.preview}
           error={errors.amount}
           onAmount={(typed) => onEdit({ amount: typed })}
           onToken={(symbol) => onEdit({ symbol })}

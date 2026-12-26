@@ -26,6 +26,7 @@ test("reports the first error, not those of the event log", () => {
 test("explains token, signature and unknown failures", () => {
   assert.match(explainEscrowError("Error(Contract, #13)").message, /trustline/);
   assert.match(explainEscrowError("Error(Contract, #10)").message, /balance is too low.*reserve.*Pay less/);
+  assert.match(explainEscrowError("Error(Contract, #14)").message, /no Stellar account.*1 XLM.*create the account.*once at least 1 XLM waits/);
   assert.match(explainEscrowError("Error(Contract, #4242)").message, /token refused.*4242/);
   assert.match(explainEscrowError("Error(Crypto, InvalidInput)").message, /refused the signature/);
   assert.match(explainEscrowError("Error(Budget, ExceededLimit)").message, /Budget, ExceededLimit/);

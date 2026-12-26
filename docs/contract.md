@@ -22,6 +22,7 @@ stateDiagram-v2
 - **A release takes everything** that waits for one package in one token, from all payers. Each token is released on its own.
 - **A refund takes everything** one payer has waiting for one package in one token.
 - **A payout address that cannot receive the token** (no trustline, for example) makes `release` fail and changes nothing. The author can fix the account, or publish a larger `n` with another address. Otherwise payers can take the money back one refund period after the end of the delay, or after their latest payment if it is later.
+- **An XLM release under 1 XLM fails if the payout address has no account** (token error 14), and changes nothing. The minimum is the network's, not the contract's: a transfer opens an account only if it brings two base reserves, 1 XLM in all. The author can create the account; otherwise the release passes once 1 XLM waits for the package.
 
 A refund is possible when one of these is true, with `release_at = 0` if there is no claim:
 
@@ -131,7 +132,7 @@ To leave the thief fewer returns, climb past every version you can see instead o
 Two failures do not come from this list:
 
 - `Error(Crypto, InvalidInput)`, from `claim`: the signature is not npm's for these values, or its `s` is high. An address with a wrong checksum also stops the call in the host, with another error.
-- `Error(Contract, #n)` with another `n`: the token's own error. For Stellar assets, 10 is an insufficient balance and 13 a missing trustline. The range 8801 to 8814 is used neither by Stellar assets (under 100) nor by the [OpenZeppelin contracts](https://github.com/OpenZeppelin/stellar-contracts) (up to 7007 on 2026-12-25). Another token could still use it: before trusting a code from `fund`, `release` or `refund`, know the token.
+- `Error(Contract, #n)` with another `n`: the token's own error. For Stellar assets, 10 is an insufficient balance, 13 a missing trustline, and 14 an amount too small to open the receiving account. The range 8801 to 8814 is used neither by Stellar assets (under 100) nor by the [OpenZeppelin contracts](https://github.com/OpenZeppelin/stellar-contracts) (up to 7007 on 2026-12-25). Another token could still use it: before trusting a code from `fund`, `release` or `refund`, know the token.
 
 ## Events
 
