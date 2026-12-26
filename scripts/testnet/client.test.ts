@@ -8,10 +8,12 @@ import {
   SorobanDataBuilder,
   TransactionBuilder,
 } from "@stellar/stellar-sdk/base";
+import { Server } from "@stellar/stellar-sdk/rpc";
 import { toHex } from "../../cli/src/core/bytes.ts";
 import { NETWORK } from "../../cli/src/core/deployments.ts";
 import { keypairSigner } from "../../cli/src/core/signer.ts";
 import { ACCOUNT, NOW, READY, startStellarServer, TURNED_AWAY } from "../../cli/test/stellar-server.ts";
+import { ConnectionError } from "../../cli/src/core/user-error.ts";
 import { readReason, Testnet } from "./client.ts";
 
 const signer = keypairSigner(Keypair.random());
@@ -23,6 +25,11 @@ const transaction = new TransactionBuilder(new Account(signer.address, "1"), {
   .setTimeout(60)
   .build();
 
+/** Has the result of any transaction asked for from now on come from `poll`. */
+function givePoll(t: TestContext, poll: Server["pollTransaction"]) {
+  t.mock.method(Server.prototype, "pollTransaction", poll);
+}
+
 /** Starts a server that gives these statuses in turn, null being a lost connection, and lists what it was sent. */
 async function serve(t: TestContext, statuses: (string | typeof TURNED_AWAY | null)[]) {
   const left = [...statuses];
@@ -32,10 +39,9 @@ async function serve(t: TestContext, statuses: (string | typeof TURNED_AWAY | nu
       return typeof status === "string" ? { status, hash: "" } : (status ?? undefined);
     },
   });
-  const testnet = new Testnet(url, [0, 0]);
   // The answer to the poll has a large format of its own: only sending is tested here.
-  testnet.server.pollTransaction = async () => ({ status: "SUCCESS", resultXdr: {} }) as never;
-  return { sent, testnet };
+  givePoll(t, async () => ({ status: "SUCCESS", resultXdr: {} }) as never);
+  return { sent, testnet: new Testnet(url, [0, 0]) };
 }
 
 test("sends the very same transaction again when the server is busy or lost", async (t) => {
@@ -73,7 +79,7 @@ test("says that a transaction was sent, with its hash, when its result does not 
     async () => Promise.reject(new Error("lost")),
   ]) {
     const { testnet } = await serve(t, ["PENDING"]);
-    testnet.server.pollTransaction = poll;
+    givePoll(t, poll);
     await assert.rejects(testnet.submit(signer, transaction), unknown);
   }
 });
@@ -94,12 +100,19 @@ test("reads the first error of a transaction's log", () => {
   assert.equal(readReason("[]"), null);
 });
 
-test("refuses a server of another network", async () => {
-  const testnet = new Testnet("http://127.0.0.1:1", []);
-  testnet.server.getNetwork = async () => ({ passphrase: "Public" }) as never;
-  await assert.rejects(testnet.requireTestnet(), /not a testnet one/);
-  testnet.server.getNetwork = async () => ({ passphrase: NETWORK.passphrase }) as never;
-  await testnet.requireTestnet();
+test("asks and sends nothing on another network, and hides the server's address", async (t) => {
+  const { asked, url } = await startStellarServer(t, { ...READY, getNetwork: { passphrase: "Public" } });
+  const testnet = new Testnet(`${url}/secret-access-key`, []);
+  await assert.rejects(testnet.build(ACCOUNT, Operation.extendFootprintTtl({ extendTo: 10 })), /is not a testnet server/);
+  await assert.rejects(testnet.submit(signer, transaction), /is not a testnet server/);
+  assert.deepEqual([...new Set(asked)], ["getNetwork"]);
+
+  const silent = new Testnet("http://127.0.0.1:1/secret-access-key", []);
+  await assert.rejects(silent.build(ACCOUNT, Operation.extendFootprintTtl({ extendTo: 10 })), (error) => {
+    assert.ok(error instanceof ConnectionError);
+    assert.doesNotMatch(error.message, /secret-access-key/);
+    return true;
+  });
 });
 
 test("builds a transaction with the resources it is given, dated with the network's time", async (t) => {
