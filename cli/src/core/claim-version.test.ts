@@ -54,4 +54,6 @@ test("accepts the same addresses as the Stellar SDK", () => {
     }
   }
   assert.equal(isAccountAddress(""), false);
+  // Right letters and checksum, but not the type of an account.
+  assert.equal(isAccountAddress("GEDQOBYHA4DQOBYHA4DQOBYHA4DQOBYHA4DQOBYHA4DQOBYHA4DQPOLF"), false);
 });

@@ -1,4 +1,4 @@
-// Imports nothing: scripts/npm-spike compiles this file alone into an npm package.
+// Imports nothing, so that it also makes the npm package bumptip-claim-version on its own.
 
 const CLAIM_VERSION = /^0\.0\.0-stellar\.(0|[1-9]\d*)\.(G[A-Z2-7]{55})$/;
 const BASE32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
