@@ -16,7 +16,7 @@ Read when your task adds files, dependencies or folders, and before opening a pu
 - **Test behavior, not source text.** A test that compares exact CSS or code strings proves nothing.
 - **No duplicated logic.** Look for an existing helper before writing one; the second copy becomes a shared function.
 - **No hand-written cryptography** when a maintained library or a platform function does it. If there is no choice, say so in the README limits and test it with official vectors.
-- **Dependencies are current**: the audit command of each package manager reports no known vulnerability, in every folder that has a lockfile (`npm audit` at the root, `cargo audit` in `soroban/`). The `audit` CI job runs both on every pull request. Two Rust advisories are ignored, because nothing they affect is in the contract: [`soroban/.cargo/audit.toml`](../../soroban/.cargo/audit.toml) gives the reasons.
+- **Dependencies are current**: the audit command of each package manager reports no known vulnerability, in every folder that has a lockfile (`npm audit` at the root, `cargo audit` in `soroban/`). The `audit` CI job runs both on every pull request. Two Rust advisories are ignored, because nothing they affect is in the contract: [`soroban/.cargo/audit.toml`](../../soroban/.cargo/audit.toml) gives the reasons. It also explains the warnings that `cargo audit` prints without failing (unmaintained or unsound crates), `heapless` included, which is in the contract's dependencies.
 
 ### When a new advisory turns `audit` red
 
