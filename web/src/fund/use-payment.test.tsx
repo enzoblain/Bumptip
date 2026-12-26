@@ -1,7 +1,7 @@
 import "../../test/dom.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { act, fireEvent, screen, waitFor, within } from "@testing-library/preact";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/preact";
 import type { StandingClaim } from "../../../cli/src/core/contract-values.ts";
 import type { LateOutcome, Receipt } from "../../../cli/src/core/transactions.ts";
 import { ConnectionError, UnconfirmedError, UserError } from "../../../cli/src/core/user-error.ts";
@@ -14,9 +14,17 @@ import {
   PENDING,
   PENDING_KEY,
   sent,
-  settle,
 } from "../../test/fund-page.tsx";
-import { ALICE, BOB, deferred, HASH, SIGNED, stubWallet, type EscrowStub } from "../../test/stubs.tsx";
+import {
+  ALICE,
+  BOB,
+  deferred,
+  type EscrowStub,
+  HASH,
+  settle,
+  SIGNED,
+  stubWallet,
+} from "../../test/stubs.tsx";
 
 /** Another tab of the browser stores its payment, and this one is told. */
 function payInAnotherTab() {
@@ -172,6 +180,7 @@ test("the review stays while its own payment is sent", async () => {
   await screen.findByText(/^Sent to testnet/);
   await settle();
   assert.ok(screen.getByRole("heading", { name: "Review your payment" }));
+  assert.ok(button<HTMLButtonElement>("Edit payment").disabled);
   answer.resolve({ hash: HASH, value: null });
   await heading("10 XLM set aside for 2 packages");
 });
@@ -225,6 +234,7 @@ test("\"Pay\" sends nothing while another tab is paying", async () => {
 test("a payment whose answer was lost is not offered again while it may have passed", async () => {
   const outcomes: LateOutcome[] = ["unknown", "passed"];
   openFundPage({
+    getClaim: async (name) => (name === "react" ? CLAIM : null),
     fund: async (signer) => {
       signer.beforeSend?.(SIGNED);
       throw new UnconfirmedError("The connection dropped.", HASH, SIGNED.validUntil);
@@ -236,6 +246,7 @@ test("a payment whose answer was lost is not offered again while it may have pas
   await screen.findByText("Sent, but not confirmed yet");
   await settle();
   assert.ok(!screen.queryByRole("button", { name: /^Pay|^Edit payment$/ }));
+  assert.ok(button<HTMLButtonElement>("Leave out react").disabled);
   assert.equal(JSON.parse(localStorage.getItem(PENDING_KEY)!).hash, HASH);
 
   fireEvent.click(button("Check again"));
@@ -260,3 +271,42 @@ for (const [outcome, message] of Object.entries(ENDINGS)) {
     assert.equal(localStorage.getItem(PENDING_KEY), null);
   });
 }
+
+test("the page asks again by itself about a payment whose result is not known", async (t) => {
+  t.mock.timers.enable({ apis: ["setInterval"] });
+  localStorage.setItem(PENDING_KEY, JSON.stringify(PENDING));
+  const outcomes: LateOutcome[] = ["unknown", "unknown", "passed"];
+  openFundPage({ findOutcome: async () => outcomes.shift()! });
+  await settle();
+  for (const left of [1, 0]) {
+    assert.ok(screen.getByText("Sent, but not confirmed yet"));
+    t.mock.timers.tick(5000);
+    await settle();
+    assert.equal(outcomes.length, left);
+  }
+  assert.ok(screen.getByRole("heading", { name: "7 XLM set aside for left-pad" }));
+});
+
+test("a payment from another tab does not replace a result that is being read", async () => {
+  openFundPage();
+  await openReview();
+  fireEvent.click(button("Pay 10 XLM"));
+  await heading("10 XLM set aside for 2 packages");
+  act(payInAnotherTab);
+  await settle();
+  assert.ok(screen.getByRole("heading", { name: "10 XLM set aside for 2 packages" }));
+});
+
+test("a payment of test data is not shown among real ones, nor the reverse", async () => {
+  localStorage.setItem("bumptip:test-pending", JSON.stringify(PENDING));
+  openFundPage();
+  await heading(/^Pay the npm packages/);
+  cleanup();
+  openFundPage({}, { testData: true });
+  await heading("Your last payment");
+  cleanup();
+  localStorage.clear();
+  localStorage.setItem(PENDING_KEY, JSON.stringify(PENDING));
+  openFundPage({}, { testData: true });
+  await heading(/^Pay the npm packages/);
+});

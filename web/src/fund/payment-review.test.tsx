@@ -2,7 +2,6 @@ import "../../test/dom.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { act, fireEvent, screen } from "@testing-library/preact";
-import { TOKENS } from "../../../cli/src/core/deployments.ts";
 import { ConnectionError } from "../../../cli/src/core/user-error.ts";
 import {
   button,
@@ -14,12 +13,16 @@ import {
   PENDING,
   PENDING_KEY,
   sent,
-  settle,
   type,
 } from "../../test/fund-page.tsx";
-import { BOB, deferred, SIGNED, stubWallet } from "../../test/stubs.tsx";
-
-const USDC = TOKENS.find(({ symbol }) => symbol === "USDC")!;
+import {
+  BOB,
+  deferred,
+  settle,
+  SIGNED,
+  stubWallet,
+  USDC,
+} from "../../test/stubs.tsx";
 
 // The review describes the form as it was: once the form changes, it must not open.
 const CHANGES: Record<string, (page: ReturnType<typeof openFundPage>) => void> = {

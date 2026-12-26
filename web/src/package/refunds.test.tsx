@@ -1,7 +1,7 @@
 import "../../test/dom.ts";
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { act, cleanup, fireEvent, screen } from "@testing-library/preact";
+import { act, cleanup, fireEvent, screen, waitForElementToBeRemoved, within } from "@testing-library/preact";
 import { XLM } from "../../../cli/src/core/deployments.ts";
 import type { LateOutcome } from "../../../cli/src/core/transactions.ts";
 import { UserError } from "../../../cli/src/core/user-error.ts";
@@ -16,6 +16,7 @@ import {
   stubEscrow,
   stubMode,
   stubWallet,
+  USDC,
   type EscrowStub,
 } from "../../test/stubs.tsx";
 
@@ -81,7 +82,7 @@ test("a refund whose answer was lost is followed to its result, not called a fai
   const outcomes: LateOutcome[] = ["unknown", "passed"];
   const asked: unknown[] = [];
   openPackagePage({
-    getDeposit: paidAt(1),
+    getDeposit: (...args) => (outcomes.length > 0 ? paidAt(1)(...args) : Promise.resolve(null)),
     refund: async () => {
       throw LOST;
     },
@@ -99,6 +100,8 @@ test("a refund whose answer was lost is followed to its result, not called a fai
   fireEvent.click(screen.getByRole("button", { name: "Check again" }));
   await screen.findByText("The money is back in your account");
   assert.deepEqual(asked, Array(2).fill([HASH, SIGNED.validUntil]));
+  // The page read the contract again.
+  await screen.findByText(/has nothing waiting for this package/);
 });
 
 test("a refund that passed while the page was reloaded is not offered again", async () => {
@@ -151,4 +154,73 @@ test("payments that cannot be read are not shown as none, and can be read again"
   fails = false;
   fireEvent.click(screen.getByRole("button", { name: "Try again" }));
   await screen.findByRole("button", TAKE_BACK);
+});
+
+test("each payment is taken back in its own token", async () => {
+  const asked: string[] = [];
+  openPackagePage({
+    getDeposit: async (_payer, _name, token) => ({
+      amount: token === USDC.contractId ? 2_0000000n : AMOUNT,
+      fundedAt: 1,
+    }),
+    refund: async (_signer, _name, token) => {
+      asked.push(token);
+      return { hash: HASH, value: 1n };
+    },
+  });
+  await screen.findByRole("button", TAKE_BACK);
+  fireEvent.click(screen.getByRole("button", { name: "Take back 2 USDC" }));
+  await screen.findByText("The money is back in your account");
+  assert.deepEqual(asked, [USDC.contractId]);
+});
+
+test("the button says that a refund is under way, from the signature to the answer", async () => {
+  const signature = deferred<void>();
+  const answer = deferred<{ hash: string; value: bigint }>();
+  openPackagePage({
+    getDeposit: paidAt(1),
+    refund: async (signer) => {
+      await signature.promise;
+      signer.beforeSend?.(SIGNED);
+      return answer.promise;
+    },
+  });
+  const isBusy = () => screen.getByRole("button", TAKE_BACK).getAttribute("aria-busy");
+  fireEvent.click(await screen.findByRole("button", TAKE_BACK));
+  await screen.findByText(/Approve it in Varial/);
+  assert.equal(isBusy(), "true");
+  signature.resolve();
+  await screen.findByText(/^Sent to testnet/);
+  assert.equal(isBusy(), "true");
+  answer.resolve({ hash: HASH, value: AMOUNT });
+  await screen.findByText("The money is back in your account");
+  assert.equal(isBusy(), "false");
+});
+
+// Only payments are remembered between tabs: the contract is what stops a second refund.
+test("a second tab still offers a refund that passed in the first, and shows that the contract refuses it", async () => {
+  let waiting = true;
+  let refunds = 0;
+  const replaced: Partial<EscrowStub> = {
+    getDeposit: (...args) => (waiting ? paidAt(1)(...args) : Promise.resolve(null)),
+    refund: async () => {
+      if (!waiting) throw new UserError("This account has nothing waiting for this package.");
+      waiting = false;
+      refunds++;
+      return { hash: HASH, value: AMOUNT };
+    },
+  };
+  const [first, second] = [openPackagePage(replaced), openPackagePage(replaced)].map(({ container }) =>
+    within(container as HTMLElement),
+  );
+  const stale = await second!.findByRole("button", TAKE_BACK);
+  fireEvent.click(await first!.findByRole("button", TAKE_BACK));
+  await first!.findByText("The money is back in your account");
+
+  fireEvent.click(stale);
+  assert.match((await second!.findByRole("alert")).textContent!, /has nothing waiting/);
+  assert.ok(!second!.queryByText("The money is back in your account"));
+  assert.equal(refunds, 1);
+  fireEvent.click(second!.getByRole("button", { name: "Refresh" }));
+  await waitForElementToBeRemoved(() => second!.queryByRole("button", TAKE_BACK));
 });

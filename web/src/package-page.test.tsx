@@ -6,9 +6,10 @@ import npm from "../../contracts/npm-signature.json" with { type: "json" };
 import recorded from "../../contracts/recorded-claim.json" with { type: "json" };
 import { fromHex } from "../../cli/src/core/bytes.ts";
 import { TEST_DEPLOYMENT, XLM } from "../../cli/src/core/deployments.ts";
+import type { PackageEvent } from "../../cli/src/core/history.ts";
 import { UserError } from "../../cli/src/core/user-error.ts";
 import { AMOUNT, openPackagePage, RIPE_CLAIM } from "../test/package-page.tsx";
-import { ALICE, BOB, HASH, LEDGER_TIME, renderPage, stubEscrow, stubMode } from "../test/stubs.tsx";
+import { ALICE, BOB, deferred, HASH, LEDGER_TIME, renderPage, settle, stubEscrow, stubMode } from "../test/stubs.tsx";
 import { PackagePage } from "./package-page.tsx";
 
 const region = (name: string) => screen.findByRole("region", { name });
@@ -100,11 +101,39 @@ test("a contract that cannot be read is not shown as an empty one", async () => 
 
 test("\"Refresh\" reads everything again", async () => {
   let balance = 0n;
-  openPackagePage({ balance: async (_name, token) => (token === XLM.contractId ? balance : 0n) });
+  let isPublic = false;
+  let events: PackageEvent[] = [];
+  openPackagePage(
+    {
+      balance: async (_name, token) => (token === XLM.contractId ? balance : 0n),
+      history: async () => ({ since: LEDGER_TIME - 86_400, events }),
+    },
+    { isPublic: async () => isPublic, findClaim: async () => (isPublic ? findClaim() : null) },
+  );
   await screen.findByText(/^Nothing waits for this package now/);
+  await screen.findByText("Nothing happened to this package since then.");
+  await screen.findByText("npm has no public package with this name");
   balance = AMOUNT;
+  isPublic = true;
+  events = [{ type: "refunded", hash: HASH, time: LEDGER_TIME, payer: ALICE, token: XLM.contractId, amount: 1n }];
   fireEvent.click(await screen.findByRole("button", { name: "Refresh" }));
   await screen.findByText("5 XLM");
+  await screen.findByText(/^0\.0000001 XLM taken back by/);
+  await screen.findByText(/^A newer claim is published/);
+  await screen.findByRole("link", { name: "Pay this package" });
+});
+
+test("an answer that comes after a newer one is dropped", async () => {
+  const late = deferred<bigint>();
+  const balances = [Promise.resolve(0n), late.promise, Promise.resolve(AMOUNT)];
+  openPackagePage({ balance: (_name, token) => (token === XLM.contractId ? balances.shift()! : Promise.resolve(0n)) });
+  await screen.findByText(/^Nothing waits for this package now/);
+  fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Refreshing…" }));
+  await screen.findByText("5 XLM");
+  late.resolve(1n);
+  await settle();
+  assert.ok(screen.getByText("5 XLM"));
 });
 
 test("a claim that npm signed and nobody submitted comes with its command", async () => {
@@ -129,6 +158,8 @@ test("the recorded example keeps its steps once servers have forgotten them", as
   const mode = stubMode(
     stubEscrow({
       getClaim: async () => recorded.claim,
+      // Someone paid it since: this does not reopen the recorded claim.
+      balance: async () => AMOUNT,
       ledgerTime: async () => recorded.recordedAt + 30 * 86_400,
       history: async () => ({ since: recorded.recordedAt + 23 * 86_400, events: [] }),
     }),

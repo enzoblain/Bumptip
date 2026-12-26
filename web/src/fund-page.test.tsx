@@ -11,10 +11,14 @@ import {
   openFundPage,
   PENDING_KEY,
   sent,
-  settle,
   type,
 } from "../test/fund-page.tsx";
-import { ALICE, deferred, stubWallet } from "../test/stubs.tsx";
+import {
+  ALICE,
+  deferred,
+  settle,
+  stubWallet,
+} from "../test/stubs.tsx";
 
 test("a file becomes a split, a review, then a payment", async () => {
   openFundPage();
@@ -156,4 +160,15 @@ test("a package that npm did not answer about is skipped, and can be asked about
   fails = false;
   fireEvent.click(button("Ask npm again"));
   await screen.findByRole("heading", { name: "2 packages to pay" });
+});
+
+test("a file over 1 MB is refused without being read", async () => {
+  openFundPage();
+  const file = new File(["{}"], "package.json");
+  Object.defineProperty(file, "size", { value: 1024 * 1024 + 1 });
+  file.text = () => assert.fail("the file was read");
+  const input = screen.getByLabelText("package.json file");
+  Object.defineProperty(input, "files", { value: [file] });
+  fireEvent.change(input);
+  assert.match((await screen.findByRole("alert")).textContent!, /^This file is over 1 MB/);
 });

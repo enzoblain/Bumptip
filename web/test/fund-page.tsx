@@ -1,6 +1,6 @@
 /** Opens the pay page, fills it in, and notes every payment it asks for. */
 import { afterEach, beforeEach } from "node:test";
-import { act, cleanup, fireEvent, screen } from "@testing-library/preact";
+import { cleanup, fireEvent, screen } from "@testing-library/preact";
 import type { Payment, StandingClaim } from "../../cli/src/core/contract-values.ts";
 import { FundPage } from "../src/fund-page.tsx";
 import type { Mode } from "../src/mode.ts";
@@ -25,7 +25,8 @@ const PACKAGE_JSON = JSON.stringify({
 export const PENDING = { ...SIGNED, total: "7 XLM", packages: ["left-pad"] };
 export const CLAIM: StandingClaim = { sequence: 1, payout: BOB, releaseAt: LEDGER_TIME + 3600 };
 
-export const button = (name: string | RegExp) => screen.getByRole("button", { name });
+export const button = <T extends HTMLElement>(name: string | RegExp) =>
+  screen.getByRole<T>("button", { name });
 export const heading = (name: string | RegExp) => screen.findByRole("heading", { level: 1, name });
 export const type = (label: string, value: string) =>
   fireEvent.input(screen.getByLabelText(label), { target: { value } });
@@ -62,9 +63,6 @@ export async function openReview() {
   fireEvent.click(button("Review payment"));
   await heading("Review your payment");
 }
-
-/** Lets every answer that is ready reach the page. */
-export const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 20)));
 
 beforeEach(() => {
   sent = [];

@@ -86,3 +86,14 @@ test("after a reload, the pay page starts with the payment under way, not with a
   assert.ok(screen.getByText("7 XLM for left-pad."));
   assert.ok(!screen.queryByRole("button", { name: /review payment|list packages/i }));
 });
+
+test("one package's page leaves nothing on the next one's", async () => {
+  REAL.escrow.getClaim = async (name) =>
+    name === "express" ? { sequence: 41, payout: ALICE, releaseAt: LEDGER_TIME - 60 } : null;
+  openApp("#/package/express");
+  await screen.findByText("41");
+  location.hash = "#/package/react";
+  await heading("react");
+  await screen.findByText("Nobody has claimed this package yet.");
+  assert.ok(!screen.queryByText("41"));
+});
