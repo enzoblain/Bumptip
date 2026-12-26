@@ -1,7 +1,7 @@
 import "../../test/dom.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { act, fireEvent, screen } from "@testing-library/preact";
+import { act, fireEvent, render, screen } from "@testing-library/preact";
 import type { StandingClaim } from "../../../cli/src/core/contract-values.ts";
 import { ConnectionError, UserError } from "../../../cli/src/core/user-error.ts";
 import {
@@ -19,11 +19,13 @@ import {
 import {
   BOB,
   deferred,
+  LEDGER_TIME,
   settle,
   SIGNED,
   stubWallet,
   USDC,
 } from "../../test/stubs.tsx";
+import { Time } from "../components/time.tsx";
 
 // The review describes the form as it was: once the form changes, it must not open.
 const CHANGES: Record<string, (page: ReturnType<typeof openFundPage>) => void> = {
@@ -211,4 +213,48 @@ test("a review asked for as soon as the account appears is not dropped", async (
   assert.ok(screen.getByText(BOB));
   fireEvent.click(button("Review payment"));
   await heading("Review your payment");
+});
+
+/** A moment as the page words it, which depends on the time zone of this computer. */
+const written = (seconds: number) => render(<Time seconds={seconds} />).container.textContent;
+
+/** What the review says about the date of the claim on react, and the delay after it. */
+async function readDelay(releaseAt: number) {
+  openFundPage({ getClaim: async (name) => (name === "react" ? { ...CLAIM, releaseAt } : null) });
+  await openReview();
+  return screen.getByText(/^Claimed on/).textContent;
+}
+
+// The delay of the stubbed contract is one day. LEDGER_TIME is years ahead of this
+// computer's clock, so a moment just before it has passed for the network only.
+test("a claim whose delay is running leaves the payer time to take the money back", async () => {
+  const releaseAt = LEDGER_TIME + 3600;
+  assert.equal(
+    await readDelay(releaseAt),
+    `Claimed on ${written(releaseAt - 86_400)}. You can take your money back until ${written(releaseAt)}. After that, anyone can send it to this address.`,
+  );
+});
+
+test("a claim whose delay is over says that the money can leave at once", async () => {
+  const releaseAt = LEDGER_TIME - 3600;
+  assert.equal(
+    await readDelay(releaseAt),
+    `Claimed on ${written(releaseAt - 86_400)}. Its public delay is over: your money can be sent there at once, and you may have no time to take it back.`,
+  );
+});
+
+test("a review where every package is claimed promises no refund for lack of a claim", async () => {
+  openFundPage({ getClaim: async () => CLAIM });
+  await openReview();
+  assert.ok(screen.getByRole("heading", { name: "2 packages are already claimed" }));
+  assert.ok(!screen.queryByText("If nobody claims"));
+});
+
+test("a review with a package left unclaimed says when its money can be taken back", async () => {
+  openFundPage({ getClaim: async (name) => (name === "react" ? CLAIM : null) });
+  await openReview();
+  assert.equal(
+    screen.getByText("If nobody claims").nextElementSibling!.textContent,
+    "You can take the money back 180 days after your latest payment to the package",
+  );
 });
