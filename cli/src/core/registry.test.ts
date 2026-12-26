@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { test } from "node:test";
 import npm from "../../../contracts/npm-signature.json" with { type: "json" };
 import {
@@ -8,6 +10,7 @@ import {
   fetchTarballIntegrity,
   integrityOf,
   listClaims,
+  NPM_REGISTRY,
   readPackage,
   readVersion,
   type Registry,
@@ -115,6 +118,38 @@ test("explains a registry that fails", async () => {
   for (const respond of failing) {
     await assert.rejects(fetchPackage(registry(respond), name), UserError);
   }
+});
+
+test("follows no redirection: the registry must answer itself", async (t) => {
+  const asked: string[] = [];
+  const server = createServer(({ url = "" }, response) => {
+    asked.push(url);
+    if (url === "/express") response.writeHead(302, { location: "/elsewhere" }).end();
+    else response.end(JSON.stringify(document()));
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  t.after(() => server.close());
+  const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  await assert.rejects(fetchPackage({ ...NPM_REGISTRY, url }, name), /Could not read/);
+  assert.deepEqual(asked, ["/express"]);
+});
+
+test("stops an answer that is too large, without waiting for its end", async () => {
+  const chunk = new Uint8Array(64 * 1024 * 1024);
+  let sent = 0;
+  let stopped = false;
+  // Never ends by itself: only the limit can stop it. The fifth chunk is over it.
+  const endless = new ReadableStream({
+    pull(controller) {
+      controller.enqueue(chunk);
+      if (++sent > 8) controller.error(new Error("the limit did not stop it"));
+    },
+    cancel() {
+      stopped = true;
+    },
+  });
+  await assert.rejects(fetchPackage(registry(() => new Response(endless)), name), /more than 256 MB/);
+  assert.ok(stopped);
 });
 
 test("computes a tarball's integrity, and only fetches it from the registry", async () => {

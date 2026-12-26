@@ -96,6 +96,22 @@ test("verify fails on a malformed claim and on a changed file", async () => {
   assert.match(changed.output(), /FAIL {2}Contents/);
 });
 
+test("verify notes a key that the contract does not have, and a claim tagged `latest`", async () => {
+  const plain = setUp(registryWith(version(1, ALICE)));
+  await verify(plain.context, NAME);
+  assert.doesNotMatch(plain.output(), /note/);
+
+  const rotated = setUp(registryWith(version(1, ALICE)));
+  rotated.context.mode.deployment = { ...TEST_DEPLOYMENT, registryPublicKey: "04" };
+  assert.equal(await verify(rotated.context, NAME), true);
+  assert.match(rotated.output(), /note {2}Key: it is not the one the Bumptip contract was deployed with/);
+
+  const claimed = { name: NAME, version: version(2, ALICE), tag: "latest", tarball };
+  const tagged = setUp(publish(registryWith(), claimed));
+  assert.equal(await verify(tagged.context, NAME), true);
+  assert.match(tagged.output(), /note {2}Tag: `latest` points to this claim/);
+});
+
 test("claim prepares a version above every number ever used, without submitting", async () => {
   const standing = { sequence: 7, payout: BOB, releaseAt: 0 };
   const { context, submitted, output } = setUp(registryWith(version(3, BOB)), standing);
@@ -129,6 +145,31 @@ test("claim --to prepares a larger number even when a published claim pays that 
     assert.deepEqual(submitted, []);
     rmSync(/Files +(\S+)/.exec(output())![1]!, { recursive: true });
   }
+});
+
+test("claim --to says what the new claim would change, only when it does", async () => {
+  const prepare = async (answers: Answers, standing: StandingClaim | null, exists: boolean) => {
+    const { context, output } = setUp(answers, standing);
+    context.escrow.accountExists = async () => exists;
+    await claim(context, NAME, ALICE);
+    rmSync(/Files +(\S+)/.exec(output())![1]!, { recursive: true });
+    return output();
+  };
+  const notes = [
+    /Claim 2 is already published and pays the same address/,
+    new RegExp(`It will replace claim 1, which pays ${BOB}`),
+    /This account does not exist on testnet yet/,
+    /Your `stellar` tag points to 2\.0\.0/,
+  ];
+  const nothing = await prepare(registryWith(), null, true);
+  for (const note of notes) assert.doesNotMatch(nothing, note);
+
+  const published = registryWith(version(2, ALICE));
+  const moved = publish(published, { name: NAME, version: "2.0.0", tag: "stellar", tarball });
+  const all = await prepare(moved, { sequence: 1, payout: BOB, releaseAt: 0 }, false);
+  for (const note of notes) assert.match(all, note);
+  // The tag of an earlier claim is there to be moved.
+  assert.doesNotMatch(await prepare(published, null, true), /tag points to/);
 });
 
 test("only a folder prepared for npm can be published there", async () => {

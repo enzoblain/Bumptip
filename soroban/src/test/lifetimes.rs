@@ -37,7 +37,7 @@ fn storage_outlives_the_refund_period() {
 }
 
 #[test]
-fn a_release_extends_the_claim() {
+fn a_release_extends_the_contract_and_the_claim() {
     let setup = Setup::new();
     let author = setup.author("author");
     setup.fund(&setup.payer(), PACKAGE, 10);
@@ -47,10 +47,9 @@ fn a_release_extends_the_claim() {
 
     let env = &setup.env;
     env.as_contract(&setup.escrow.address, || {
+        let longest = env.storage().max_ttl();
+        assert_eq!(env.storage().instance().get_ttl(), longest);
         let claim = DataKey::Claim(npm::package_id(env, &setup.string(PACKAGE)).unwrap());
-        assert_eq!(
-            env.storage().persistent().get_ttl(&claim),
-            env.storage().max_ttl()
-        );
+        assert_eq!(env.storage().persistent().get_ttl(&claim), longest);
     });
 }
