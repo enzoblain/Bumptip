@@ -30,18 +30,19 @@ It needs Node 22.18 or later: no key, account, Rust or wallet. It takes about 2 
 | Claim | Data | Proof |
 |---|---|---|
 | A Soroban contract accepts npm's real P-256 signature, on `express@5.3.0` (on a separate contract without money, with the same host function as the escrow) | Real | [transaction](https://stellar.expert/explorer/testnet/tx/759f6793a32e0499a086f95d07829ac04fb598cceaea861c53bb8ad838ceab3a), [that contract's source](https://github.com/enzoblain/Bumptip/blob/962be9bdfc9c53b458492ae8cba4d4935774cede/soroban/src/lib.rs), [`npm.rs`](soroban/src/npm.rs) in the escrow |
-| One transaction pays four packages from the live app | Real names, play money | [transaction](https://stellar.expert/explorer/testnet/tx/5ef969058bfcfd81df083af04749bad83fe8240905a12a721dbf292f5308fae5), [`fund`](soroban/src/escrow.rs) |
-| A claim records the address in the version | Test data | [transaction](https://stellar.expert/explorer/testnet/tx/3a78538ceb60284ccc30e92342174b10e9d16f69b37e2369f676728318098337) |
-| After the delay the money reaches an address that had no account before | Test data | [transaction](https://stellar.expert/explorer/testnet/tx/407801d10a9820da600386a4649ff9019be47f84c021118684291f4b3281fe31), [the check](scripts/demo/run.ts) |
-| A claimed address receives testnet USDC | Test data | [transaction](https://stellar.expert/explorer/testnet/tx/8796294421aff4727e23f37a75a9eb7c7a286a0513bdbf6b12c5274c47ce2f9d) |
-| Refused: the address in the version was replaced | Test data | [failed transaction](https://stellar.expert/explorer/testnet/tx/16822f3de44d929da47f15d814afcae6e3d299e7855f5ed4ccf2462bf6cc8ede) |
-| Refused: the signature is for another package | Test data | [failed transaction](https://stellar.expert/explorer/testnet/tx/1e3826a8a9f508f5b2e83bb7838e5e09193bb99c2460dc5ccdb638f4940637d3) |
-| Refused: the same claim sent again | Test data | [failed transaction](https://stellar.expert/explorer/testnet/tx/8e0584ba2af03ed92e86bcca49d57488851ceb35fc40c6fcc7baba5c96a94c2e) |
-| A payer takes back money paid to a package nobody claimed, after the refund period (5 minutes on the test contract) | Test data | [payment](https://stellar.expert/explorer/testnet/tx/d424a2f167f6dc45ae43be45916003b75f48f1bcfe56b225518285f26a463e9d), [refund](https://stellar.expert/explorer/testnet/tx/b66af87be297485c7a22529712c3ed71ce3b103abb2d28c5ee48043db5046921), [`refund`](soroban/src/escrow.rs) |
+| One transaction pays four packages from the web app | Real names, play money | [transaction](https://stellar.expert/explorer/testnet/tx/95ded9e6cd00dbc0d9ba1d026ac60b1d798594d2746b2b024472ff0ee9c81296), [`fund`](soroban/src/escrow.rs) |
+| A claim records the address in the version | Test data | [transaction](https://stellar.expert/explorer/testnet/tx/620bd28267ebbef61c440f4da5b9bcdb268eba7ff04f99848b88df4f43a151d4) |
+| After the delay the money reaches an address that had no account before | Test data | [transaction](https://stellar.expert/explorer/testnet/tx/a18dde888994401ff31726336c13c6f17796d05c0b7e0e5dc80c8280214f0974), [the check](scripts/demo/run.ts) |
+| A claimed address receives testnet USDC | Test data | [transaction](https://stellar.expert/explorer/testnet/tx/258867e2a7ca4140c27b79945fee823ea2630f3cb90a6a4167535a0f91d57f7c) |
+| Refused: the address in the version was replaced | Test data | [failed transaction](https://stellar.expert/explorer/testnet/tx/334097cd3e93537af35edce9664582e5e13ee9454455db159a683e91764441b7) |
+| Refused: the signature is for another package | Test data | [failed transaction](https://stellar.expert/explorer/testnet/tx/c37195ed93837d5f4316f9fa0996f531c3d2ee5debc2a8d80c40dbb9695c06af) |
+| Refused: the same claim sent again | Test data | [failed transaction](https://stellar.expert/explorer/testnet/tx/c5daf2c725f8e53130f660125f624d2960ee431a510de399a98960f23a22313f) |
+| Refused: the largest number there is, sent after claim 1 to block the owner for good | Test data | [failed transaction](https://stellar.expert/explorer/testnet/tx/d339ae47f379e9ae738ae10520dd9249e72d9f17cd9cc631261b53160261a8d9), [the rule](docs/contract.md#claim-numbers) |
+| A payer takes back money paid to a package nobody claimed, after the refund period (5 minutes on the test contract) | Test data | [payment](https://stellar.expert/explorer/testnet/tx/bb07ba8b79695c20f24f0b1baaf7b617aae3771cb26d6848c09fed541d00fb67), [refund](https://stellar.expert/explorer/testnet/tx/326ff8065620f0c11481e97f171ab79dd90b79f401566ecd26281d6b87a7f2ab), [`refund`](soroban/src/escrow.rs) |
 | The contract's rules are unit tested, with a real npm signature among the cases | Both | [contract tests](soroban/src/test), run by [CI](.github/workflows/ci.yml) |
 | The web app and the CLI check signatures with the same code | | [`signature.ts`](cli/src/core/signature.ts) |
 
-A refused transaction shows as "Failed" in the explorer, without the reason. `npm run demo` makes fresh ones and prints their reasons ([how refusals are proven](docs/testnet.md#how-refusals-are-proven)).
+A refused transaction shows as "Failed" in the explorer, without the reason. `npm run demo` makes the first three again and prints their reasons ([how refusals are proven](docs/testnet.md#how-refusals-are-proven)).
 
 ## The problem
 
@@ -95,11 +96,11 @@ On Stellar **testnet**, recorded in [`contracts/deployments.json`](contracts/dep
 
 | Contract | Trusted key | Claim delay / refund period |
 |---|---|---|
-| Escrow, the default: [`CDFDQKIWYDRFBX3B5D2YFRJHPG5MS2WIN6WHCKJIULIV2DOXQLV4MO6P`](https://stellar.expert/explorer/testnet/contract/CDFDQKIWYDRFBX3B5D2YFRJHPG5MS2WIN6WHCKJIULIV2DOXQLV4MO6P) ([deployment](https://stellar.expert/explorer/testnet/tx/ca328a745f14eb829c26c70335c708c78e833800b4822e6d48d41893dd6673f6)) | npm's real key | 1 day / 180 days |
-| Escrow for test data: [`CABQ6BHEOGPIJZXLWDWC3AXHXBESAMHJB375REUT62PCIYWNZXEBT5KR`](https://stellar.expert/explorer/testnet/contract/CABQ6BHEOGPIJZXLWDWC3AXHXBESAMHJB375REUT62PCIYWNZXEBT5KR) ([deployment](https://stellar.expert/explorer/testnet/tx/0f761f5fbaafc60956f8916131c7f618c1c3de494c324131b4075c78e3ec15e9)) | a fake key | 1 minute / 5 minutes |
+| Escrow, the default: [`CCFZOC3TLD2PU53T37JWJZ3NUCL6OG435QXPJ67LSCZDQYSCPKAIOCST`](https://stellar.expert/explorer/testnet/contract/CCFZOC3TLD2PU53T37JWJZ3NUCL6OG435QXPJ67LSCZDQYSCPKAIOCST) ([deployment](https://stellar.expert/explorer/testnet/tx/d589a0a8420f6970af1173b7192f556bcf3a69502910356253b733968d670957)) | npm's real key | 1 day / 180 days |
+| Escrow for test data: [`CBJ6A2ISH35GWS2263T5SGBEBFH6G5BDIWUWVCC3P7Q56TRUMMHLU5NF`](https://stellar.expert/explorer/testnet/contract/CBJ6A2ISH35GWS2263T5SGBEBFH6G5BDIWUWVCC3P7Q56TRUMMHLU5NF) ([deployment](https://stellar.expert/explorer/testnet/tx/23400e8fb6233fa41931a4865024b8c5cd3d5abf228eec60618391ae18acba3a)) | a fake key | 1 minute / 5 minutes |
 | Signature check, holds no money ([source](https://github.com/enzoblain/Bumptip/blob/962be9bdfc9c53b458492ae8cba4d4935774cede/soroban/src/lib.rs)): [`CAQJKLUPBB4PMKMALARDLO4EX2FXLNYTL4PIHLL7L7HA7IQW6PT256YQ`](https://stellar.expert/explorer/testnet/contract/CAQJKLUPBB4PMKMALARDLO4EX2FXLNYTL4PIHLL7L7HA7IQW6PT256YQ) | | |
 
-Both escrows run the code of this repository: [how to check it](docs/testnet.md#the-code-on-testnet). The contracts are [kept by testnet until 2027-06-23](docs/testnet.md#until-when-the-contracts-last), unless testnet is reset.
+Both escrows run the code of this repository: [how to check it](docs/testnet.md#the-code-on-testnet). The contracts are [kept by testnet until 2027-06-24](docs/testnet.md#until-when-the-contracts-last), unless testnet is reset.
 
 ## What is simulated, and what has not been tried
 

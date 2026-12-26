@@ -53,7 +53,7 @@ npm run test-registry
 
 # Someone pays 4 XLM
 stellar contract invoke --network testnet --source "$STELLAR_IDENTITY" --send=yes \
-  --id CABQ6BHEOGPIJZXLWDWC3AXHXBESAMHJB375REUT62PCIYWNZXEBT5KR \
+  --id CBJ6A2ISH35GWS2263T5SGBEBFH6G5BDIWUWVCC3P7Q56TRUMMHLU5NF \
   -- fund --payer "$STELLAR_IDENTITY" --token CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC \
   --payments '[{"package":"bumptip-example","amount":"40000000"}]'
 
@@ -72,8 +72,8 @@ npx --no bumptip release bumptip-example --test-data
 
 | Contract | Key | Claim delay | Refund period |
 |---|---|---|---|
-| [`npm`](https://stellar.expert/explorer/testnet/contract/CDFDQKIWYDRFBX3B5D2YFRJHPG5MS2WIN6WHCKJIULIV2DOXQLV4MO6P), the default | npm's real key | 1 day | 180 days |
-| [`test`](https://stellar.expert/explorer/testnet/contract/CABQ6BHEOGPIJZXLWDWC3AXHXBESAMHJB375REUT62PCIYWNZXEBT5KR), with `--test-data` | fake key | 1 minute | 5 minutes |
+| [`npm`](https://stellar.expert/explorer/testnet/contract/CCFZOC3TLD2PU53T37JWJZ3NUCL6OG435QXPJ67LSCZDQYSCPKAIOCST), the default | npm's real key | 1 day | 180 days |
+| [`test`](https://stellar.expert/explorer/testnet/contract/CBJ6A2ISH35GWS2263T5SGBEBFH6G5BDIWUWVCC3P7Q56TRUMMHLU5NF), with `--test-data` | fake key | 1 minute | 5 minutes |
 
 A third contract, `signatureCheck`, holds no money: [the demo](testnet.md) uses it to check a real npm signature. [testnet.md](testnet.md#until-when-the-contracts-last) says until when testnet keeps them.
 
