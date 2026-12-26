@@ -114,7 +114,8 @@ test("a claim that appears before \"Pay\" is shown first, and nothing is sent", 
   assert.ok(within(claimed).getByText(BOB));
   assert.deepEqual(sent, []);
 
-  // Read again: the visitor accepts it.
+  // Read again: the visitor accepts it, once the first press is over.
+  await settle();
   fireEvent.click(button("Pay 10 XLM"));
   await heading("10 XLM set aside for 2 packages");
   assert.equal(sent.length, 1);

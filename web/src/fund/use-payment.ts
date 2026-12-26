@@ -80,9 +80,10 @@ export function usePayment(
       },
     );
   };
-  // Not `async`: every step more keeps the lock after the page shows what stopped the payment.
-  const confirmAndSend = (reviewed: Review): Promise<void> =>
-    followOther() ? Promise.resolve() : reviewing.confirm(reviewed, () => send(reviewed));
+  const confirmAndSend = async (reviewed: Review) => {
+    if (followOther()) return;
+    await reviewing.confirm(reviewed, () => send(reviewed));
+  };
   const pay = useSinglePress(async (reviewed: Review) => {
     reviewing.setStopped(null);
     try {
