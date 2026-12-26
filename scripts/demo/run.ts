@@ -93,78 +93,112 @@ async function checkRealSignature(
   record("Check npm's real signature", "Accepted", hash);
 }
 
-await runScript(async (rpcUrl, sent) => {
-  const testnet = new Testnet(rpcUrl);
-  const escrow = new Escrow(TEST_DEPLOYMENT.contractId, rpcUrl, DELAYS);
-  const balance = (name: string) => retry(() => escrow.balance(name, XLM.contractId));
-  const send = async (call: () => Promise<Receipt<unknown>>) => {
-    const hash = await sendOnce(escrow, call);
-    sent.push(hash);
-    return hash;
-  };
+/** What every step of the demo uses. */
+interface Demo {
+  testnet: Testnet;
+  escrow: Escrow;
+  payer: Signer;
+  /** Submits transactions, and could be anyone. */
+  courier: Signer;
+  /** Only an address: the author needs no account and signs nothing. */
+  author: string;
+  /** The hash of each transaction sent so far. */
+  sent: string[];
+}
 
+async function createAccounts(escrow: Escrow): Promise<Pick<Demo, "payer" | "courier" | "author">> {
   say("Creating two throwaway accounts, funded with play money by friendbot");
   const accountExists = (address: string) => escrow.accountExists(address);
   const [payer, courier] = await Promise.all([createAccount(accountExists), createAccount(accountExists)]);
-  // Only its address is kept: the author needs no account and signs nothing.
   const author = Keypair.random().publicKey();
-  const thief = Keypair.random().publicKey();
   say(`  payer   ${payer.address}`);
   say(`  courier ${courier.address}, who submits transactions and could be anyone`);
   say(`  author  ${author}, which does not exist on testnet yet`);
+  return { payer, courier, author };
+}
 
-  await checkRealSignature(testnet, new Escrow(NPM_DEPLOYMENT.contractId, rpcUrl), courier, sent);
+/** Sends a call that must pass, and returns its hash. */
+async function send({ escrow, sent }: Demo, call: () => Promise<Receipt<unknown>>): Promise<string> {
+  const hash = await sendOnce(escrow, call);
+  sent.push(hash);
+  return hash;
+}
 
-  say("TEST DATA from here on: npm has never signed a claim, so a FAKE registry key signs these");
-  const paid = newPackageName("paid");
-  const target = newPackageName("target");
-  say(`Paying ${formatAmount(PAID, XLM)} to each of ${paid} and ${target}`);
-  const payments = [paid, target].map((name) => ({ package: name, amount: PAID }));
-  const funded = await send(() => escrow.fund(payer, XLM.contractId, payments));
-  expect((await balance(paid)) === PAID && (await balance(target)) === PAID, "both packages hold the money");
+const readBalance = ({ escrow }: Demo, name: string) => retry(() => escrow.balance(name, XLM.contractId));
+const readClaim = ({ escrow }: Demo, name: string) => retry(() => escrow.getClaim(name));
+
+/** Sets the same amount aside for each package, in one transaction. */
+async function payPackages(demo: Demo, names: [string, string]): Promise<void> {
+  say(`Paying ${formatAmount(PAID, XLM)} to each of ${names.join(" and ")}`);
+  const payments = names.map((name) => ({ package: name, amount: PAID }));
+  const funded = await send(demo, () => demo.escrow.fund(demo.payer, XLM.contractId, payments));
+  for (const name of names) {
+    expect((await readBalance(demo, name)) === PAID, "both packages hold the money");
+  }
   record("Pay two packages", "Accepted", funded);
+}
 
+/** Sends a claim that must fail, for a known reason, and leaves a failed transaction to look at. */
+async function refuse(
+  { testnet, courier, sent }: Demo,
+  { step, proof, reason, resources }: { step: string; proof: ClaimProof; reason: string; resources: Resources },
+): Promise<void> {
+  say(step);
+  const operation = claimOperation(proof);
+  const { error } = await testnet.simulate(courier.address, operation);
+  expect(failsWith(error, reason), `${step}: refused with Error(${reason})`);
+  const outcome = await testnet.submit(courier, await testnet.build(courier.address, operation, resources));
+  sent.push(outcome.hash);
+  expect(!outcome.passed && outcome.trapped, `${step}: stopped by the contract`);
+  // Some servers keep no log: the simulation above then gives the reason alone.
+  expect(outcome.reason === null || outcome.reason === reason, `${step}: recorded with Error(${reason})`);
+  record(step, `Refused: ${reason}`, outcome.hash);
+}
+
+/**
+ * Claims `paid` for the author, among three claims that the contract refuses.
+ *
+ * @param target - another package that holds money, which the claim must not reach.
+ * @returns when the money can be sent, in Unix seconds.
+ */
+async function claimForAuthor(demo: Demo, paid: string, target: string): Promise<number> {
+  const { testnet, escrow, courier, author } = demo;
   const claim = await publishTestClaim(paid, { sequence: 1, address: author });
   // Taken while the genuine claim is valid: a refused call cannot tell which resources it needs.
   const rehearsal = await testnet.simulate(courier.address, claimOperation(claim));
   if (rehearsal.error !== null) throw new UserError("The contract refused a genuine claim.");
+  const { resources } = rehearsal;
 
-  /** Sends a claim that must fail, for a known reason, and leaves a failed transaction to look at. */
-  const refuse = async (step: string, proof: ClaimProof, reason: string, resources: Resources) => {
-    say(step);
-    const operation = claimOperation(proof);
-    const { error } = await testnet.simulate(courier.address, operation);
-    expect(failsWith(error, reason), `${step}: refused with Error(${reason})`);
-    const outcome = await testnet.submit(courier, await testnet.build(courier.address, operation, resources));
-    sent.push(outcome.hash);
-    expect(!outcome.passed && outcome.trapped, `${step}: stopped by the contract`);
-    // Some servers keep no log: the simulation above then gives the reason alone.
-    expect(outcome.reason === null || outcome.reason === reason, `${step}: recorded with Error(${reason})`);
-    record(step, `Refused: ${reason}`, outcome.hash);
-  };
-  const altered = claim.version.replace(author, thief);
-  await refuse("Refusal 1: address replaced", { ...claim, version: altered }, BAD_SIGNATURE, rehearsal.resources);
-  await refuse("Refusal 2: another package's name", { ...claim, package: target }, BAD_SIGNATURE, rehearsal.resources);
-  expect((await retry(() => escrow.getClaim(paid))) === null, "nobody has claimed yet");
+  const thief = Keypair.random().publicKey();
+  const altered = { ...claim, version: claim.version.replace(author, thief) };
+  await refuse(demo, { step: "Refusal 1: address replaced", proof: altered, reason: BAD_SIGNATURE, resources });
+  const moved = { ...claim, package: target };
+  await refuse(demo, { step: "Refusal 2: another package's name", proof: moved, reason: BAD_SIGNATURE, resources });
+  expect((await readClaim(demo, paid)) === null, "nobody has claimed yet");
 
   say("The author's claim, submitted by the courier");
-  const claimed = await send(() => escrow.claim(courier, claim));
-  const standing = await retry(() => escrow.getClaim(paid));
+  const claimed = await send(demo, () => escrow.claim(courier, claim));
+  const standing = await readClaim(demo, paid);
   if (standing?.payout !== author) throw new UserError("The claim does not pay the author.");
   record("Claim one of them", "Accepted", claimed);
 
-  await refuse("Refusal 3: same number replayed", claim, STALE_CLAIM, rehearsal.resources);
-  expect((await retry(() => escrow.getClaim(paid)))?.releaseAt === standing.releaseAt, "the claim is unchanged");
+  await refuse(demo, { step: "Refusal 3: same number replayed", proof: claim, reason: STALE_CLAIM, resources });
+  expect((await readClaim(demo, paid))?.releaseAt === standing.releaseAt, "the claim is unchanged");
+  return standing.releaseAt;
+}
 
+/** Waits for the end of the delay, then sends the money of `paid` to the author. */
+async function releaseToAuthor(demo: Demo, paid: string, releaseAt: number): Promise<void> {
+  const { escrow, courier, author } = demo;
   say(`Waiting for the public delay, ${formatDuration(TEST_DEPLOYMENT.claimDelay)} on the test contract`);
-  await waitForLedger(escrow, standing.releaseAt);
-  const released = await send(() => escrow.release(courier, paid, XLM.contractId));
+  await waitForLedger(escrow, releaseAt);
+  const released = await send(demo, () => escrow.release(courier, paid, XLM.contractId));
   const received = await retry(() => escrow.tokenBalance(author, XLM.contractId));
-  expect(received === PAID && (await balance(paid)) === 0n, "the author received everything");
+  expect(received === PAID && (await readBalance(demo, paid)) === 0n, "the author received everything");
   record(`Send ${formatAmount(PAID, XLM)} to its author`, "Accepted", released);
-  expect((await balance(target)) === PAID, "the other package kept its money");
-  expect((await retry(() => escrow.getClaim(target))) === null, "nobody claimed the other package");
+}
 
+function printSummary(): void {
   console.log("\nEverything happened as expected. Every transaction can be opened, refused ones included:\n");
   console.log(formatTable(links.map(({ step, result, hash }) => [step, result, transactionUrl(hash)])));
   console.log(`
@@ -176,4 +210,20 @@ Real:       npm's signature on ${REAL_PACKAGE.name}@${REAL_PACKAGE.version}, the
 Test data:  the two packages and their claim, signed with a FAKE key that anyone can use, on a separate contract.
 Not tested: whether npm accepts and signs a claim version. See docs/npm-spike.md.
 Done in ${formatDuration(Math.round((Date.now() - started) / 1000))}.`);
+}
+
+await runScript(async (rpcUrl, sent) => {
+  const testnet = new Testnet(rpcUrl);
+  const escrow = new Escrow(TEST_DEPLOYMENT.contractId, rpcUrl, DELAYS);
+  const demo: Demo = { testnet, escrow, sent, ...(await createAccounts(escrow)) };
+  await checkRealSignature(testnet, new Escrow(NPM_DEPLOYMENT.contractId, rpcUrl), demo.courier, sent);
+
+  say("TEST DATA from here on: npm has never signed a claim, so a FAKE registry key signs these");
+  const paid = newPackageName("paid");
+  const target = newPackageName("target");
+  await payPackages(demo, [paid, target]);
+  await releaseToAuthor(demo, paid, await claimForAuthor(demo, paid, target));
+  expect((await readBalance(demo, target)) === PAID, "the other package kept its money");
+  expect((await readClaim(demo, target)) === null, "nobody claimed the other package");
+  printSummary();
 });
