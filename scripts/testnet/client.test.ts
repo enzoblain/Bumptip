@@ -60,6 +60,16 @@ test("never calls a transaction sent when the server turned it away", async (t) 
   assert.equal(new Set(busyOnce.sent).size, 1);
 });
 
+test("sends nothing when another transaction than the one given was signed", async (t) => {
+  const { sent, testnet } = await serve(t, ["PENDING"]);
+  const other = new TransactionBuilder(new Account(signer.address, "7"), { fee: "100", networkPassphrase: NETWORK.passphrase })
+    .setTimeout(60)
+    .build();
+  const careless = { address: signer.address, sign: async () => other.toXDR() };
+  await assert.rejects(testnet.submit(careless, transaction), /signed another transaction/);
+  assert.deepEqual(sent, []);
+});
+
 test("asks for the result whatever follows a lost answer", async (t) => {
   // The first attempt used the sequence number, so the second one is refused.
   for (const statuses of [

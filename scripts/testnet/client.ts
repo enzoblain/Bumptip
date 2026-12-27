@@ -1,12 +1,10 @@
-import { TransactionBuilder, type Transaction, type xdr } from "@stellar/stellar-sdk/base";
+import type { Transaction, xdr } from "@stellar/stellar-sdk/base";
 import { Api, assembleTransaction, type Server } from "@stellar/stellar-sdk/rpc";
-import { toHex } from "../../cli/src/core/bytes.ts";
 import { Connection } from "../../cli/src/core/connection.ts";
-import { NETWORK } from "../../cli/src/core/deployments.ts";
 import { readAccount, readLedgerTime } from "../../cli/src/core/ledger.ts";
 import { retry } from "../../cli/src/core/retry.ts";
 import type { Signer } from "../../cli/src/core/signer.ts";
-import { buildTransaction, handOver, type Resources } from "../../cli/src/core/transactions.ts";
+import { buildTransaction, handOver, signTransaction, type Resources } from "../../cli/src/core/transactions.ts";
 import { ConnectionError, UserError } from "../../cli/src/core/user-error.ts";
 import { DELAYS, unknownResult } from "./follow.ts";
 
@@ -74,10 +72,19 @@ export class Testnet {
   /**
    * Signs and sends a transaction, then waits for its result. When no answer
    * comes, sends the very same one again: the network applies it once at most.
+   *
+   * Signing and reading the server's answer are shared with `sendTransaction`.
+   * What follows an answer is not, on purpose:
+   *
+   * - a lost answer: `Escrow` stops there, and its caller follows the
+   *   transaction by its hash, across reloads and tabs. Nothing else follows it here;
+   * - a failure on the network: an error there, a result here, since the demo
+   *   sends claims that must fail;
+   * - the wait: 40 seconds there, for someone who is watching; until the
+   *   transaction has expired here, so that a script always tells how it ended.
    */
   async submit(signer: Signer, transaction: Transaction): Promise<Outcome> {
-    const signed = TransactionBuilder.fromXDR(await signer.sign(transaction.toXDR()), NETWORK.passphrase);
-    const hash = toHex(signed.hash());
+    const { signed, hash } = await signTransaction(signer, transaction);
     // Once an answer was lost, the transaction may have passed: any later
     // refusal can come from that, and only its result tells.
     let maybeSent = false;
