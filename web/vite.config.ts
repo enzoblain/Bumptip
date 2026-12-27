@@ -1,4 +1,5 @@
 import { defineConfig } from "vite";
+import "./require-own-core.ts";
 import { friendbotUrl, NETWORK } from "bumptip/core/deployments.ts";
 import { NPM_REGISTRY } from "bumptip/core/registry.ts";
 

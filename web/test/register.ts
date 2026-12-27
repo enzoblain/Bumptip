@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { fileURLToPath } from "node:url";
 import { transformSync } from "rolldown/utils";
+import "../require-own-core.ts";
 
 registerHooks({
   load(url, context, nextLoad) {
