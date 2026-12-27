@@ -59,6 +59,15 @@ for (const [how, give] of Object.entries({
     fireEvent.input(textarea(), { target: { value: "{" } });
     await waitFor(() => assert.ok(!screen.queryByRole("alert")));
   });
+
+  test(`a file that is ${how} but that the browser cannot open is reported`, async () => {
+    openFundPage();
+    const file = packageJson("{}");
+    file.text = () => Promise.reject(new DOMException("Gone.", "NotFoundError"));
+    give(file);
+    const alert = await screen.findByRole("alert");
+    assert.equal(alert.textContent, "This file could not be read. Choose it again or paste it.");
+  });
 }
 
 test("the browser does not open what is dropped in place of the page", async () => {
