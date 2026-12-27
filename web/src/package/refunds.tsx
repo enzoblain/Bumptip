@@ -14,7 +14,7 @@ import { listPendingRefunds, pendingRefund, watchPendingRefunds, type Pot } from
 import { useLoad } from "../use-load.ts";
 import { isUnderWay } from "../use-transaction.ts";
 import { useWallet } from "../wallet-context.ts";
-import { useEscrowAction } from "./use-escrow-action.ts";
+import { nameMoney, useEscrowAction } from "./use-escrow-action.ts";
 import type { PackageState } from "./use-package.ts";
 
 /** Shows what the visitor paid. `read` is the latest reading of the contract: a new one reads the payments again. */
@@ -123,6 +123,7 @@ function RefundLine({
   const { escrow, deployment } = pot.mode;
   const { state, check, run, about } = useEscrowAction(escrow, pendingRefund(pot, account), onDone);
   const owner = account === wallet?.address ? "your account" : "the account";
+  const money = nameMoney(state, about, token);
   const refund = deposit && describeRefund(deposit, claim, now, deployment.refundPeriod);
   return (
     <>
@@ -149,9 +150,9 @@ function RefundLine({
           )}
         </div>
       )}
-      {!deposit && about && (
+      {money && (!deposit || state.status === "done") && (
         <p>
-          {about.total}, back to the account {shortAddress(account)}.
+          {money}, back to the account {shortAddress(account)}.
         </p>
       )}
       <TransactionResult state={state} check={check} done={`The money is back in ${owner}`} />

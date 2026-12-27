@@ -212,6 +212,12 @@ test("payments that cannot be read are not shown as none, and can be read again"
   await screen.findByRole("button", TAKE_BACK);
 });
 
+test("the result says what the contract gave back, even when more was paid since", async () => {
+  openPackagePage({ getDeposit: paidAt(1), refund: async () => ({ hash: HASH, value: 6_0000000n }) });
+  fireEvent.click(await screen.findByRole("button", TAKE_BACK));
+  await screen.findByText("6 XLM, back to the account GDDY…JTPR.");
+});
+
 test("each payment is taken back in its own token", async () => {
   const asked: string[] = [];
   openPackagePage({

@@ -14,7 +14,8 @@ export type TransactionState =
   | ({ status: "unconfirmed" } & SignedTransaction)
   /** Too old for the server: nobody can tell from here whether it passed. */
   | { status: "forgotten"; hash: string }
-  | { status: "done"; hash: string };
+  /** `value` is what the contract returned, absent when only the outcome is known. */
+  | { status: "done"; hash: string; value?: unknown };
 
 /** Tells whether a transaction is being signed or sent. */
 export function isUnderWay({ status }: TransactionState): boolean {
@@ -46,7 +47,7 @@ export function useTransaction(escrow: Escrow, onDone?: () => void, sent?: Signe
     let sentHash: string | undefined;
     setState({ status: "signing" });
     try {
-      const { hash } = await send({
+      const { hash, value } = await send({
         address: wallet.address,
         sign: (transaction) => wallet.sign(transaction),
         beforeSend(transaction) {
@@ -55,7 +56,7 @@ export function useTransaction(escrow: Escrow, onDone?: () => void, sent?: Signe
           setState({ status: "sending" });
         },
       });
-      setState({ status: "done", hash });
+      setState({ status: "done", hash, value });
       onDone?.();
     } catch (error) {
       if (error instanceof UnconfirmedError) {

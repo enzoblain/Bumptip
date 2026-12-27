@@ -1,9 +1,11 @@
 import { useEffect, useState } from "preact/hooks";
+import type { Token } from "bumptip/core/deployments.ts";
 import type { Escrow } from "bumptip/core/escrow.ts";
+import { formatAmount } from "bumptip/core/format.ts";
 import type { Signer } from "bumptip/core/signer.ts";
 import type { Receipt } from "bumptip/core/transactions.ts";
 import type { PendingTransaction, PendingTransactions } from "../pending.ts";
-import { useTransaction } from "../use-transaction.ts";
+import { useTransaction, type TransactionState } from "../use-transaction.ts";
 import type { Wallet } from "../wallet.ts";
 
 /**
@@ -62,4 +64,17 @@ export function useEscrowAction(escrow: Escrow, pending: PendingTransactions, on
     /** What `state` is about, once it was sent: the page may no longer show its amount elsewhere. */
     about: isAboutSent ? sent : null,
   };
+}
+
+/**
+ * Names the money of a refund or a release. What was asked for may differ from
+ * what the contract sent: once it passed, only its receipt gives an amount.
+ */
+export function nameMoney(
+  state: TransactionState,
+  about: PendingTransaction | null,
+  token: Token,
+): string | undefined {
+  if (state.status !== "done") return about?.total;
+  return typeof state.value === "bigint" ? formatAmount(state.value, token) : token.symbol;
 }
