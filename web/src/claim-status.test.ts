@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { TEST_DEPLOYMENT, TOKENS, XLM } from "bumptip/core/deployments.ts";
 import type { History } from "bumptip/core/history.ts";
 import { describeClaim, describeRefund, type ClaimFacts } from "./claim-status.ts";
 
 const DELAY = 100;
 const claim = { sequence: 2, payout: "G", releaseAt: 1100 };
 const claimed = { type: "claimed", hash: "c", time: 1000, sequence: 2, payout: "G", releaseAt: 1100 } as const;
-const released = (hash: string, time: number) =>
-  ({ type: "released", hash, time, payout: "G", token: "T", amount: 1n }) as const;
+const released = (hash: string, time: number, token = XLM.contractId) =>
+  ({ type: "released", hash, time, payout: "G", token, amount: 1n }) as const;
 const describe = (facts: Partial<ClaimFacts>) =>
   describeClaim({ claim, waiting: false, now: 1200, claimDelay: DELAY, history: null, ...facts });
 const states = (facts: Partial<ClaimFacts>) => {
@@ -34,6 +35,14 @@ test("knows when a claim was submitted even without its event", () => {
 test("only counts payments made under the standing claim", () => {
   const history: History = { since: 0, events: [released("new", 1150), claimed, released("old", 900)] };
   assert.deepEqual(describe({ history }).paid, { state: "done", outcome: "paid", hashes: ["new"] });
+});
+
+test("only counts payments in a token the app knows", () => {
+  const paidIn = (token: string) =>
+    describe({ history: { since: 0, events: [released("r", 1150, token), claimed] } }).paid;
+  for (const { contractId } of TOKENS) assert.equal(paidIn(contractId).outcome, "paid");
+  // Any contract can call itself a token.
+  assert.deepEqual(paidIn(TEST_DEPLOYMENT.contractId), { state: "upcoming", outcome: "nothing", hashes: [] });
 });
 
 test("does not guess what servers forgot", () => {
