@@ -56,6 +56,12 @@ test("claim --to does not offer a published claim that is out of reach", async (
   assert.match(await prepare([version(100, ALICE)]), /Claim 100 is already published/);
 });
 
+test("claim --to does not offer a published claim that a thief's could replace", async () => {
+  const output = await prepare([version(1, ALICE), version(50, BOB)]);
+  assert.doesNotMatch(output, /already published/);
+  assert.match(output, new RegExp(`Version  ${version(51, ALICE)}`));
+});
+
 test("claim --to takes a thief's number for the owner's address", async () => {
   const thief = Array.from({ length: 100 }, (_, index) => version(8 + index, BOB));
   for (const published of [thief, withRemoved(...thief)]) {

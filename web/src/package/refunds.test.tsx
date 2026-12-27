@@ -5,6 +5,7 @@ import { act, fireEvent, screen } from "@testing-library/preact";
 import { XLM } from "bumptip/core/deployments.ts";
 import type { LateOutcome } from "bumptip/core/transactions.ts";
 import { UserError } from "bumptip/core/user-error.ts";
+import { busyOnce } from "../../test/busy-once.ts";
 import { AMOUNT, LOST, openPackagePage, paidAt, SOON } from "../../test/package-page.tsx";
 import {
   ALICE,
@@ -216,6 +217,11 @@ test("the result says what the contract gave back, even when more was paid since
   openPackagePage({ getDeposit: paidAt(1), refund: async () => ({ hash: HASH, value: 6_0000000n }) });
   fireEvent.click(await screen.findByRole("button", TAKE_BACK));
   await screen.findByText("6 XLM, back to the account GDDY…JTPR.");
+});
+
+test("payments are read again when a server is busy for a moment", async () => {
+  openPackagePage({ getDeposit: busyOnce(paidAt(1)) });
+  await screen.findByRole("button", TAKE_BACK, SOON);
 });
 
 test("each payment is taken back in its own token", async () => {

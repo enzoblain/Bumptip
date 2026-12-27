@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { act, fireEvent, screen, waitFor } from "@testing-library/preact";
 import { XLM } from "bumptip/core/deployments.ts";
 import { InsufficientBalance, UserError } from "bumptip/core/user-error.ts";
+import { busyOnce } from "../test/busy-once.ts";
 import {
   button,
   heading,
@@ -92,6 +93,13 @@ test("a package that npm does not have, or that is left out, gets nothing", asyn
   fireEvent.click(button("Pay 10 XLM"));
   await heading("10 XLM set aside for a");
   assert.deepEqual(sent[0]!.payments, [{ package: "a", amount: 10_0000000n }]);
+});
+
+test("npm is asked again about a package when it is busy for a moment", async () => {
+  openFundPage({}, { findPackage: busyOnce(async () => ({ authorPage: null })) });
+  type("Your package.json", JSON.stringify({ dependencies: { a: "1" } }));
+  fireEvent.click(button("List packages"));
+  await screen.findByRole("heading", { name: "1 package to pay" }, { timeout: 4000 });
 });
 
 test("leaving out every package asks to keep one, and does not say that none can be paid", async () => {
