@@ -34,7 +34,7 @@ export function AuthorHelp({ name, mode: { testData } }: { name: string; mode: M
       </p>
       {!testData && (
         <p class="secondary">
-          We have not tried yet whether npm accepts and signs such a version number.
+          npm accepted and signed such a version of our own package, the only one tried so far.
         </p>
       )}
     </section>

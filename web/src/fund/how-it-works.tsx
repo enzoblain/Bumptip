@@ -19,8 +19,8 @@ export function HowItWorks({ mode: { testData, deployment } }: { mode: Mode }) {
       </ol>
       {!testData && (
         <p class="secondary">
-          Experimental: we have not tried yet whether npm accepts and signs such a version number.
-          Payments and refunds work on testnet today.
+          Experimental: npm accepted and signed such a version of our own package, and the contract
+          took the claim. No other package has been tried, and npm could change its rules.
         </p>
       )}
       <CompleteClaimLink />

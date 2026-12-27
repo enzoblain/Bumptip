@@ -26,7 +26,7 @@ This is Stellar TESTNET play money: it has no value.
 The package's page: ${page}
 How to collect: ${HOW_TO_COLLECT}
 
-Nobody has to sign up. Whoever can publish the package collects by publishing an extra version, whose number holds their Stellar address, then submitting it to the contract. This starts a public delay, during which payers can still take their money back; after it, the money can be sent to that address. Whether npm accepts such a version has not been tried yet.
+Nobody has to sign up. Whoever can publish the package collects by publishing an extra version, whose number holds their Stellar address, then submitting it to the contract. This starts a public delay, during which payers can still take their money back; after it, the money can be sent to that address. npm accepted and signed such a version of this project's own package, the only one tried so far.
 
 You can ignore this message: if nobody claims the package, payers can take their money back ${refundAfter} after their latest payment.`;
 }

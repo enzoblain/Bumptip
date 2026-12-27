@@ -208,7 +208,7 @@ The explorer shows a refused transaction as "Failed", without the reason. It is 
 
 Real:       npm's signature on ${REAL_PACKAGE.name}@${REAL_PACKAGE.version}, the first transaction; the network and every transaction.
 Test data:  the two packages and their claim, signed with a FAKE key that anyone can use, on a separate contract.
-Not tested: whether npm accepts and signs a claim version. See docs/npm-spike.md.
+Not shown:  a real claim. npm signed one, for our own package, and the contract accepted it: see docs/npm-spike.md.
 Done in ${formatDuration(Math.round((Date.now() - started) / 1000))}.`);
 }
 
@@ -218,7 +218,7 @@ await runScript(async (rpcUrl, sent) => {
   const demo: Demo = { testnet, escrow, sent, ...(await createAccounts(escrow)) };
   await checkRealSignature(testnet, new Escrow(NPM_DEPLOYMENT.contractId, rpcUrl), demo.courier, sent);
 
-  say("TEST DATA from here on: npm has never signed a claim, so a FAKE registry key signs these");
+  say("TEST DATA from here on: only npm can sign real claims, so a FAKE registry key signs these");
   const paid = newPackageName("paid");
   const target = newPackageName("target");
   await payPackages(demo, [paid, target]);

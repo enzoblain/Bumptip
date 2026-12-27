@@ -50,12 +50,21 @@ export function shortAddress(address: string): string {
   return `${address.slice(0, 4)}…${address.slice(-4)}`;
 }
 
-/** Shows a visitor how a payment ends, long before a real claim gets there. */
+/** Our own package on npm, the first with a real claim. */
+const REAL_CLAIM = "bumptip-claim-version";
+
+/** Shows a visitor how a payment ends, long before a real claim gets there, then a real claim. */
 export function CompleteClaimLink() {
-  const href = formatRoute({ testData: true, page: "package", name: COMPLETE_CLAIM });
+  const example = formatRoute({ testData: true, page: "package", name: COMPLETE_CLAIM });
+  const real = formatRoute({ testData: false, page: "package", name: REAL_CLAIM });
   return (
-    <p>
-      <a class="standalone" href={href}>See how it ends: a complete claim, made with test data</a>
-    </p>
+    <>
+      <p>
+        <a class="standalone" href={example}>See how it ends: a complete claim, made with test data</a>
+      </p>
+      <p>
+        <a class="standalone" href={real}>See a real claim, signed by npm: our own package</a>
+      </p>
+    </>
   );
 }
