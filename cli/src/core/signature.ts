@@ -20,29 +20,42 @@ export function signedMessage(name: string, version: string, integrity: string):
 }
 
 /**
- * Checks a version's registry signature and converts it to the form the contract takes.
+ * Checks a version's registry signatures, and converts one that verifies to
+ * the form the contract takes. npm can list several, even by the same key.
  *
- * @throws if no signature matches a key that was valid at publication, or if it does not verify.
+ * @param preferred - the key the contract holds, as an uncompressed SEC1
+ * point: a signature by another key is only returned when none is by this one.
+ * @throws if no signature by a key that was valid at publication verifies.
  */
 export async function proveVersion(
   published: PublishedVersion,
   keys: RegistryKey[],
+  preferred?: Bytes,
 ): Promise<Proof> {
   const label = `${published.name}@${published.version}`;
+  const proofs: Proof[] = [];
+  let failure = new Error(`No signature by a known, valid npm key on ${label}`);
   for (const { keyid, sig } of published.signatures) {
     const key = keys.find((candidate) => candidate.keyid === keyid);
     if (!key || !wasValidAt(key, published.publishedAt)) continue;
-
-    const proof: Proof = {
-      keyid,
-      publicKey: await sec1Point(key),
-      message: utf8(signedMessage(published.name, published.version, published.integrity)),
-      signature: toLowS(derToRaw(fromBase64(sig))),
-    };
-    if (!(await isValidProof(proof))) throw new Error(`Invalid registry signature for ${label}`);
-    return proof;
+    try {
+      const proof: Proof = {
+        keyid,
+        publicKey: await sec1Point(key),
+        message: utf8(signedMessage(published.name, published.version, published.integrity)),
+        signature: toLowS(derToRaw(fromBase64(sig))),
+      };
+      if (!(await isValidProof(proof))) throw new Error(`Invalid registry signature for ${label}`);
+      proofs.push(proof);
+    } catch (error) {
+      // Another signature may still prove the version.
+      failure = error as Error;
+    }
   }
-  throw new Error(`No signature by a known, valid npm key on ${label}`);
+  const wanted = preferred && toHex(preferred);
+  const proof = proofs.find(({ publicKey }) => toHex(publicKey) === wanted) ?? proofs[0];
+  if (!proof) throw failure;
+  return proof;
 }
 
 /**

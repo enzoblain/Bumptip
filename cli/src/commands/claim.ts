@@ -75,9 +75,10 @@ async function submitClaim(
 
   // `selectClaim` only returns published versions.
   const published = readVersion(found, version)!;
+  const contractKey = new Uint8Array(await escrow.npmKey());
   let proof;
   try {
-    proof = await proveVersion(published, await fetchRegistryKeys(mode.registry));
+    proof = await proveVersion(published, await fetchRegistryKeys(mode.registry), contractKey);
   } catch (error) {
     if (error instanceof UserError) throw error;
     throw new UserError(
@@ -87,7 +88,7 @@ async function submitClaim(
   }
   print(`${name}@${version}`);
   print(`  ok    Signature: ${mode.signedBy} signed this name, version and integrity`);
-  if (toHex(await escrow.npmKey()) !== toHex(proof.publicKey)) {
+  if (toHex(contractKey) !== toHex(proof.publicKey)) {
     throw new UserError(
       "The version is signed with a key the contract does not use, so it would refuse it. If npm changed its key recently, wait until the contract uses the new one, then publish a larger number.",
     );

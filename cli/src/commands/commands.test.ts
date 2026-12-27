@@ -1,13 +1,16 @@
 import assert from "node:assert/strict";
+import { generateKeyPairSync, sign } from "node:crypto";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { publish, type Answers } from "../../test-registry/registry.ts";
+import { emptyRegistry, publish, type Answers } from "../../test-registry/registry.ts";
 import { ALICE, BOB, NAME, registryWith, setUp, tarball, version } from "../../test/command-context.ts";
+import { fromHex, utf8 } from "../core/bytes.ts";
 import type { StandingClaim } from "../core/contract-values.ts";
 import { TEST_DEPLOYMENT, TOKENS } from "../core/deployments.ts";
+import { isValidProof, signedMessage } from "../core/signature.ts";
 import { UserError } from "../core/user-error.ts";
-import { REAL } from "../mode.ts";
+import { REAL, TEST } from "../mode.ts";
 import { writeClaimFolder } from "./claim-folder.ts";
 import { claim } from "./claim.ts";
 import { release } from "./release.ts";
@@ -251,4 +254,43 @@ test("release asks for no signature when nothing waits", async () => {
   context.loadSigner = () => assert.fail("asked for a signer");
   assert.equal(await release(context, NAME), true);
   assert.match(output(), /There is no XLM or USDC to send/);
+});
+
+/** The version that npm shows while it checks a new package. It stays in the list afterwards. */
+const STAGE = { name: NAME, version: "0.0.0-stage", tag: "latest", tarball };
+
+test("npm's temporary version is an ordinary one, even as `latest`", async () => {
+  const staged = publish(emptyRegistry(), STAGE);
+  const checked = setUp(staged);
+  assert.equal(await verify(checked.context, NAME), true);
+  assert.match(checked.output(), /@0\.0\.0-stage\n[^]*authentic version, not a claim/);
+  await assert.rejects(claim(setUp(staged).context, NAME), /has no published claim/);
+
+  // Once a claim is published, it is the one that counts.
+  const { context, submitted } = setUp(publish(staged, { ...STAGE, version: version(1, ALICE), tag: "stellar" }));
+  await claim(context, NAME);
+  assert.deepEqual(submitted.map((proof) => proof.version), [version(1, ALICE)]);
+});
+
+test("claim submits the signature that the contract's key made, among several", async () => {
+  const answers = registryWith(version(1, ALICE));
+  // The same version, first signed with another key of the registry, as during a change of key.
+  const other = generateKeyPairSync("ec", { namedCurve: "P-256" });
+  const [listUrl, packageUrl] = [`${TEST.registry.url}/-/npm/v1/keys`, `${TEST.registry.url}/${encodeURIComponent(NAME)}`];
+  const both = structuredClone(answers) as { [url: string]: any };
+  const key = other.publicKey.export({ format: "der", type: "spki" }).toString("base64");
+  both[listUrl].keys.unshift({ ...both[listUrl].keys[0], keyid: "SHA256:other", key });
+  const { dist } = both[packageUrl].versions[version(1, ALICE)];
+  const message = Buffer.from(signedMessage(NAME, version(1, ALICE), dist.integrity));
+  dist.signatures.unshift({ keyid: "SHA256:other", sig: sign("sha256", message, other.privateKey).toString("base64") });
+
+  const { context, submitted } = setUp(both);
+  await claim(context, NAME);
+  const [proof] = submitted;
+  const publicKey = fromHex(TEST_DEPLOYMENT.registryPublicKey);
+  const signed = utf8(signedMessage(proof!.package, proof!.version, proof!.integrity));
+  assert.ok(await isValidProof({ publicKey, message: signed, signature: proof!.signature }));
+  const checked = setUp(both);
+  assert.equal(await verify(checked.context, NAME), true);
+  assert.doesNotMatch(checked.output(), /note {2}Key/);
 });

@@ -87,7 +87,7 @@ export async function prepareClaim(
   print(`   Your own files are not touched, and \`latest\` stays on ${distTags["latest"] ?? "its version"}.`);
   print("   A published version is public, and its number can never be used again.");
   if (!mode.warning) {
-    print("   We have not tested yet whether npm accepts and signs such a version.");
+    print("   npm accepted and signed such a version of our own package, the only one tried so far.");
   }
   print(`2. Then submit it: \`${mode.command("claim", `${name}@${version}`)}\``);
 }

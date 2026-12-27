@@ -4,7 +4,7 @@ import examples from "../../../contracts/claims.json" with { type: "json" };
 import npm from "../../../contracts/npm-signature.json" with { type: "json" };
 import wycheproof from "../../../contracts/wycheproof-p256.json" with { type: "json" };
 import { fromBase64, fromHex, toHex, utf8, type Bytes } from "./bytes.ts";
-import { derToRaw, isValidProof, proveVersion, signedMessage, toLowS } from "./signature.ts";
+import { derToRaw, isSignedWith, isValidProof, proveVersion, signedMessage, toLowS } from "./signature.ts";
 
 const { published: EXPRESS, registryKey: KEY, contract: EXPECTED } = npm;
 
@@ -90,4 +90,38 @@ test("agrees with the public Wycheproof vectors on DER signatures", async () => 
     });
     assert.equal(passed, result === "valid", label);
   }
+});
+
+/** The claim that npm signed on 2026-12-27, as it lists it: two signatures by the same key. */
+const CLAIM = {
+  name: "bumptip-claim-version",
+  version: "0.0.0-stellar.1.GDDYGAQKTKCUXBC6JWHA3K3H7GA24ONDJEW4HVUCZGARO7A5LVORJTPR",
+  integrity: "sha512-RoDU6J7dHfJLw2+1Q++3fxD4iE3W2Fc6ZptD9+ZqojNawpVlOjQZkjzYatu7YAql2N2AsQaIcPaWl3CynWHZJw==",
+  tarball: "",
+  publishedAt: "2026-12-27T12:22:24.851Z",
+  signatures: [
+    "MEQCIB3SPOpfSj/u9BBArUB0/9K7XC3SlLoVy8KP4iOvE1iGAiBzzRaqgr/Eg0eoGCqqAjZmt903T8qCC4IWiTwNixGs6w==",
+    "MEQCIEia0pwGCp6b7WB4IU9TahZso1XVdIr9ftose63t05xiAiABcNk9BfAFaHRPVxFOtD2P3ZX5gFW7MM7AePk0ArJqHw==",
+  ].map((sig) => ({ keyid: KEY.keyid, sig })),
+};
+
+test("proves the claim npm signed twice, whichever of its signatures is damaged", async () => {
+  const [first, second] = CLAIM.signatures as [{ keyid: string; sig: string }, { keyid: string; sig: string }];
+  const contractKey = fromHex(EXPECTED.publicKey);
+  const other = { ...first, sig: EXPRESS.signatures[0]!.sig };
+  const malformed = { ...first, sig: "AAAA" };
+  for (const [signatures, valid] of [
+    [[first, second], first],
+    [[other, second], second],
+    [[malformed, second], second],
+    [[first, other], first],
+  ] as const) {
+    const published = { ...CLAIM, signatures: [...signatures] };
+    const { signature } = await proveVersion(published, [KEY]);
+    assert.equal(toHex(signature), toHex(toLowS(derToRaw(fromBase64(valid.sig)))));
+    assert.equal(await isSignedWith(published, contractKey), true);
+  }
+  const forged = { ...CLAIM, signatures: [other, malformed] };
+  await assert.rejects(proveVersion(forged, [KEY]));
+  assert.equal(await isSignedWith(forged, contractKey), false);
 });
