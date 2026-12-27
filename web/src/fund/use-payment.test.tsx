@@ -2,9 +2,9 @@ import "../../test/dom.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/preact";
-import type { StandingClaim } from "../../../cli/src/core/contract-values.ts";
-import type { LateOutcome, Receipt } from "../../../cli/src/core/transactions.ts";
-import { ConnectionError, UnconfirmedError, UserError } from "../../../cli/src/core/user-error.ts";
+import type { StandingClaim } from "bumptip/core/contract-values.ts";
+import type { LateOutcome, Receipt } from "bumptip/core/transactions.ts";
+import { ConnectionError, UnconfirmedError, UserError } from "bumptip/core/user-error.ts";
 import {
   button,
   CLAIM,

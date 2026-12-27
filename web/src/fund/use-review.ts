@@ -1,5 +1,5 @@
 import { useRef, useState } from "preact/hooks";
-import type { Escrow } from "../../../cli/src/core/escrow.ts";
+import type { Escrow } from "bumptip/core/escrow.ts";
 import { explain } from "../explain.ts";
 import { LatestRequest } from "../latest-request.ts";
 import { findChangedClaims, prepareReview, readClaims, type Order, type Review } from "../review.ts";

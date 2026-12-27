@@ -1,5 +1,5 @@
-import { TOKENS } from "../../../cli/src/core/deployments.ts";
-import { formatAmount } from "../../../cli/src/core/format.ts";
+import { TOKENS } from "bumptip/core/deployments.ts";
+import { formatAmount } from "bumptip/core/format.ts";
 import { LoadError, Skeleton } from "../components/loading.tsx";
 import { formatRoute } from "../route.ts";
 import type { Loaded } from "../use-load.ts";

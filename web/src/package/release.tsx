@@ -1,7 +1,7 @@
 import { Fragment } from "preact";
-import type { StandingClaim } from "../../../cli/src/core/contract-values.ts";
-import { TOKENS } from "../../../cli/src/core/deployments.ts";
-import { formatAmount } from "../../../cli/src/core/format.ts";
+import type { StandingClaim } from "bumptip/core/contract-values.ts";
+import { TOKENS } from "bumptip/core/deployments.ts";
+import { formatAmount } from "bumptip/core/format.ts";
 import { FullAddress } from "../components/links.tsx";
 import { TransactionResult } from "../components/transaction-progress.tsx";
 import { WalletPanel } from "../components/wallet-panel.tsx";

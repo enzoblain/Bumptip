@@ -1,4 +1,4 @@
-import { isPackageName } from "../../cli/src/core/package-spec.ts";
+import { isPackageName } from "bumptip/core/package-spec.ts";
 
 /** A page of the app. `testData` pages use the contract that trusts a fake key. */
 export type Route = { testData: boolean } & (

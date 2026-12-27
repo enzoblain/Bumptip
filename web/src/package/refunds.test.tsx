@@ -2,9 +2,9 @@ import { visibleText } from "../../test/dom.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { act, fireEvent, screen } from "@testing-library/preact";
-import { XLM } from "../../../cli/src/core/deployments.ts";
-import type { LateOutcome } from "../../../cli/src/core/transactions.ts";
-import { UserError } from "../../../cli/src/core/user-error.ts";
+import { XLM } from "bumptip/core/deployments.ts";
+import type { LateOutcome } from "bumptip/core/transactions.ts";
+import { UserError } from "bumptip/core/user-error.ts";
 import { AMOUNT, LOST, openPackagePage, paidAt, SOON } from "../../test/package-page.tsx";
 import {
   ALICE,

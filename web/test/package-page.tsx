@@ -1,8 +1,8 @@
 /** Opens the page of a package, and says what its tests share. */
 import { afterEach } from "node:test";
 import { cleanup } from "@testing-library/preact";
-import { XLM } from "../../cli/src/core/deployments.ts";
-import { UnconfirmedError } from "../../cli/src/core/user-error.ts";
+import { XLM } from "bumptip/core/deployments.ts";
+import { UnconfirmedError } from "bumptip/core/user-error.ts";
 import { PackagePage } from "../src/package-page.tsx";
 import type { Wallet } from "../src/wallet.ts";
 import {

@@ -1,6 +1,6 @@
-import { TOKENS } from "../../../cli/src/core/deployments.ts";
-import { formatAmount } from "../../../cli/src/core/format.ts";
-import type { History, PackageEvent } from "../../../cli/src/core/history.ts";
+import { TOKENS } from "bumptip/core/deployments.ts";
+import { formatAmount } from "bumptip/core/format.ts";
+import type { History, PackageEvent } from "bumptip/core/history.ts";
 import { shortAddress, TransactionLink } from "../components/links.tsx";
 import { LoadError, Skeleton } from "../components/loading.tsx";
 import { Time } from "../components/time.tsx";

@@ -2,9 +2,9 @@ import "../../test/dom.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { act, fireEvent, screen, waitFor } from "@testing-library/preact";
-import { XLM } from "../../../cli/src/core/deployments.ts";
-import type { LateOutcome, Receipt } from "../../../cli/src/core/transactions.ts";
-import { UnconfirmedError } from "../../../cli/src/core/user-error.ts";
+import { XLM } from "bumptip/core/deployments.ts";
+import type { LateOutcome, Receipt } from "bumptip/core/transactions.ts";
+import { UnconfirmedError } from "bumptip/core/user-error.ts";
 import { AMOUNT, LOST, openPackagePage, paidAt, RIPE_CLAIM } from "../../test/package-page.tsx";
 import {
   ALICE,

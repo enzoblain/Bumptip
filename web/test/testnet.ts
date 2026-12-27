@@ -1,6 +1,6 @@
 /** Stands in for friendbot and the Stellar server, for the code that creates an account. */
 import type { TestContext } from "node:test";
-import { NETWORK } from "../../cli/src/core/deployments.ts";
+import { NETWORK } from "bumptip/core/deployments.ts";
 import { READY } from "../../cli/test/stellar-server.ts";
 
 /**

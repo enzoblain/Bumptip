@@ -1,5 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
-import { XLM } from "../../../cli/src/core/deployments.ts";
+import { XLM } from "bumptip/core/deployments.ts";
 import { loadDraft, saveDraft, type Draft } from "../storage.ts";
 
 const DEFAULT_AMOUNT = "10";

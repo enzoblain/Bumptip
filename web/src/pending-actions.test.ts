@@ -1,7 +1,7 @@
 import "../test/dom.ts";
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { XLM } from "../../cli/src/core/deployments.ts";
+import { XLM } from "bumptip/core/deployments.ts";
 import { ALICE, BOB, SIGNED } from "../test/stubs.tsx";
 import { listPendingRefunds } from "./pending-actions.ts";
 

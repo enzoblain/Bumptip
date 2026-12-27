@@ -1,8 +1,8 @@
 import { useRef, useState } from "preact/hooks";
-import type { Escrow } from "../../cli/src/core/escrow.ts";
-import type { SignedTransaction, Signer } from "../../cli/src/core/signer.ts";
-import type { Receipt } from "../../cli/src/core/transactions.ts";
-import { UnconfirmedError } from "../../cli/src/core/user-error.ts";
+import type { Escrow } from "bumptip/core/escrow.ts";
+import type { SignedTransaction, Signer } from "bumptip/core/signer.ts";
+import type { Receipt } from "bumptip/core/transactions.ts";
+import { UnconfirmedError } from "bumptip/core/user-error.ts";
 import { explain } from "./explain.ts";
 import type { Wallet } from "./wallet.ts";
 

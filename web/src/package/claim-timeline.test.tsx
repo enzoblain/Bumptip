@@ -2,7 +2,7 @@ import { visibleText } from "../../test/dom.ts";
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import { cleanup, render, screen } from "@testing-library/preact";
-import type { History } from "../../../cli/src/core/history.ts";
+import type { History } from "bumptip/core/history.ts";
 import { HASH, LEDGER_TIME, stubEscrow, stubMode } from "../../test/stubs.tsx";
 import type { Timeline } from "../claim-status.ts";
 import type { Loaded } from "../use-load.ts";

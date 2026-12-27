@@ -1,5 +1,5 @@
-import { MAX_CLAIM_STEP } from "../../../cli/src/core/claim-rule.ts";
-import { bumptipCommand } from "../../../cli/src/core/format.ts";
+import { MAX_CLAIM_STEP } from "bumptip/core/claim-rule.ts";
+import { bumptipCommand } from "bumptip/core/format.ts";
 import { Command } from "../components/command.tsx";
 import { ExternalLink, TakeBackLink } from "../components/links.tsx";
 import type { Mode } from "../mode.ts";

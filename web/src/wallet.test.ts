@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Account, Asset, Keypair, Operation, TransactionBuilder } from "@stellar/stellar-sdk/base";
-import { NETWORK } from "../../cli/src/core/deployments.ts";
+import { NETWORK } from "bumptip/core/deployments.ts";
 import { stubTestnet } from "../test/testnet.ts";
 import { connectVarial, createThrowaway, type Varial } from "./wallet.ts";
 

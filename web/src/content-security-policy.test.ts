@@ -3,8 +3,8 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { Window } from "happy-dom";
 import { build } from "vite";
-import { friendbotUrl, NETWORK } from "../../cli/src/core/deployments.ts";
-import { NPM_REGISTRY } from "../../cli/src/core/registry.ts";
+import { friendbotUrl, NETWORK } from "bumptip/core/deployments.ts";
+import { NPM_REGISTRY } from "bumptip/core/registry.ts";
 import { ALICE } from "../test/stubs.tsx";
 
 const PAGE = "https://bumptip.test/Bumptip/index.html";

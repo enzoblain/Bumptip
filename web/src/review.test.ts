@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { StandingClaim } from "../../cli/src/core/contract-values.ts";
-import { InsufficientBalance, UserError } from "../../cli/src/core/user-error.ts";
+import type { StandingClaim } from "bumptip/core/contract-values.ts";
+import { InsufficientBalance, UserError } from "bumptip/core/user-error.ts";
 import { findChangedClaims, prepareReview, readClaims } from "./review.ts";
 import type { Wallet } from "./wallet.ts";
 

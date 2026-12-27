@@ -1,5 +1,5 @@
-import { isAccountAddress } from "../../cli/src/core/claim-version.ts";
-import { TOKENS, type Token } from "../../cli/src/core/deployments.ts";
+import { isAccountAddress } from "bumptip/core/claim-version.ts";
+import { TOKENS, type Token } from "bumptip/core/deployments.ts";
 import type { Mode } from "./mode.ts";
 import { PendingTransactions, STORAGE_PREFIX } from "./pending.ts";
 

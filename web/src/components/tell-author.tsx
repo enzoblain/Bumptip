@@ -1,4 +1,4 @@
-import type { Deployment } from "../../../cli/src/core/deployments.ts";
+import type { Deployment } from "bumptip/core/deployments.ts";
 import { writeAuthorMessage } from "../author-message.ts";
 import { CopyButton } from "./copy-button.tsx";
 import { ExternalLink } from "./links.tsx";

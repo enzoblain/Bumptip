@@ -1,4 +1,4 @@
-import { TOKENS, XLM, type Token } from "../../../cli/src/core/deployments.ts";
+import { TOKENS, XLM, type Token } from "bumptip/core/deployments.ts";
 import { FieldHelp } from "../components/field-help.tsx";
 import { isUnderNewAccountMinimum, type Split } from "../payment.ts";
 

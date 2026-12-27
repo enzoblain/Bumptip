@@ -1,5 +1,5 @@
 import type { ComponentChildren } from "preact";
-import { NETWORK, transactionUrl } from "../../../cli/src/core/deployments.ts";
+import { NETWORK, transactionUrl } from "bumptip/core/deployments.ts";
 import { COMPLETE_CLAIM } from "../recorded.ts";
 import { formatRoute } from "../route.ts";
 

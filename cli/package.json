@@ -11,6 +11,9 @@
   "bin": {
     "bumptip": "src/main.ts"
   },
+  "exports": {
+    "./core/*": "./src/core/*"
+  },
   "dependencies": {
     "@stellar/stellar-sdk": "^17.5.0"
   }

@@ -1,4 +1,4 @@
-import { isRecord } from "../../cli/src/core/json.ts";
+import { isRecord } from "bumptip/core/json.ts";
 
 /** An owner and a project, then its issues or nothing: any other page could be a file to download. */
 const PROJECT = /^(?:\/[\w.~-]+){2}(?:\/issues)?$/;

@@ -1,4 +1,4 @@
-import { isRecord } from "../../cli/src/core/json.ts";
+import { isRecord } from "bumptip/core/json.ts";
 import { STORAGE_PREFIX } from "./pending.ts";
 
 /** What the visitor typed on the pay page: kept until the tab is closed, so that a reload does not lose it. */

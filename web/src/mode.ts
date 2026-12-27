@@ -2,10 +2,10 @@ import {
   NPM_DEPLOYMENT,
   TEST_DEPLOYMENT,
   type Deployment,
-} from "../../cli/src/core/deployments.ts";
-import { Escrow } from "../../cli/src/core/escrow.ts";
-import { CLAIM_TAG } from "../../cli/src/core/claim-version.ts";
-import { fetchLatest, fetchTaggedClaim, NPM_REGISTRY } from "../../cli/src/core/registry.ts";
+} from "bumptip/core/deployments.ts";
+import { Escrow } from "bumptip/core/escrow.ts";
+import { CLAIM_TAG } from "bumptip/core/claim-version.ts";
+import { fetchLatest, fetchTaggedClaim, NPM_REGISTRY } from "bumptip/core/registry.ts";
 import { findAuthorPage } from "./author-page.ts";
 
 /** A package that anyone can install. */

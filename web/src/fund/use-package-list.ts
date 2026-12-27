@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "preact/hooks";
-import { retry } from "../../../cli/src/core/retry.ts";
+import { retry } from "bumptip/core/retry.ts";
 import { mapLimited } from "../concurrency.ts";
 import { LatestRequest } from "../latest-request.ts";
 import type { Mode } from "../mode.ts";

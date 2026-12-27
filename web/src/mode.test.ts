@@ -9,7 +9,7 @@ import { nativeToScVal } from "@stellar/stellar-sdk/base";
 import claims from "../../contracts/claims.json" with { type: "json" };
 import deployments from "../../contracts/deployments.json" with { type: "json" };
 import npm from "../../contracts/npm-signature.json" with { type: "json" };
-import { NETWORK, XLM } from "../../cli/src/core/deployments.ts";
+import { NETWORK, XLM } from "bumptip/core/deployments.ts";
 import { readCall, simulated } from "../../cli/test/stellar-server.ts";
 import { REAL, TEST } from "./mode.ts";
 

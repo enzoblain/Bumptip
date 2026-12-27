@@ -1,5 +1,5 @@
-import type { Deposit, StandingClaim } from "../../cli/src/core/contract-values.ts";
-import type { History } from "../../cli/src/core/history.ts";
+import type { Deposit, StandingClaim } from "bumptip/core/contract-values.ts";
+import type { History } from "bumptip/core/history.ts";
 
 /** What is known about a package's claim. Times are Unix seconds. */
 export interface ClaimFacts {

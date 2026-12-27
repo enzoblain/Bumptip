@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { History } from "../../cli/src/core/history.ts";
+import type { History } from "bumptip/core/history.ts";
 import { describeClaim, describeRefund, type ClaimFacts } from "./claim-status.ts";
 
 const DELAY = 100;

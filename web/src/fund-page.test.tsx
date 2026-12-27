@@ -2,8 +2,8 @@ import "../test/dom.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { act, fireEvent, screen, waitFor } from "@testing-library/preact";
-import { XLM } from "../../cli/src/core/deployments.ts";
-import { InsufficientBalance, UserError } from "../../cli/src/core/user-error.ts";
+import { XLM } from "bumptip/core/deployments.ts";
+import { InsufficientBalance, UserError } from "bumptip/core/user-error.ts";
 import {
   button,
   heading,

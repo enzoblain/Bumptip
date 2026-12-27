@@ -1,5 +1,5 @@
 import { useState } from "preact/hooks";
-import { isPackageName } from "../../cli/src/core/package-spec.ts";
+import { isPackageName } from "bumptip/core/package-spec.ts";
 import { FieldHelp } from "./components/field-help.tsx";
 import type { Mode } from "./mode.ts";
 import { formatRoute } from "./route.ts";

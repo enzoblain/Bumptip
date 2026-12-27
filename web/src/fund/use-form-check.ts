@@ -1,5 +1,5 @@
 import { useState } from "preact/hooks";
-import type { Token } from "../../../cli/src/core/deployments.ts";
+import type { Token } from "bumptip/core/deployments.ts";
 import { explain } from "../explain.ts";
 import { parseAmount, splitAmount, type Split } from "../payment.ts";
 

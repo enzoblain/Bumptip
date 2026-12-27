@@ -2,7 +2,7 @@ import { visibleText } from "../../test/dom.ts";
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import { cleanup, render } from "@testing-library/preact";
-import { XLM } from "../../../cli/src/core/deployments.ts";
+import { XLM } from "bumptip/core/deployments.ts";
 import { splitAmount } from "../payment.ts";
 import { Rounding } from "./split.tsx";
 

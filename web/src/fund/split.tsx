@@ -1,5 +1,5 @@
-import type { Token } from "../../../cli/src/core/deployments.ts";
-import { formatAmount } from "../../../cli/src/core/format.ts";
+import type { Token } from "bumptip/core/deployments.ts";
+import { formatAmount } from "bumptip/core/format.ts";
 import type { Split } from "../payment.ts";
 
 /** Says who gets the units that do not divide, if there are any. */

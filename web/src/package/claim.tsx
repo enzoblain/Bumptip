@@ -1,8 +1,8 @@
-import { describeAccepted, isStanding } from "../../../cli/src/core/claim-rule.ts";
-import { CLAIM_TAG } from "../../../cli/src/core/claim-version.ts";
-import type { StandingClaim } from "../../../cli/src/core/contract-values.ts";
-import { bumptipCommand } from "../../../cli/src/core/format.ts";
-import type { History } from "../../../cli/src/core/history.ts";
+import { describeAccepted, isStanding } from "bumptip/core/claim-rule.ts";
+import { CLAIM_TAG } from "bumptip/core/claim-version.ts";
+import type { StandingClaim } from "bumptip/core/contract-values.ts";
+import { bumptipCommand } from "bumptip/core/format.ts";
+import type { History } from "bumptip/core/history.ts";
 import { describeClaim } from "../claim-status.ts";
 import { Command } from "../components/command.tsx";
 import { FullAddress, TakeBackLink } from "../components/links.tsx";

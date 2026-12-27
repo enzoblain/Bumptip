@@ -1,5 +1,5 @@
 /** Stands in for the Varial extension, and answers its SDK the way the extension does. */
-import { NETWORK } from "../../cli/src/core/deployments.ts";
+import { NETWORK } from "bumptip/core/deployments.ts";
 
 /** What the extension answers to each request. */
 type Answers = Record<string, Record<string, unknown>>;

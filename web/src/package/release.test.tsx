@@ -2,8 +2,8 @@ import "../../test/dom.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { fireEvent, screen, within } from "@testing-library/preact";
-import { XLM } from "../../../cli/src/core/deployments.ts";
-import { UserError } from "../../../cli/src/core/user-error.ts";
+import { XLM } from "bumptip/core/deployments.ts";
+import { UserError } from "bumptip/core/user-error.ts";
 import { AMOUNT, LOST, openPackagePage, RIPE_CLAIM, SOON } from "../../test/package-page.tsx";
 import {
   ALICE,

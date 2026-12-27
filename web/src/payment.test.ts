@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { MAX_PAYMENTS } from "../../cli/src/core/escrow.ts";
+import { MAX_PAYMENTS } from "bumptip/core/escrow.ts";
 import { parseAmount, selectPackages, splitAmount, type Availability } from "./payment.ts";
 
 const XLM = { symbol: "XLM", contractId: "", decimals: 7 };
