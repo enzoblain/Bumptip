@@ -37,8 +37,8 @@ function secretKeySigner(secret: string): Signer {
 
 /** Leaves the key to the stellar CLI, which may hold it in the system's secure store. */
 async function identitySigner(identity: string): Promise<Signer> {
-  // The name goes on a command line, which other programs can read.
-  if (!/^[A-Za-z0-9][\w-]{0,49}$/.test(identity) || StrKey.isValidEd25519SecretSeed(identity)) {
+  // The name goes on a command line, which other programs can read: a secret key, of 56 characters, is too long.
+  if (!/^[A-Za-z0-9][\w-]{0,49}$/.test(identity)) {
     throw new UserError(
       "STELLAR_IDENTITY is not the name of a stellar CLI identity. List them with `stellar keys ls`.",
     );
