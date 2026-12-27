@@ -66,7 +66,10 @@ export async function findActivity(testnet: Testnet, contractId: string): Promis
   });
 }
 
-/** Lists the entries an escrow stores about packages: see `DataKey` in soroban/src/storage.rs. */
+/**
+ * Lists the entries an escrow stores about packages, see `DataKey` in
+ * soroban/src/storage.rs, and its balance of each token.
+ */
 export async function packageEntries(
   label: string,
   contractId: string,
@@ -75,15 +78,19 @@ export async function packageEntries(
   const entries = new Map<string, Entry>();
   const add = (what: string, key: xdr.LedgerKey, kind: Entry["kind"] = "package") =>
     entries.set(key.toXDR("base64"), { kind, label: `${label}: ${what}`, key });
+  // The token contracts keep the escrow's balance for a shorter time than the
+  // escrow keeps its own entries, so it is listed even when no event names it.
+  const symbols = new Map(TOKENS.map((token) => [token.contractId, token.symbol]));
+  for (const token of new Set([...symbols.keys(), ...activity.flatMap((paid) => paid.token ?? [])])) {
+    const balance = dataKey(token, "Balance", new Address(contractId).toScVal());
+    add(`${symbols.get(token) ?? token} balance`, balance, "contract");
+  }
   for (const { name, token, payer } of activity) {
     const id = nativeToScVal(new Uint8Array(await crypto.subtle.digest("SHA-256", utf8(name))));
     add(`claim of ${name}`, dataKey(contractId, "Claim", id));
     if (!token) continue;
     const asset = new Address(token).toScVal();
     add(`money of ${name}`, dataKey(contractId, "Pot", id, asset));
-    // The token contract keeps the escrow's balance for a shorter time than the escrow keeps its own entries.
-    const symbol = TOKENS.find(({ contractId: known }) => known === token)?.symbol ?? token;
-    add(`${symbol} balance`, dataKey(token, "Balance", new Address(contractId).toScVal()), "contract");
     if (payer) {
       add(`deposit for ${name}`, dataKey(contractId, "Deposit", id, asset, new Address(payer).toScVal()));
     }

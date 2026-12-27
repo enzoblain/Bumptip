@@ -29,12 +29,29 @@ interface Flaws {
   acceptsAltered?: boolean;
   /** Refused claims fail for lack of resources, not because the contract stops them. */
   lacksResources?: boolean;
+  /** The network records another reason than the one the simulation gave. */
+  otherReason?: boolean;
+  /** npm serves another file than the one it signed. */
+  alteredTarball?: boolean;
+  /** The release also takes the money of the other package. */
+  drainsOther?: boolean;
   /** The release sends less than what was paid. */
   sendsLess?: boolean;
 }
 
+/** A log that says the contract stopped with this error of its own. */
+function logOf(code: number): string {
+  const error = xdr.ScVal.scvError(xdr.ScError.sceContract(code));
+  const body = xdr.ContractEventBody.v0(
+    new xdr.ContractEventV0({ topics: [nativeToScVal("error", { type: "symbol" }), error], data: xdr.ScVal.scvVoid() }),
+  );
+  const type = xdr.ContractEventType.diagnostic;
+  const event = new xdr.ContractEvent({ ext: xdr.ExtensionPoint.v0(), contractId: null, type, body });
+  return new xdr.DiagnosticEvent({ inSuccessfulContractCall: false, event }).toXDR("base64");
+}
+
 /** The result of a transaction that failed, stopped by the contract or not. */
-function failed(transaction: string, trapped: boolean) {
+function failed(transaction: string, trapped: boolean, log: string[]) {
   const { InvokeHostFunctionResult: Reason, OperationResult, OperationResultTr, TransactionResultResult } = xdr;
   const reason = trapped
     ? Reason.invokeHostFunctionTrapped()
@@ -45,7 +62,7 @@ function failed(transaction: string, trapped: boolean) {
     result: TransactionResultResult.txFailed([operation]),
     ext: xdr.TransactionResultExt.v0(),
   });
-  return { ...ended(transaction, null), resultXdr: result.toXDR("base64") };
+  return { ...ended(transaction, null), resultXdr: result.toXDR("base64"), diagnosticEventsXdr: log };
 }
 
 /** Runs the demo on a stand-in for testnet and its contracts, which has these flaws. */
@@ -89,7 +106,8 @@ async function run(t: TestContext, flaws: Flaws = {}) {
     }
     if (method === "release" && isSent) {
       received = flaws.sendsLess ? 1n : waiting.get(name)!;
-      waiting.delete(name);
+      if (flaws.drainsOther) waiting.clear();
+      else waiting.delete(name);
     }
     return method === "release" ? i128(PAID) : xdr.ScVal.scvVoid();
   };
@@ -104,12 +122,13 @@ async function run(t: TestContext, flaws: Flaws = {}) {
     sendTransaction: ({ transaction }: { transaction: string }) => {
       const hash = toHex(TransactionBuilder.fromXDR(transaction, NETWORK.passphrase).hash());
       const result = call(transaction, true);
-      results.set(hash, typeof result === "string" ? failed(transaction, !flaws.lacksResources) : ended(transaction, result));
+      const log = flaws.otherReason ? [logOf(8808)] : [];
+      results.set(hash, typeof result === "string" ? failed(transaction, !flaws.lacksResources, log) : ended(transaction, result));
       return { status: "PENDING", hash };
     },
     getTransaction: ({ hash }: { hash: string }) => results.get(hash) ?? NOT_FOUND,
   });
-  const ending = await runAgainst(url, "demo/run.ts");
+  const ending = await runAgainst(url, "demo/run.ts", [], flaws.alteredTarball ? { ALTERED_TARBALL: "1" } : {});
   return { ...ending, called, methods: sent.map((transaction) => readCall(transaction).method), hashes: [...results.keys()] };
 }
 
@@ -160,4 +179,20 @@ test("does not take another failure for a refusal of the contract", async (t) =>
 
 test("stops when the author did not receive everything", async (t) => {
   assertStopped(await run(t, { sendsLess: true }), /not observed: the author received everything/);
+});
+
+test("stops before it sends anything when npm serves another file than the one it signed", async (t) => {
+  const ending = await run(t, { alteredTarball: true });
+  assertStopped(ending, /not observed: npm serves the file it signed/);
+  assert.deepEqual(ending.methods, []);
+});
+
+test("stops when the network recorded another reason than the expected one", async (t) => {
+  const ending = await run(t, { otherReason: true });
+  assertStopped(ending, /not observed: Refusal 1: address replaced: recorded with Error\(Crypto, InvalidInput\)/);
+  assert.deepEqual(ending.methods, ["verify_npm_signature", "fund", "claim"]);
+});
+
+test("stops when the other package lost its money", async (t) => {
+  assertStopped(await run(t, { drainsOther: true }), /not observed: the other package kept its money/);
 });

@@ -4,6 +4,8 @@ name: ci
 
 on:
   pull_request:
+    # `edited`: the title becomes the squash commit, so a new one is checked too.
+    types: [opened, synchronize, reopened, edited]
   push:
     branches: [main]
   workflow_dispatch:
@@ -165,6 +167,8 @@ jobs:
               - 'contracts/**'
               # Its tests check that every contract error has a message.
               - 'soroban/src/contract_interface.rs'
+              # And that both sides have the same limits.
+              - 'soroban/src/limits.rs'
               - 'package.json'
               - 'package-lock.json'
               - 'tsconfig.json'

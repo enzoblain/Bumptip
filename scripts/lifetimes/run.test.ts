@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
 import { Address, Contract, nativeToScVal, TransactionBuilder, xdr } from "@stellar/stellar-sdk/base";
 import { toHex } from "../../cli/src/core/bytes.ts";
-import { NETWORK, NPM_DEPLOYMENT, SIGNATURE_CHECK, TEST_DEPLOYMENT, XLM } from "../../cli/src/core/deployments.ts";
+import { NETWORK, NPM_DEPLOYMENT, SIGNATURE_CHECK, TEST_DEPLOYMENT, TOKENS, XLM } from "../../cli/src/core/deployments.ts";
 import {
   ACCOUNT,
   ACCOUNT_ENTRY,
@@ -22,6 +22,15 @@ import { runAgainst } from "../test/run-script.ts";
 const MAXIMUM = 3_110_400;
 const base64 = (contractId: string) => new Contract(contractId).getFootprint().toXDR("base64");
 const SHORT = base64(SIGNATURE_CHECK.contractId);
+/** What a token contract keeps about the test escrow. */
+const balanceKey = (token: string) =>
+  xdr.LedgerKey.contractData(
+    new xdr.LedgerKeyContractData({
+      contract: new Address(token).toScAddress(),
+      key: xdr.ScVal.scvVec([nativeToScVal("Balance", { type: "symbol" }), new Address(TEST_DEPLOYMENT.contractId).toScVal()]),
+      durability: xdr.ContractDataDurability.persistent,
+    }),
+  ).toXDR("base64");
 
 /** The instance of a contract, which names its code. */
 function instanceOf(contractId: string): string {
@@ -59,8 +68,15 @@ function payments(count: number) {
  *
  * @param passes - whether the network accepts the extension.
  * @param packages - how many were paid. With any, every entry needs an extension.
+ * @param short - the entries that need one without any package.
+ * @param absent - an entry that does not exist.
+ * @param spread - how many ledgers less each entry has than the one listed before it.
  */
-async function run(t: TestContext, args: string[], { left = 1000, passes = true, packages = 0 } = {}) {
+async function run(
+  t: TestContext,
+  args: string[],
+  { left = 1000, passes = true, packages = 0, short = [SHORT], absent = "", spread = 0 } = {},
+) {
   const instances = new Map(
     [NPM_DEPLOYMENT, TEST_DEPLOYMENT, SIGNATURE_CHECK].map(({ contractId }) => [base64(contractId), instanceOf(contractId)]),
   );
@@ -90,13 +106,13 @@ async function run(t: TestContext, args: string[], { left = 1000, passes = true,
       eventPage(100, filters[0]!.contractIds[0] === TEST_DEPLOYMENT.contractId ? payments(packages) : []),
     getLedgerEntries: ({ keys }: { keys: string[] }) => {
       read.push(keys.length);
-      const entries = keys.map((key) => {
+      const entries = keys.filter((key) => key !== absent).map((key, index, { length }) => {
         const { type } = xdr.LedgerKey.fromXDR(key, "base64");
         return {
           ...ACCOUNT_ENTRY,
           key,
           xdr: instances.get(key) ?? (type === "configSetting" ? archival : ACCOUNT_ENTRY.xdr),
-          liveUntilLedgerSeq: 1 + (key === SHORT || packages > 0 ? left : MAXIMUM - 1),
+          liveUntilLedgerSeq: 1 + (short.includes(key) || packages > 0 ? left + (length - 1 - index) * spread : MAXIMUM - 1),
         };
       });
       return { latestLedger: 1, entries };
@@ -146,6 +162,21 @@ test("extends only what needs it", async (t) => {
   assert.equal(full.code, 0, full.output);
   assert.match(full.output, /nothing to extend/);
   assert.deepEqual(full.sent, []);
+});
+
+test("extends the balance of an escrow after a week without events, and does without one that does not exist", async (t) => {
+  const [xlm, usdc] = TOKENS.map(({ contractId }) => balanceKey(contractId));
+  const { code, output, extended } = await run(t, ["--extend"], { short: [xlm!], absent: usdc! });
+  assert.equal(code, 0, output);
+  assert.deepEqual(extended, [[xlm]]);
+  assert.match(output, /^test escrow: XLM balance /m);
+  assert.doesNotMatch(output, /^test escrow: USDC balance /m);
+});
+
+test("gives the date of the first package entry to expire, whatever the order of the answer", async (t) => {
+  const { code, output } = await run(t, [], { packages: 2, spread: 17_280 });
+  assert.equal(code, 0, output);
+  assert.match(output, /^6 package entries .*, in 0 days, for the first to expire$/m);
 });
 
 test("splits many entries, within what a request and a transaction can hold", async (t) => {

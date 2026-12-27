@@ -18,9 +18,10 @@ test("lists each entry of a package once", async () => {
   const entries = await packageEntries("test", TEST_DEPLOYMENT.contractId, activity);
   assert.deepEqual(
     entries.map(({ label }) => label),
-    ["claim of express", "money of express", "XLM balance", "deposit for express", "claim of react"].map(
-      (what) => `test: ${what}`,
-    ),
+    [
+      ...TOKENS.map(({ symbol }) => `${symbol} balance`),
+      ...["claim of express", "money of express", "deposit for express", "claim of react"],
+    ].map((what) => `test: ${what}`),
   );
 });
 

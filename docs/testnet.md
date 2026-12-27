@@ -59,7 +59,7 @@ The [extension](https://stellar.expert/explorer/testnet/tx/64b9096e10f7f2fb33cd2
 STELLAR_IDENTITY=<identity> npm run lifetimes -- --extend
 ```
 
-It finds packages through the events of the last 7 days. Older ones are not listed, but the escrow extended them to the maximum when they last changed. The stellar CLI can also extend one contract, instance then code:
+It always looks at the escrows' balances of XLM and USDC, and finds packages through the events of the last 7 days. Older ones are not listed, but the escrow extended them to the maximum when they last changed. The stellar CLI can also extend one contract, instance then code:
 
 ```bash
 stellar contract extend --network testnet --source <identity> --ledgers-to-extend 3110399 --id <contract>

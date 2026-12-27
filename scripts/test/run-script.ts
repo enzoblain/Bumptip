@@ -11,13 +11,16 @@ export interface Ending {
 /**
  * Runs a script as `npm run` does, against a fake Stellar server. No other
  * variable of this computer reaches it, such as the identity of its user.
+ *
+ * @param variables - more variables, for fake-internet.ts.
  */
-export function runAgainst(url: string, script: string, args: string[] = []): Promise<Ending> {
+export function runAgainst(url: string, script: string, args: string[] = [], variables: Record<string, string> = {}): Promise<Ending> {
   const fakes = join(import.meta.dirname, "fake-internet.ts");
   const env = {
     PATH: process.env["PATH"],
     STELLAR_RPC_URL: url,
     STELLAR_SECRET_KEY: Keypair.random().secret(),
+    ...variables,
   };
   return new Promise((resolve) => {
     execFile(
