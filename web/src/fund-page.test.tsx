@@ -94,6 +94,22 @@ test("a package that npm does not have, or that is left out, gets nothing", asyn
   assert.deepEqual(sent[0]!.payments, [{ package: "a", amount: 10_0000000n }]);
 });
 
+test("leaving out every package asks to keep one, and does not say that none can be paid", async () => {
+  const page = openFundPage();
+  await listPackages(JSON.stringify({ dependencies: { a: "1" } }));
+  fireEvent.click(screen.getByRole("checkbox", { name: "a" }));
+  await screen.findByText("Keep at least one package");
+  assert.ok(!screen.queryByText("No package here can be paid"));
+  fireEvent.click(screen.getByRole("checkbox", { name: "a" }));
+  await waitFor(() => assert.ok(!screen.queryByText("Keep at least one package")));
+  page.unmount();
+
+  openFundPage({}, { isPublic: async () => false });
+  await listPackages(JSON.stringify({ dependencies: { a: "1" } }));
+  await screen.findByText("No package here can be paid");
+  assert.ok(!screen.queryByText("Keep at least one package"));
+});
+
 test("the form says what stops a review", async () => {
   const { connect } = openFundPage({ tokenBalance: async () => 1n }, { wallet: null });
   type("Your package.json", "{");

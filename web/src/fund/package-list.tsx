@@ -53,7 +53,12 @@ export function PackagesToPay({
           ? `${progress.checked} of ${progress.total} checked`
           : skipped.length > 0 && `${skipped.length} skipped, with the reason below`}
       </p>
-      {!checking && paid.length === 0 && (
+      {!checking && paid.length === 0 && leftOut.size > 0 && (
+        <Notice tone="info" title="Keep at least one package">
+          <p>Tick a package below to pay it.</p>
+        </Notice>
+      )}
+      {!checking && paid.length === 0 && leftOut.size === 0 && (
         <Notice tone="info" title="No package here can be paid">
           <p>Only public npm packages can. See why each one is skipped, or use another file.</p>
         </Notice>
