@@ -40,7 +40,7 @@ function instanceOf(contractId: string): string {
   ).toXDR("base64");
 }
 
-/** The payments of many packages, each with entries of its own. */
+/** The payments of many packages, each with entries of its own. The first one is named like an entry of a contract. */
 function payments(count: number) {
   const data = contractMap({
     amount: nativeToScVal(1n, { type: "i128" }),
@@ -48,7 +48,7 @@ function payments(count: number) {
   });
   const payer = nativeToScVal(ACCOUNT, { type: "address" });
   return Array.from({ length: count }, (_, index) => {
-    const topics = [nativeToScVal("funded", { type: "symbol" }), nativeToScVal(`package-${index}`), payer];
+    const topics = [nativeToScVal("funded", { type: "symbol" }), nativeToScVal(index === 0 ? "qrcode" : `package-${index}`), payer];
     return listedEvent(String(index), TEST_DEPLOYMENT.contractId, topics, data);
   });
 }
@@ -124,6 +124,15 @@ test("shows the dates and sends nothing without --extend", async (t) => {
   assert.match(output, /npm escrow: instance +\d{4}-\d\d-\d\d, in 179 days/);
   assert.deepEqual(sent, []);
   assert.ok(!asked.includes("simulateTransaction"));
+});
+
+test("counts the entries of packages apart, whatever their names", async (t) => {
+  const { code, output } = await run(t, [], { packages: 2 });
+  assert.equal(code, 0, output);
+  // A claim, a pot and a deposit each.
+  assert.match(output, /^6 package entries /m);
+  assert.match(output, /^test escrow: XLM balance /m);
+  assert.doesNotMatch(output, /qrcode/);
 });
 
 test("extends only what needs it", async (t) => {
