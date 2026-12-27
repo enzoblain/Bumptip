@@ -103,7 +103,7 @@ function readAlias(key: string, target: string): string | Skipped {
   // Not `parsePackageSpec` alone: a range such as `b@>=1 <2` is no version.
   const separator = target.indexOf("@", 1);
   const name = separator === -1 ? target : target.slice(0, separator);
-  if (separator === -1 && (/^[v=]?\d+(?:\.|$)/.test(name) || !parsePackageSpec(name))) return key;
+  if (separator === -1 && (/^(?:[v=~]*\d+(?:\.|$)|\*$)/.test(name) || !parsePackageSpec(name))) return key;
   return isPackageName(name) ? name : { name: key, reason: "invalid-name" };
 }
 
