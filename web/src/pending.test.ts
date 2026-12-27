@@ -94,7 +94,7 @@ test("lets one tab pay at a time", async () => {
   const paying = first!.exclusively(() => new Promise<void>((resolve) => (finish = resolve)));
   let ran = false;
   const pay = async () => void (ran = true);
-  await assert.rejects(second!.exclusively(pay), /Another tab/);
+  await assert.rejects(second!.exclusively(pay), /already waiting for a signature in this browser/);
   assert.equal(ran, false);
   finish();
   await paying;

@@ -59,7 +59,7 @@ export class PendingTransactions {
         asked = true;
         if (!lock) {
           throw new UserError(
-            "Another tab of this browser is paying. Nothing was sent from here: finish or close that tab, then try again.",
+            "A payment is already waiting for a signature in this browser. Nothing was sent from here: finish or decline that one, then try again.",
           );
         }
         await pay();

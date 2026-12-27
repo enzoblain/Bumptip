@@ -275,7 +275,7 @@ test("\"Pay\" sends nothing while another tab is paying", async () => {
   await openReview();
   const paying = navigator.locks.request("bumptip:pending", { ifAvailable: true }, () => other.promise);
   fireEvent.click(button("Pay 10 XLM"));
-  assert.match((await screen.findByRole("alert")).textContent!, /Another tab of this browser is paying/);
+  assert.match((await screen.findByRole("alert")).textContent!, /already waiting for a signature in this browser/);
   assert.deepEqual(sent, []);
   other.resolve();
   await paying;
@@ -290,7 +290,7 @@ test("the payment that another tab just sent is shown, rather than a refusal", a
   localStorage.setItem(PENDING_KEY, JSON.stringify(PENDING));
   fireEvent.click(button("Pay 10 XLM"));
   await heading("Your last payment");
-  assert.ok(!screen.queryByText(/Another tab of this browser is paying/));
+  assert.ok(!screen.queryByText(/already waiting for a signature in this browser/));
   assert.deepEqual(sent, []);
   other.resolve();
   await paying;
