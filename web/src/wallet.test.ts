@@ -24,9 +24,19 @@ function stub(changes: Partial<Varial> = {}): Varial {
 }
 
 test("signs with Varial on testnet", async () => {
-  const wallet = await connectVarial(stub());
+  const asked: unknown[] = [];
+  const wallet = await connectVarial(
+    stub({
+      signTransaction: async (xdr, options) => {
+        asked.push(options);
+        return { signedTxXdr: `signed ${xdr}`, signerAddress: ADDRESS };
+      },
+    }),
+  );
   assert.equal(wallet.address, ADDRESS);
   assert.equal(await wallet.sign("xdr"), "signed xdr");
+  // Without the address, Varial signs with whichever account is selected in it by then.
+  assert.deepEqual(asked, [{ networkPassphrase: NETWORK.passphrase, address: ADDRESS }]);
 });
 
 test("explains a missing or locked extension", async () => {

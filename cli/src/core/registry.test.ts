@@ -210,6 +210,20 @@ test("reads the latest version as it was published, and tells a missing package 
   await assert.rejects(fetchLatest(answer([]), name), UserError);
 });
 
+test("never takes an answer from the browser's cache without asking the registry", async () => {
+  const modes: unknown[] = [];
+  const asked: Registry = {
+    url: URL_BASE,
+    fetch: async (_url, init) => {
+      modes.push(init?.cache);
+      return Response.json(document());
+    },
+  };
+  await fetchPackage(asked, name);
+  await fetchLatest(asked, name);
+  assert.deepEqual(modes, ["no-cache", "no-cache"]);
+});
+
 test("gives the registry 2 minutes for each answer", async (t) => {
   const limits = t.mock.method(AbortSignal, "timeout").mock;
   await fetchLatest(registry(() => Response.json({})), name);

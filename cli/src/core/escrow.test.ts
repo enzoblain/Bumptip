@@ -15,6 +15,7 @@ import {
   READY,
   simulated,
   startStellarServer,
+  TIMED_OUT,
   type Answers,
 } from "../../test/stellar-server.ts";
 import { NETWORK, TEST_DEPLOYMENT, TOKENS } from "./deployments.ts";
@@ -104,6 +105,11 @@ test("sends the same transaction again only when the server turned it away", asy
   await assert.rejects(fund(lost.escrow, () => {}), UnconfirmedError);
   assert.equal(lost.sent.length, 3);
   assert.equal(new Set(lost.sent).size, 1);
+
+  // A gateway that gave up says nothing of the server behind it.
+  const timedOut = await serve(t, { ...READY, sendTransaction: TIMED_OUT }, [], [0, 0]);
+  await assert.rejects(fund(timedOut.escrow, () => {}), UnconfirmedError);
+  assert.equal(timedOut.sent.length, 1);
 
   // Never a ConnectionError, on which callers start over with another transaction.
   for (const [status, attempts] of [["TRY_AGAIN_LATER", 3], ["ERROR", 1]] as const) {

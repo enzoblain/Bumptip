@@ -12,7 +12,7 @@ import { Server } from "@stellar/stellar-sdk/rpc";
 import { toHex } from "../../cli/src/core/bytes.ts";
 import { NETWORK } from "../../cli/src/core/deployments.ts";
 import { keypairSigner } from "../../cli/src/core/signer.ts";
-import { ACCOUNT, NOW, READY, startStellarServer, TURNED_AWAY } from "../../cli/test/stellar-server.ts";
+import { ACCOUNT, NOW, READY, startStellarServer, TIMED_OUT, TURNED_AWAY } from "../../cli/test/stellar-server.ts";
 import { ConnectionError } from "../../cli/src/core/user-error.ts";
 import { readReason, Testnet } from "./client.ts";
 
@@ -31,7 +31,7 @@ function givePoll(t: TestContext, poll: Server["pollTransaction"]) {
 }
 
 /** Starts a server that gives these statuses in turn, null being a lost connection, and lists what it was sent. */
-async function serve(t: TestContext, statuses: (string | typeof TURNED_AWAY | null)[]) {
+async function serve(t: TestContext, statuses: (string | symbol | null)[]) {
   const left = [...statuses];
   const { sent, url } = await startStellarServer(t, {
     sendTransaction: () => {
@@ -76,6 +76,8 @@ test("asks for the result whatever follows a lost answer", async (t) => {
     [null, "ERROR"],
     [null, "TRY_AGAIN_LATER", "TRY_AGAIN_LATER"],
     [null, null, null],
+    [TIMED_OUT, "ERROR"],
+    [TIMED_OUT, TIMED_OUT, TIMED_OUT],
   ]) {
     const { testnet } = await serve(t, statuses);
     assert.equal((await testnet.submit(signer, transaction)).passed, true);

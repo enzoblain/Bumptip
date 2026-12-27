@@ -20,6 +20,8 @@ export const NOW = 1_800_000_000;
 
 /** Given as a result, refuses the request with a 429: the server did not look at it. */
 export const TURNED_AWAY = Symbol("429");
+/** Given as a result, answers with a 504: a server behind may have taken the request. */
+export const TIMED_OUT = Symbol("504");
 
 /** Results by method: a value, or a function of the request. Undefined drops the connection. */
 export type Answers = Record<string, unknown>;
@@ -51,7 +53,7 @@ export async function startStellarServer(t: TestContext, answers: Answers, busy:
     }
     const result: unknown = typeof given === "function" ? given(params) : given;
     if (result === undefined) response.destroy();
-    else if (result === TURNED_AWAY) response.writeHead(429).end("Too Many Requests");
+    else if (typeof result === "symbol") response.writeHead(Number(result.description)).end("Not JSON");
     else response.end(JSON.stringify({ jsonrpc: "2.0", id, result }));
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
