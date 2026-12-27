@@ -1,11 +1,14 @@
 import { execFileSync } from "node:child_process";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 
-/** Packs a folder as `npm publish` would, without publishing it. */
+/**
+ * Packs a folder as `npm publish` would, without publishing it. Its path is
+ * made absolute: npm downloads what `folder` or `some/folder` names, without `./`.
+ */
 export function npmPack(source: string, destination: string): { file: string; integrity: string } {
   const output = execFileSync(
     "npm",
-    ["pack", source, "--json", "--pack-destination", destination],
+    ["pack", resolve(source), "--json", "--pack-destination", destination],
     { encoding: "utf8" },
   );
   // A list or a map of packages, depending on the version of npm.
