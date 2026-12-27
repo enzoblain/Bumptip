@@ -1,13 +1,13 @@
 import { transactionUrl } from "../core/deployments.ts";
 import { formatAmount } from "../core/format.ts";
-import { UsageError, UserError } from "../core/user-error.ts";
+import { UnconfirmedError, UsageError, UserError } from "../core/user-error.ts";
 import { readSpec, type Context } from "./context.ts";
 import { printStanding, readBalances } from "./standing-claim.ts";
 
 /**
  * Sends the money that waits for a package to its claimed address, once the delay is over.
  *
- * @returns whether nothing is left to send: false during the delay, or when a token could not be sent.
+ * @returns whether nothing is left to send: false during the delay, when a token could not be sent, or when it is not known whether it was.
  */
 export async function release(context: Context, argument: string): Promise<boolean> {
   const { mode, escrow, print } = context;
@@ -33,6 +33,11 @@ export async function release(context: Context, argument: string): Promise<boole
       print(`  ${transactionUrl(hash)}`);
     } catch (error) {
       if (!(error instanceof UserError)) throw error;
+      if (error instanceof UnconfirmedError) {
+        // It may have passed: only its own message says so, and nothing else is sent before someone looks.
+        print(error.message);
+        return false;
+      }
       complete = false;
       print(`Could not send the ${token.symbol}: ${error.message}`);
     }
