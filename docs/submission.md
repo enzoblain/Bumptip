@@ -36,6 +36,8 @@ Paying works from the live app, with real package names and testnet money. The c
 
 The new part is the proof: a Soroban contract verifies the npm registry's own signature to decide who collects. The author needs no Bumptip account and adds no file to a repository. On 2026-12-26 we searched for another project that verifies an npm registry signature in a smart contract and found none; a search is not proof. Holding money for someone who has not signed up is not new, and the README compares Bumptip with six projects: https://github.com/enzoblain/Bumptip/blob/main/README.md#similar-projects
 
+Rewards for publishing attract spam: Amazon linked over 150,000 npm packages to tea's in November 2025 (https://aws.amazon.com/blogs/security/amazon-inspector-detects-over-150000-malicious-packages-linked-to-token-farming-campaign). Bumptip pays nothing for publishing or claiming; a payer chooses each name. Look-alike names remain a risk, listed in the README's limits.
+
 Contract code: https://github.com/enzoblain/Bumptip/blob/main/soroban/src/npm.rs
 
 ## Market fit

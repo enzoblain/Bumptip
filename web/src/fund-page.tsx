@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "preact/hooks";
-import { TOKENS, XLM } from "../../cli/src/core/deployments.ts";
+import { TOKENS, XLM } from "bumptip/core/deployments.ts";
 import { FileChooser } from "./fund/file-chooser.tsx";
 import { HowItWorks } from "./fund/how-it-works.tsx";
 import { PaymentFields } from "./fund/payment-fields.tsx";

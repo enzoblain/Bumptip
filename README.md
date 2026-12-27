@@ -115,20 +115,21 @@ Both escrows run the code of this repository: [how to check it](docs/testnet.md#
 ## Limits
 
 - **Bumptip does not notify authors.** The app writes a message for the author of an unclaimed package; a person still has to find them and send it.
-- **The proof is the right to publish, not authorship.** Any maintainer of the package can claim, and so can a stolen account or token: in 2025 the Shai-Hulud worm [compromised over 500 npm packages](https://www.cisa.gov/news-events/alerts/2025/09/23/widespread-supply-chain-compromise-impacting-npm-ecosystem). Nothing is split between maintainers: one address takes all, unless a claim with a larger number replaces it before the money leaves.
+- **The proof is the right to publish, not authorship.** Any maintainer can claim, and so can a stolen account or token: in 2025 the Shai-Hulud worm [compromised over 500 npm packages](https://www.cisa.gov/news-events/alerts/2025/09/23/widespread-supply-chain-compromise-impacting-npm-ecosystem). Nothing is split between maintainers: one address takes all, unless a claim with a larger number replaces it before the money leaves.
 - **A stolen claim lasts until the owner replaces it.** Payers can leave during the delay, only for claims that arrive after their payment. Once only the owner can publish, they [take the claim back for good](docs/contract.md#take-a-claim-back), but it can take one publication for each version the thief kept, each within the delay, and some versions can be hidden. Money already sent is lost, and so is what is paid while the thief's claim has its delay over. The app shows a standing claim before asking for money.
-- **A package name can change hands.** The contract knows only the name. npm lets the owners of some packages [remove them](https://docs.npmjs.com/policies/unpublish), and gives names ["on a first-come, first-served basis"](https://docs.npmjs.com/policies/disputes). Someone else who gets the name could claim what waits.
+- **Look-alike names are paid like any other.** tea's rewards [drew over 150,000 spam packages](https://aws.amazon.com/blogs/security/amazon-inspector-detects-over-150000-malicious-packages-linked-to-token-farming-campaign) to npm (Amazon, 2025-11-13). Here publishing or claiming earns nothing by itself: money only goes to a name that a payer chose. But whoever publishes a misspelled name, or gets a useless package into a `package.json`, can collect what is paid to it, and the app gives no warning.
+- **A package name can change hands.** npm lets some owners [remove their packages](https://docs.npmjs.com/policies/unpublish), and gives names ["on a first-come, first-served basis"](https://docs.npmjs.com/policies/disputes): whoever gets the name could claim what waits.
 - **Only the packages listed in the `package.json` are paid**, not their own dependencies, and 35 at most in one payment, a network limit.
 - **The testnet delay of 1 day is short.** A mainnet deployment should use 7 days or more.
 - **npm controls the registry.** It [may remove content](https://docs.npmjs.com/policies/open-source-terms), and could refuse or stop signing such versions.
-- **Whoever sets npm's key is trusted.** The contract's admin can announce a new key. After two public delays, they could collect what waits with false claims. They have no other way to move money, and none to change the code.
+- **Whoever sets npm's key is trusted.** The contract's admin can announce a new key. After two public delays, they could collect what waits with false claims. They cannot move money otherwise, nor change the code.
 - **A token's issuer can freeze or claw back** what the contract holds in that token.
 - **An address that cannot receive a token** (no USDC trustline, for example) blocks its release until fixed.
-- **An XLM share under 1 XLM may have to wait.** The network opens an account only with two base reserves, 1 XLM in all. An author whose address has no account must create one, or wait until 1 XLM is there for the package.
-- **Collecting is done from the command line**: publish with npm, then submit with `bumptip`. The web page only shows the commands.
+- **An XLM share under 1 XLM may have to wait.** The network opens an account only with two base reserves, 1 XLM in all. An author without an account must create one, or wait until 1 XLM is there.
+- **Collecting is done from the command line**: the web page only shows the commands.
 - **Without HTTPS or site data, the app cannot always stop a payment from being sent twice** ([details](docs/limits.md#two-browser-tabs)).
 - **Two small pieces of cryptography are written by hand**, reviewed by no cryptographer, and **two known advisories remain in the Rust test dependencies**, outside the deployed contract ([details](docs/limits.md#cryptography-written-by-hand)).
-- **Past activity is short-lived**: Stellar servers keep events for a few days. Current balances and claims are read from the contract.
+- **Past activity is short-lived**: Stellar servers keep events for a few days.
 
 [docs/contract.md](docs/contract.md#who-is-trusted) says who is trusted with what.
 
@@ -139,7 +140,7 @@ Holding money for someone who has not signed up is not new. The npm signature as
 | Project | What it already does | What Bumptip does differently |
 |---|---|---|
 | [dotkeys](https://github.com/a252937166/dotkeys#readme), same hackathon | Holds money on Stellar for a GitHub account that publishes a plain ed25519 SSH key; the recipient signs with that key | Pays an npm package name, without an SSH key; unclaimed money can be taken back |
-| [Drips](https://docs.drips.network/get-support/claim-your-repository/) | Funds a GitHub repository before its maintainers claim it, with a `FUNDING.json` holding an Ethereum address. Its claim service also [supports ORCID](https://github.com/drips-network/project-claim-api#readme), the researchers' identifier | Pays an npm package name, without a repository file |
+| [Drips](https://docs.drips.network/get-support/claim-your-repository/) | Funds a GitHub repository before its maintainers claim it, with a `FUNDING.json` holding an Ethereum address. Since January 2026 its [Stellar Wave](https://www.drips.network/wave/stellar) also rewards contributors to Stellar's open source, in [USDC on Stellar](https://docs.drips.network/wave/withdrawing-rewards) | Pays an npm package name, without a repository file |
 | [Liberapay](https://liberapay.com/about/faq) | Takes pledges to an account on another platform, such as GitHub; whoever controls that account can claim them | The money is already in the contract, under a package name |
 | [thanks.dev](https://thanks.dev/) | Scans a dependency tree to fund it; maintainers register to become eligible | Money can wait before anyone registers; only listed packages are paid |
 | [tea](https://docs.tea.xyz/tea/i-want-to.../begin-earning-tea-and-interact-with-the-protocol/registering-an-oss-project) | The maintainer registers the project and commits a `tea.yaml` | Money can wait before the author registers anywhere |

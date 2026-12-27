@@ -85,6 +85,25 @@ fn a_claim_extends_the_contract_and_is_stored_for_as_long_as_possible() {
 }
 
 #[test]
+fn an_entry_is_extended_again_only_after_about_a_day() {
+    let setup = Setup::new();
+    let author = setup.author("author");
+    let id = npm::package_id(&setup.env, &setup.string(PACKAGE)).unwrap();
+    let claim = DataKey::Claim(id);
+    setup.claim(PACKAGE, 1, &author).unwrap();
+
+    // Each extension costs the caller rent: half a day is not worth one.
+    setup.wait(DAY / 2);
+    setup.claim(PACKAGE, 2, &author).unwrap();
+    let aged = MAX_ENTRY_TTL - (DAY / 2 / SECONDS_PER_LEDGER) as u32;
+    assert_eq!(lifetimes(&setup, &claim), (aged, aged));
+
+    setup.wait(DAY / 2 + SECONDS_PER_LEDGER);
+    setup.claim(PACKAGE, 3, &author).unwrap();
+    assert_eq!(lifetimes(&setup, &claim), (MAX_ENTRY_TTL, MAX_ENTRY_TTL));
+}
+
+#[test]
 fn a_refund_extends_the_contract_and_the_pot_but_not_the_claim() {
     let setup = Setup::new();
     let (payer, author) = (setup.payer(), setup.author("author"));

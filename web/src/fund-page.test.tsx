@@ -2,8 +2,8 @@ import "../test/dom.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { act, fireEvent, screen, waitFor } from "@testing-library/preact";
-import { XLM } from "../../cli/src/core/deployments.ts";
-import { InsufficientBalance, UserError } from "../../cli/src/core/user-error.ts";
+import { XLM } from "bumptip/core/deployments.ts";
+import { InsufficientBalance, UserError } from "bumptip/core/user-error.ts";
 import {
   button,
   heading,
@@ -248,4 +248,18 @@ test("a file over 1 MB is refused without being read", async () => {
   Object.defineProperty(input, "files", { value: [file] });
   fireEvent.change(input);
   assert.match((await screen.findByRole("alert")).textContent!, /^This file is over 1 MB/);
+});
+
+test("npm is asked about the first 300 packages only, and the others say so", async () => {
+  const asked: string[] = [];
+  openFundPage({}, {
+    isPublic: async (name) => {
+      asked.push(name);
+      return false;
+    },
+  });
+  const names = Array.from({ length: 302 }, (_, index) => `p${index}`);
+  await listPackages(JSON.stringify({ dependencies: Object.fromEntries(names.map((name) => [name, "*"])) }));
+  assert.deepEqual(asked, names.slice(0, 300));
+  assert.equal(screen.getAllByText(/this page asks npm about 300 packages at most/).length, 2);
 });

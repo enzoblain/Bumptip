@@ -1,4 +1,4 @@
-import { formatAmount } from "../../cli/src/core/format.ts";
+import { formatAmount } from "bumptip/core/format.ts";
 import { ExternalLink } from "./components/links.tsx";
 import { LoadError } from "./components/loading.tsx";
 import { Notice } from "./components/notice.tsx";

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test, type TestContext } from "node:test";
+import { TRANSACTION_TIMEOUT } from "../../cli/src/core/transactions.ts";
 import { ConnectionError, UnconfirmedError } from "../../cli/src/core/user-error.ts";
 import { sendOnce, waitForLedger } from "./follow.ts";
 import { runScript } from "./script.ts";
@@ -56,6 +57,41 @@ test("waits with the network's clock, whatever this computer's says", async () =
     waitForLedger({ ledgerTime: async () => 1000 }, 1060, { ...FAST, interval: 2, limit: 1 }),
     /stopped closing ledgers/,
   );
+});
+
+/** Makes every wait end at once, and lists them. The clock moves as if they had taken their time. */
+function skipWaits(t: TestContext): number[] {
+  const waits: number[] = [];
+  let now = 0;
+  t.mock.method(performance, "now", () => now);
+  t.mock.method(globalThis, "setTimeout", (resume: () => void, delay: number) => {
+    waits.push(delay);
+    now += delay;
+    queueMicrotask(resume);
+  });
+  return waits;
+}
+const total = (waits: number[]) => waits.reduce((sum, wait) => sum + wait, 0);
+
+test("by default, asks a busy server again for 31 seconds", async (t) => {
+  const waits = skipWaits(t);
+  await assert.rejects(sendOnce(escrow(), async () => Promise.reject(new ConnectionError("busy"))), /busy/);
+  assert.deepEqual(waits, [1000, 2000, 4000, 8000, 16_000]);
+});
+
+test("by default, follows a transaction for longer than it stays valid, every 3 seconds", async (t) => {
+  const waits = skipWaits(t);
+  const unknown = { findOutcome: async () => "unknown" as const };
+  await assert.rejects(sendOnce(unknown, async () => Promise.reject(lost())), /its result is unknown/);
+  assert.deepEqual([...new Set(waits)], [3000]);
+  assert.ok(total(waits) > (TRANSACTION_TIMEOUT + 120) * 1000, `followed for ${total(waits)} ms`);
+});
+
+test("by default, calls testnet stuck after 3 minutes without a ledger", async (t) => {
+  const waits = skipWaits(t);
+  await assert.rejects(waitForLedger({ ledgerTime: async () => 1000 }, 1060), /stopped closing ledgers/);
+  assert.deepEqual([...new Set(waits)], [3000]);
+  assert.ok(Math.abs(total(waits) - 180_000) <= 3000, `waited ${total(waits)} ms`);
 });
 
 test("a failed script lists what it sent, and explains a wrong environment", async (t) => {

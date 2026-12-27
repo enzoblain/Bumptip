@@ -59,6 +59,27 @@ export function buildTransaction(
 }
 
 /**
+ * Has a transaction signed, and reads its hash: it must be known before
+ * sending, as an answer that never comes does not mean a refusal.
+ *
+ * @throws UserError if the wallet signed something else than what it was given.
+ */
+export async function signTransaction(
+  signer: Signer,
+  transaction: Transaction,
+): Promise<{ signed: Transaction | FeeBumpTransaction; hash: string }> {
+  const signed = TransactionBuilder.fromXDR(
+    await signer.sign(transaction.toXDR()),
+    NETWORK.passphrase,
+  );
+  const hash = toHex(signed.hash());
+  if (hash !== toHex(transaction.hash())) {
+    throw new UserError("The wallet signed another transaction than this one. Nothing was sent.");
+  }
+  return { signed, hash };
+}
+
+/**
  * Has a transaction signed, sends it and waits for its result.
  *
  * @param validUntil - when the transaction expires, by the network's time.
@@ -74,15 +95,7 @@ export async function sendTransaction<T>(
   validUntil: number,
   resendDelays: readonly number[],
 ): Promise<Receipt<T>> {
-  const signed = TransactionBuilder.fromXDR(
-    await signer.sign(transaction.toXDR()),
-    NETWORK.passphrase,
-  );
-  // Known before sending: an answer that never comes does not mean a refusal.
-  const hash = toHex(signed.hash());
-  if (hash !== toHex(transaction.hash())) {
-    throw new UserError("The wallet signed another transaction than this one. Nothing was sent.");
-  }
+  const { signed, hash } = await signTransaction(signer, transaction);
   signer.beforeSend?.({ hash, validUntil });
 
   const lost = new UnconfirmedError(

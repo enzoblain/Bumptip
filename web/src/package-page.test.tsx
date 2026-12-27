@@ -4,10 +4,10 @@ import { test } from "node:test";
 import { fireEvent, screen, waitFor, within } from "@testing-library/preact";
 import npm from "../../contracts/npm-signature.json" with { type: "json" };
 import recorded from "../../contracts/recorded-claim.json" with { type: "json" };
-import { fromHex } from "../../cli/src/core/bytes.ts";
-import { TEST_DEPLOYMENT, XLM } from "../../cli/src/core/deployments.ts";
-import type { PackageEvent } from "../../cli/src/core/history.ts";
-import { UserError } from "../../cli/src/core/user-error.ts";
+import { fromHex } from "bumptip/core/bytes.ts";
+import { TEST_DEPLOYMENT, XLM } from "bumptip/core/deployments.ts";
+import type { PackageEvent } from "bumptip/core/history.ts";
+import { UserError } from "bumptip/core/user-error.ts";
 import { AMOUNT, openPackagePage, RIPE_CLAIM } from "../test/package-page.tsx";
 import { ALICE, BOB, deferred, HASH, LEDGER_TIME, renderPage, settle, stubEscrow, stubMode } from "../test/stubs.tsx";
 import { PackagePage } from "./package-page.tsx";
@@ -48,6 +48,17 @@ test("a package without a claim shows its money, its history and how to pay it",
   assert.match(unknown!.textContent!, /^An unknown token paid by/);
   assert.match(within(known!).getByRole("link").getAttribute("href")!, new RegExp(`/tx/${HASH}$`));
   assert.ok(await region("Are you the author?"));
+});
+
+test("a busy package lists its latest 20 events, and says how many there are", async () => {
+  const events = Array.from({ length: 23 }, (_, index) => ({
+    ...{ type: "funded" as const, hash: String(index).padStart(64, "0"), time: LEDGER_TIME - 60 - index },
+    ...{ payer: ALICE, token: XLM.contractId, amount: AMOUNT },
+  }));
+  openPackagePage({ history: async () => ({ since: LEDGER_TIME - 86_400, events }) });
+  const activity = await region("Recent activity");
+  await within(activity).findByText("The latest 20 of 23 events.");
+  assert.equal(within(activity).getAllByRole("row").length, 1 + 20);
 });
 
 test("a claim shows its whole address and the step it reached", async () => {

@@ -1,9 +1,9 @@
 import varial from "@stellar/varial-sdk";
-import { Connection } from "../../cli/src/core/connection.ts";
-import { NETWORK } from "../../cli/src/core/deployments.ts";
-import { createAccount } from "../../cli/src/core/friendbot.ts";
-import type { Signer } from "../../cli/src/core/signer.ts";
-import { UserError } from "../../cli/src/core/user-error.ts";
+import { Connection } from "bumptip/core/connection.ts";
+import { NETWORK } from "bumptip/core/deployments.ts";
+import { createAccount } from "bumptip/core/friendbot.ts";
+import type { Signer } from "bumptip/core/signer.ts";
+import { UserError } from "bumptip/core/user-error.ts";
 
 /** Varial's code for a request the person declined. */
 const DECLINED = -4;

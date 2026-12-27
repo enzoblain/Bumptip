@@ -1,5 +1,6 @@
-import type { Deposit, StandingClaim } from "../../cli/src/core/contract-values.ts";
-import type { History } from "../../cli/src/core/history.ts";
+import type { Deposit, StandingClaim } from "bumptip/core/contract-values.ts";
+import { TOKENS } from "bumptip/core/deployments.ts";
+import type { History } from "bumptip/core/history.ts";
 
 /** What is known about a package's claim. Times are Unix seconds. */
 export interface ClaimFacts {
@@ -48,8 +49,14 @@ export function describeClaim({ claim, waiting, now, claimDelay, history }: Clai
   const claimed = history?.events.find(
     (event) => event.type === "claimed" && event.sequence === claim.sequence,
   );
+  // Anyone can pay a package in a token of their own making: only those the app knows count as money.
   const hashes = (history?.events ?? [])
-    .filter((event) => event.type === "released" && event.time >= submittedAt)
+    .filter(
+      (event) =>
+        event.type === "released" &&
+        event.time >= submittedAt &&
+        TOKENS.some(({ contractId }) => contractId === event.token),
+    )
     .map(({ hash }) => hash);
   const start = {
     published: { state: "done" as const },

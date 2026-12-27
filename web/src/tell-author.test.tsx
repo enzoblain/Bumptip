@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { fireEvent, screen, waitFor, within } from "@testing-library/preact";
 import npm from "../../contracts/npm-signature.json" with { type: "json" };
-import { UserError } from "../../cli/src/core/user-error.ts";
+import { UserError } from "bumptip/core/user-error.ts";
 import { button, CLAIM, heading, openFundPage, openReview, PENDING, PENDING_KEY } from "../test/fund-page.tsx";
 import { AMOUNT, openPackagePage, RIPE_CLAIM } from "../test/package-page.tsx";
 import { BOB, settle } from "../test/stubs.tsx";

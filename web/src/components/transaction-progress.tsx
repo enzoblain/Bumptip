@@ -1,6 +1,6 @@
 import type { Ref } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { TRANSACTION_TIMEOUT } from "../../../cli/src/core/transactions.ts";
+import { TRANSACTION_TIMEOUT } from "bumptip/core/transactions.ts";
 import { explain } from "../explain.ts";
 import { isUnderWay, type TransactionState } from "../use-transaction.ts";
 import { useWallet } from "../wallet-context.ts";

@@ -83,7 +83,7 @@ The 1-day claim delay is a testnet value, chosen so that a real claim can be fol
 
 ## Modules shared with the web app
 
-[`cli/src/core/`](../cli/src/core) uses only web APIs and the Stellar SDK, and bundles for a browser:
+[`cli/src/core/`](../cli/src/core) uses only web APIs and the Stellar SDK, and bundles for a browser. The web app imports it as `bumptip/core/<module>.ts`, from the `exports` of [`cli/package.json`](../cli/package.json):
 
 | Module | Role |
 |---|---|

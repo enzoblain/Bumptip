@@ -1,6 +1,6 @@
-import { isRecord } from "../../cli/src/core/json.ts";
-import { isPackageName, parsePackageSpec } from "../../cli/src/core/package-spec.ts";
-import { UserError } from "../../cli/src/core/user-error.ts";
+import { isRecord } from "bumptip/core/json.ts";
+import { isPackageName, parsePackageSpec } from "bumptip/core/package-spec.ts";
+import { UserError } from "bumptip/core/user-error.ts";
 
 /** The largest file that is read, in bytes or in characters. */
 export const MAX_LENGTH = 1024 * 1024;

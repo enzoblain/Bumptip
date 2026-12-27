@@ -2,7 +2,7 @@
 //!
 //! Money waits here under the name of an npm package. The package's author is
 //! meant to collect it by publishing a version whose number is a Stellar
-//! address, which has not been tried on npm yet (see `docs/npm-spike.md`).
+//! address: npm accepted and signed one on 2026-12-27 (see `docs/npm-spike.md`).
 //! Anyone can bring npm's signature over that version, and the money goes to
 //! the address after a public delay during which payers can take it back.
 //!

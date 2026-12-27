@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { StandingClaim } from "../../cli/src/core/contract-values.ts";
-import { InsufficientBalance, UserError } from "../../cli/src/core/user-error.ts";
-import { findChangedClaims, prepareReview } from "./review.ts";
+import type { StandingClaim } from "bumptip/core/contract-values.ts";
+import { InsufficientBalance, UserError } from "bumptip/core/user-error.ts";
+import { findChangedClaims, prepareReview, readClaims } from "./review.ts";
 import type { Wallet } from "./wallet.ts";
 
 const XLM = { symbol: "XLM", contractId: "C-XLM", decimals: 7 };
@@ -73,4 +73,18 @@ test("sees what changed in the claims since the review", () => {
   assert.deepEqual(changed({ claims: [] }), ["a"]);
   assert.deepEqual(changed({ claims: [...before.claims, { name: "b", claim }] }), ["b"]);
   assert.deepEqual(changed({ claims: [{ name: "a", claim: { ...claim, payout: "H" } }] }), ["a"]);
+});
+
+test("reads the claims of a full payment 4 at a time: public servers refuse more", async () => {
+  let running = 0;
+  let most = 0;
+  const getClaim = async () => {
+    most = Math.max(most, ++running);
+    await new Promise((resolve) => setTimeout(resolve, 1));
+    running--;
+    return claim;
+  };
+  const { claims } = await readClaims(contract({ getClaim }), Array.from({ length: 35 }, (_, index) => `p${index}`));
+  assert.equal(claims.length, 35);
+  assert.equal(most, 4);
 });

@@ -1,6 +1,7 @@
 import { defineConfig } from "vite";
-import { friendbotUrl, NETWORK } from "../cli/src/core/deployments.ts";
-import { NPM_REGISTRY } from "../cli/src/core/registry.ts";
+import "./require-own-core.ts";
+import { friendbotUrl, NETWORK } from "bumptip/core/deployments.ts";
+import { NPM_REGISTRY } from "bumptip/core/registry.ts";
 
 // The page handles files and registry answers nobody vouches for, and
 // sometimes a throwaway key: it may only talk to these servers. Left out of the

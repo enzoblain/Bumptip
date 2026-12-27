@@ -1,4 +1,4 @@
-import type { Token } from "../../../cli/src/core/deployments.ts";
+import type { Token } from "bumptip/core/deployments.ts";
 import { Notice } from "../components/notice.tsx";
 import { WalletPanel } from "../components/wallet-panel.tsx";
 import type { Dependencies } from "../package-json.ts";

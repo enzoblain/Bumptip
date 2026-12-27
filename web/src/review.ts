@@ -1,9 +1,9 @@
-import type { Token } from "../../cli/src/core/deployments.ts";
-import type { StandingClaim } from "../../cli/src/core/contract-values.ts";
-import type { Escrow } from "../../cli/src/core/escrow.ts";
-import { formatAmount } from "../../cli/src/core/format.ts";
-import { retry } from "../../cli/src/core/retry.ts";
-import { InsufficientBalance, UserError } from "../../cli/src/core/user-error.ts";
+import type { Token } from "bumptip/core/deployments.ts";
+import type { StandingClaim } from "bumptip/core/contract-values.ts";
+import type { Escrow } from "bumptip/core/escrow.ts";
+import { formatAmount } from "bumptip/core/format.ts";
+import { retry } from "bumptip/core/retry.ts";
+import { InsufficientBalance, UserError } from "bumptip/core/user-error.ts";
 import { mapLimited } from "./concurrency.ts";
 import { splitAmount, type Split } from "./payment.ts";
 import type { Wallet } from "./wallet.ts";

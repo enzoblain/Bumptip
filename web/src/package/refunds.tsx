@@ -1,8 +1,8 @@
 import { useEffect, useState } from "preact/hooks";
-import type { Deposit, StandingClaim } from "../../../cli/src/core/contract-values.ts";
-import { TOKENS, type Token } from "../../../cli/src/core/deployments.ts";
-import { formatAmount } from "../../../cli/src/core/format.ts";
-import { retry } from "../../../cli/src/core/retry.ts";
+import type { Deposit, StandingClaim } from "bumptip/core/contract-values.ts";
+import { TOKENS, type Token } from "bumptip/core/deployments.ts";
+import { formatAmount } from "bumptip/core/format.ts";
+import { retry } from "bumptip/core/retry.ts";
 import { describeRefund, type RefundStatus } from "../claim-status.ts";
 import { shortAddress } from "../components/links.tsx";
 import { LoadError, Skeleton } from "../components/loading.tsx";

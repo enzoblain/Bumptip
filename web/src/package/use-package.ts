@@ -1,10 +1,10 @@
 import { useEffect } from "preact/hooks";
-import { placeNumber, type Placement } from "../../../cli/src/core/claim-rule.ts";
-import type { StandingClaim } from "../../../cli/src/core/contract-values.ts";
-import { TOKENS, type Token } from "../../../cli/src/core/deployments.ts";
-import type { PublishedClaim } from "../../../cli/src/core/registry.ts";
-import { retry } from "../../../cli/src/core/retry.ts";
-import { isSignedWith } from "../../../cli/src/core/signature.ts";
+import { placeNumber, type Placement } from "bumptip/core/claim-rule.ts";
+import type { StandingClaim } from "bumptip/core/contract-values.ts";
+import { TOKENS, type Token } from "bumptip/core/deployments.ts";
+import type { PublishedClaim } from "bumptip/core/registry.ts";
+import { retry } from "bumptip/core/retry.ts";
+import { isSignedWith } from "bumptip/core/signature.ts";
 import type { Mode } from "../mode.ts";
 import { useLedgerClock } from "../use-ledger-clock.ts";
 import { useLoad } from "../use-load.ts";

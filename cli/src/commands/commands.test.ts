@@ -9,7 +9,7 @@ import { fromHex, utf8 } from "../core/bytes.ts";
 import type { StandingClaim } from "../core/contract-values.ts";
 import { TEST_DEPLOYMENT, TOKENS } from "../core/deployments.ts";
 import { isValidProof, signedMessage } from "../core/signature.ts";
-import { UserError } from "../core/user-error.ts";
+import { UnconfirmedError, UserError } from "../core/user-error.ts";
 import { REAL, TEST } from "../mode.ts";
 import { writeClaimFolder } from "./claim-folder.ts";
 import { claim } from "./claim.ts";
@@ -247,6 +247,20 @@ test("release sends the other tokens when an account refuses one, and reports it
   assert.equal(await release(context, NAME), false);
   assert.deepEqual(asked, TOKENS.map(({ contractId }) => contractId));
   assert.match(output(), /Could not send the XLM: no trustline\nSent 1 USDC to G/);
+});
+
+test("release stops at a lost answer, and does not say that the money was not sent", async () => {
+  const { context, output } = setUp({}, { sequence: 1, payout: ALICE, releaseAt: 1 });
+  context.escrow.balance = async () => 10_000_000n;
+  const asked: string[] = [];
+  context.escrow.release = async (_signer, _name, token) => {
+    asked.push(token);
+    throw new UnconfirmedError("Transaction abc is not confirmed yet.", "abc", 0);
+  };
+  assert.equal(await release(context, NAME), false);
+  assert.deepEqual(asked, [TOKENS[0]!.contractId]);
+  assert.match(output(), /(^|\n)Transaction abc is not confirmed yet\.$/);
+  assert.doesNotMatch(output(), /Could not send/);
 });
 
 test("release asks for no signature when nothing waits", async () => {

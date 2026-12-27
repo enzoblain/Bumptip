@@ -15,6 +15,8 @@ const MAX_PAGES = 100;
 
 /** Something the network keeps for a limited time. */
 export interface Entry {
+  /** What it belongs to: a contract as a whole, or one of the packages. */
+  kind: "contract" | "package";
   label: string;
   key: xdr.LedgerKey;
 }
@@ -29,8 +31,9 @@ interface Activity {
 /** Lists the entries of a contract itself: its instance, with its configuration, and its code. */
 export function contractEntries(label: string, contractId: string, wasmHash: string): Entry[] {
   return [
-    { label: `${label}: instance`, key: new Contract(contractId).getFootprint() },
+    { kind: "contract", label: `${label}: instance`, key: new Contract(contractId).getFootprint() },
     {
+      kind: "contract",
       label: `${label}: code`,
       key: xdr.LedgerKey.contractCode(new xdr.LedgerKeyContractCode({ hash: fromHex(wasmHash) })),
     },
@@ -70,8 +73,8 @@ export async function packageEntries(
   activity: Activity[],
 ): Promise<Entry[]> {
   const entries = new Map<string, Entry>();
-  const add = (what: string, key: xdr.LedgerKey) =>
-    entries.set(key.toXDR("base64"), { label: `${label}: ${what}`, key });
+  const add = (what: string, key: xdr.LedgerKey, kind: Entry["kind"] = "package") =>
+    entries.set(key.toXDR("base64"), { kind, label: `${label}: ${what}`, key });
   for (const { name, token, payer } of activity) {
     const id = nativeToScVal(new Uint8Array(await crypto.subtle.digest("SHA-256", utf8(name))));
     add(`claim of ${name}`, dataKey(contractId, "Claim", id));
@@ -80,7 +83,7 @@ export async function packageEntries(
     add(`money of ${name}`, dataKey(contractId, "Pot", id, asset));
     // The token contract keeps the escrow's balance for a shorter time than the escrow keeps its own entries.
     const symbol = TOKENS.find(({ contractId: known }) => known === token)?.symbol ?? token;
-    add(`${symbol} balance`, dataKey(token, "Balance", new Address(contractId).toScVal()));
+    add(`${symbol} balance`, dataKey(token, "Balance", new Address(contractId).toScVal()), "contract");
     if (payer) {
       add(`deposit for ${name}`, dataKey(contractId, "Deposit", id, asset, new Address(payer).toScVal()));
     }

@@ -1,14 +1,17 @@
 /** `npm run lifetimes` as a whole: `--extend` sends transactions, and nothing else may. */
 import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
-import { Address, Contract, TransactionBuilder, xdr } from "@stellar/stellar-sdk/base";
+import { Address, Contract, nativeToScVal, TransactionBuilder, xdr } from "@stellar/stellar-sdk/base";
 import { toHex } from "../../cli/src/core/bytes.ts";
-import { NETWORK, NPM_DEPLOYMENT, SIGNATURE_CHECK, TEST_DEPLOYMENT } from "../../cli/src/core/deployments.ts";
+import { NETWORK, NPM_DEPLOYMENT, SIGNATURE_CHECK, TEST_DEPLOYMENT, XLM } from "../../cli/src/core/deployments.ts";
 import {
+  ACCOUNT,
   ACCOUNT_ENTRY,
+  contractMap,
   ended,
   eventPage,
   HEALTH,
+  listedEvent,
   NOT_FOUND,
   READY,
   startStellarServer,
@@ -37,13 +40,27 @@ function instanceOf(contractId: string): string {
   ).toXDR("base64");
 }
 
+/** The payments of many packages, each with entries of its own. The first one is named like an entry of a contract. */
+function payments(count: number) {
+  const data = contractMap({
+    amount: nativeToScVal(1n, { type: "i128" }),
+    token: nativeToScVal(XLM.contractId, { type: "address" }),
+  });
+  const payer = nativeToScVal(ACCOUNT, { type: "address" });
+  return Array.from({ length: count }, (_, index) => {
+    const topics = [nativeToScVal("funded", { type: "symbol" }), nativeToScVal(index === 0 ? "qrcode" : `package-${index}`), payer];
+    return listedEvent(String(index), TEST_DEPLOYMENT.contractId, topics, data);
+  });
+}
+
 /**
  * Starts a testnet where only the signature check needs an extension, unless
  * `left` says otherwise, and runs the script on it.
  *
  * @param passes - whether the network accepts the extension.
+ * @param packages - how many were paid. With any, every entry needs an extension.
  */
-async function run(t: TestContext, args: string[], { left = 1000, passes = true } = {}) {
+async function run(t: TestContext, args: string[], { left = 1000, passes = true, packages = 0 } = {}) {
   const instances = new Map(
     [NPM_DEPLOYMENT, TEST_DEPLOYMENT, SIGNATURE_CHECK].map(({ contractId }) => [base64(contractId), instanceOf(contractId)]),
   );
@@ -64,23 +81,26 @@ async function run(t: TestContext, args: string[], { left = 1000, passes = true 
     ),
   ).toXDR("base64");
   const extended: string[][] = [];
+  const read: number[] = [];
   const results = new Map<string, object>();
   const server = await startStellarServer(t, {
     ...READY,
     getHealth: HEALTH,
-    getEvents: () => eventPage(100, []),
-    getLedgerEntries: ({ keys }: { keys: string[] }) => ({
-      latestLedger: 1,
-      entries: keys.map((key) => {
+    getEvents: ({ filters }: { filters: { contractIds: string[] }[] }) =>
+      eventPage(100, filters[0]!.contractIds[0] === TEST_DEPLOYMENT.contractId ? payments(packages) : []),
+    getLedgerEntries: ({ keys }: { keys: string[] }) => {
+      read.push(keys.length);
+      const entries = keys.map((key) => {
         const { type } = xdr.LedgerKey.fromXDR(key, "base64");
         return {
           ...ACCOUNT_ENTRY,
           key,
           xdr: instances.get(key) ?? (type === "configSetting" ? archival : ACCOUNT_ENTRY.xdr),
-          liveUntilLedgerSeq: 1 + (key === SHORT ? left : MAXIMUM - 1),
+          liveUntilLedgerSeq: 1 + (key === SHORT || packages > 0 ? left : MAXIMUM - 1),
         };
-      }),
-    }),
+      });
+      return { latestLedger: 1, entries };
+    },
     simulateTransaction: ({ transaction }: { transaction: string }) => {
       const envelope = xdr.TransactionEnvelope.fromXDR(transaction, "base64");
       assert.ok(envelope.type === "envelopeTypeTx" && envelope.v1.tx.ext.type === "sorobanData");
@@ -94,7 +114,7 @@ async function run(t: TestContext, args: string[], { left = 1000, passes = true 
     },
     getTransaction: ({ hash }: { hash: string }) => results.get(hash) ?? NOT_FOUND,
   });
-  return { ...(await runAgainst(server.url, "lifetimes/run.ts", args)), ...server, extended, hashes: [...results.keys()] };
+  return { ...(await runAgainst(server.url, "lifetimes/run.ts", args)), ...server, extended, read, hashes: [...results.keys()] };
 }
 
 test("shows the dates and sends nothing without --extend", async (t) => {
@@ -104,6 +124,15 @@ test("shows the dates and sends nothing without --extend", async (t) => {
   assert.match(output, /npm escrow: instance +\d{4}-\d\d-\d\d, in 179 days/);
   assert.deepEqual(sent, []);
   assert.ok(!asked.includes("simulateTransaction"));
+});
+
+test("counts the entries of packages apart, whatever their names", async (t) => {
+  const { code, output } = await run(t, [], { packages: 2 });
+  assert.equal(code, 0, output);
+  // A claim, a pot and a deposit each.
+  assert.match(output, /^6 package entries /m);
+  assert.match(output, /^test escrow: XLM balance /m);
+  assert.doesNotMatch(output, /qrcode/);
 });
 
 test("extends only what needs it", async (t) => {
@@ -117,6 +146,18 @@ test("extends only what needs it", async (t) => {
   assert.equal(full.code, 0, full.output);
   assert.match(full.output, /nothing to extend/);
   assert.deepEqual(full.sent, []);
+});
+
+test("splits many entries, within what a request and a transaction can hold", async (t) => {
+  const { code, output, sent, extended, read } = await run(t, ["--extend"], { packages: 150 });
+  assert.equal(code, 0, output);
+  assert.ok(Math.max(...read) <= 200, `${Math.max(...read)} keys in one request`);
+  assert.ok(Math.max(...extended.map((keys) => keys.length)) <= 400);
+  assert.equal(sent.length, extended.length);
+  const keys = extended.flat();
+  // Each package has a claim, a pot and a deposit, on top of the entries of the contracts.
+  assert.ok(keys.length > 450, `${keys.length} entries`);
+  assert.equal(new Set(keys).size, keys.length);
 });
 
 test("exits with 1 and names the transaction when an extension fails", async (t) => {

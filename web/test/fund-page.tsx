@@ -1,7 +1,7 @@
 /** Opens the pay page, fills it in, and notes every payment it asks for. */
 import { afterEach, beforeEach } from "node:test";
 import { cleanup, fireEvent, screen } from "@testing-library/preact";
-import type { Payment, StandingClaim } from "../../cli/src/core/contract-values.ts";
+import type { Payment, StandingClaim } from "bumptip/core/contract-values.ts";
 import { FundPage } from "../src/fund-page.tsx";
 import type { Wallet } from "../src/wallet.ts";
 import {

@@ -1,6 +1,6 @@
-import { isRecord } from "../../cli/src/core/json.ts";
-import type { SignedTransaction } from "../../cli/src/core/signer.ts";
-import { UserError } from "../../cli/src/core/user-error.ts";
+import { isRecord } from "bumptip/core/json.ts";
+import type { SignedTransaction } from "bumptip/core/signer.ts";
+import { UserError } from "bumptip/core/user-error.ts";
 
 /** What every key starts with: other sites of the same host share the storage. */
 export const STORAGE_PREFIX = "bumptip:";

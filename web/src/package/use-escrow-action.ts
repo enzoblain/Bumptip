@@ -1,7 +1,7 @@
 import { useEffect, useState } from "preact/hooks";
-import type { Escrow } from "../../../cli/src/core/escrow.ts";
-import type { Signer } from "../../../cli/src/core/signer.ts";
-import type { Receipt } from "../../../cli/src/core/transactions.ts";
+import type { Escrow } from "bumptip/core/escrow.ts";
+import type { Signer } from "bumptip/core/signer.ts";
+import type { Receipt } from "bumptip/core/transactions.ts";
 import type { PendingTransaction, PendingTransactions } from "../pending.ts";
 import { useTransaction } from "../use-transaction.ts";
 import type { Wallet } from "../wallet.ts";

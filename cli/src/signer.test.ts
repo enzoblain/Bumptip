@@ -81,7 +81,12 @@ test("has the stellar CLI sign for testnet with the chosen identity", async (t) 
 test("never gives the stellar CLI something that is not the name of an identity", async (t) => {
   const { log } = installStellar(t, WORKING);
   for (const identity of ["--help", "../key", "two words", "a".repeat(51), Keypair.random().secret()]) {
-    await assert.rejects(loadSigner({ STELLAR_IDENTITY: identity }), /not the name of a stellar CLI identity/);
+    await assert.rejects(loadSigner({ STELLAR_IDENTITY: identity }), (error) => {
+      assert.ok(error instanceof UserError);
+      assert.match(error.message, /not the name of a stellar CLI identity/);
+      assert.ok(!error.message.includes(identity));
+      return true;
+    });
   }
   assert.equal(log(), "");
 });

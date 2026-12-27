@@ -1,6 +1,6 @@
-import type { Token } from "../../../cli/src/core/deployments.ts";
-import { MAX_PAYMENTS } from "../../../cli/src/core/escrow.ts";
-import { formatAmount } from "../../../cli/src/core/format.ts";
+import type { Token } from "bumptip/core/deployments.ts";
+import { MAX_PAYMENTS } from "bumptip/core/escrow.ts";
+import { formatAmount } from "bumptip/core/format.ts";
 import { Notice } from "../components/notice.tsx";
 import type { Split } from "../payment.ts";
 import { countPackages, Rounding } from "./split.tsx";

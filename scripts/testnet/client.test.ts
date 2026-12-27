@@ -12,7 +12,7 @@ import { Server } from "@stellar/stellar-sdk/rpc";
 import { toHex } from "../../cli/src/core/bytes.ts";
 import { NETWORK } from "../../cli/src/core/deployments.ts";
 import { keypairSigner } from "../../cli/src/core/signer.ts";
-import { ACCOUNT, NOW, READY, startStellarServer, TURNED_AWAY } from "../../cli/test/stellar-server.ts";
+import { ACCOUNT, NOW, READY, startStellarServer, TIMED_OUT, TURNED_AWAY } from "../../cli/test/stellar-server.ts";
 import { ConnectionError } from "../../cli/src/core/user-error.ts";
 import { readReason, Testnet } from "./client.ts";
 
@@ -31,7 +31,7 @@ function givePoll(t: TestContext, poll: Server["pollTransaction"]) {
 }
 
 /** Starts a server that gives these statuses in turn, null being a lost connection, and lists what it was sent. */
-async function serve(t: TestContext, statuses: (string | typeof TURNED_AWAY | null)[]) {
+async function serve(t: TestContext, statuses: (string | symbol | null)[]) {
   const left = [...statuses];
   const { sent, url } = await startStellarServer(t, {
     sendTransaction: () => {
@@ -60,12 +60,24 @@ test("never calls a transaction sent when the server turned it away", async (t) 
   assert.equal(new Set(busyOnce.sent).size, 1);
 });
 
+test("sends nothing when another transaction than the one given was signed", async (t) => {
+  const { sent, testnet } = await serve(t, ["PENDING"]);
+  const other = new TransactionBuilder(new Account(signer.address, "7"), { fee: "100", networkPassphrase: NETWORK.passphrase })
+    .setTimeout(60)
+    .build();
+  const careless = { address: signer.address, sign: async () => other.toXDR() };
+  await assert.rejects(testnet.submit(careless, transaction), /signed another transaction/);
+  assert.deepEqual(sent, []);
+});
+
 test("asks for the result whatever follows a lost answer", async (t) => {
   // The first attempt used the sequence number, so the second one is refused.
   for (const statuses of [
     [null, "ERROR"],
     [null, "TRY_AGAIN_LATER", "TRY_AGAIN_LATER"],
     [null, null, null],
+    [TIMED_OUT, "ERROR"],
+    [TIMED_OUT, TIMED_OUT, TIMED_OUT],
   ]) {
     const { testnet } = await serve(t, statuses);
     assert.equal((await testnet.submit(signer, transaction)).passed, true);
@@ -82,6 +94,18 @@ test("says that a transaction was sent, with its hash, when its result does not 
     givePoll(t, poll);
     await assert.rejects(testnet.submit(signer, transaction), unknown);
   }
+});
+
+test("waits for a result until the transaction has expired", async (t) => {
+  const { testnet } = await serve(t, ["PENDING"]);
+  let attempts = 0;
+  // One attempt a second.
+  givePoll(t, async (_, options) => {
+    attempts = options!.attempts!;
+    return { status: "SUCCESS", resultXdr: {} } as never;
+  });
+  await testnet.submit(signer, transaction);
+  assert.ok(attempts > 120, `${attempts} attempts`);
 });
 
 test("stops after a refusal, and after its last attempt", async (t) => {

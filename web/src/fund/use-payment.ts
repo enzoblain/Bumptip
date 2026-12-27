@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
-import { formatAmount } from "../../../cli/src/core/format.ts";
-import { InsufficientBalance } from "../../../cli/src/core/user-error.ts";
+import { formatAmount } from "bumptip/core/format.ts";
+import { InsufficientBalance } from "bumptip/core/user-error.ts";
 import { explain } from "../explain.ts";
 import type { Mode } from "../mode.ts";
 import { PendingTransactions, type PendingTransaction } from "../pending.ts";

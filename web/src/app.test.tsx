@@ -71,6 +71,17 @@ test("test data is announced on its pages, and only there", async () => {
   assert.ok(!screen.queryByRole("note"));
 });
 
+test("each mode links to its own contract, which holds the money", async () => {
+  const deployed = (contractId: string) => ({ deployment: { ...REAL.deployment, contractId } });
+  Object.assign(REAL, deployed("CNPM"));
+  Object.assign(TEST, deployed("CTEST"));
+  openApp("#/package");
+  const link = (name: RegExp) => screen.findByRole("link", { name });
+  assert.match((await link(/^this contract/)).getAttribute("href")!, /testnet\/contract\/CNPM$/);
+  location.hash = "#/test-data/package";
+  assert.match((await link(/^the test contract/)).getAttribute("href")!, /testnet\/contract\/CTEST$/);
+});
+
 test("an address that leads nowhere offers a way on", async () => {
   openApp("#/package/%2E%2E");
   await heading("Page not found");

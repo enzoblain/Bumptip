@@ -140,7 +140,7 @@ await runScript(async (rpcUrl, sent) => {
   const now = await testnet.read(readLedgerTime);
   console.log(`\nThe network keeps an entry until ${describe(maximum, now)}, at most.\n`);
   // Packages come and go: only the first to expire matters.
-  const contracts = lifetimes.filter(({ entry }) => /(instance|code|balance)$/.test(entry.label));
+  const contracts = lifetimes.filter(({ entry }) => entry.kind === "contract");
   for (const { entry, left } of contracts) console.log(`${entry.label.padEnd(28)}${describe(left, now)}`);
   const packages = lifetimes.filter((lifetime) => !contracts.includes(lifetime));
   if (packages[0]) {

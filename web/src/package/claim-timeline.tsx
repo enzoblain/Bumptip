@@ -1,6 +1,6 @@
 import type { ComponentChildren } from "preact";
-import { formatDuration } from "../../../cli/src/core/format.ts";
-import type { History } from "../../../cli/src/core/history.ts";
+import { formatDuration } from "bumptip/core/format.ts";
+import type { History } from "bumptip/core/history.ts";
 import type { StepState, Timeline } from "../claim-status.ts";
 import { TransactionLink } from "../components/links.tsx";
 import { inWords, Time } from "../components/time.tsx";

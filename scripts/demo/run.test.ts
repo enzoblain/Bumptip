@@ -4,7 +4,7 @@ import { test, type TestContext } from "node:test";
 import { nativeToScVal, TransactionBuilder, xdr } from "@stellar/stellar-sdk/base";
 import { fromHex, toHex } from "../../cli/src/core/bytes.ts";
 import { parseClaimVersion } from "../../cli/src/core/claim-version.ts";
-import { NETWORK, TEST_DEPLOYMENT, transactionUrl, XLM } from "../../cli/src/core/deployments.ts";
+import { NETWORK, NPM_DEPLOYMENT, SIGNATURE_CHECK, TEST_DEPLOYMENT, transactionUrl, XLM } from "../../cli/src/core/deployments.ts";
 import {
   contractMap,
   ended,
@@ -56,11 +56,14 @@ async function run(t: TestContext, flaws: Flaws = {}) {
   let genuine: string | undefined;
   let standing: { package: string; claim: xdr.ScVal } | undefined;
   let received = 0n;
+  /** The contract that each method was called on. */
+  const called = new Map<string, Set<string>>();
 
   /** What a call returns, or the error that stops it. */
   const call = (envelope: string, isSent: boolean): xdr.ScVal | string => {
     const { contract, method, args } = readCall(envelope);
     const name = String(args[0]);
+    if (contract !== XLM.contractId) called.set(method, (called.get(method) ?? new Set()).add(contract));
     if (method === "npm_key") {
       const key = fromHex(TEST_DEPLOYMENT.registryPublicKey);
       return nativeToScVal(flaws.otherKey ? key.map((byte) => byte ^ 1) : key);
@@ -107,7 +110,7 @@ async function run(t: TestContext, flaws: Flaws = {}) {
     getTransaction: ({ hash }: { hash: string }) => results.get(hash) ?? NOT_FOUND,
   });
   const ending = await runAgainst(url, "demo/run.ts");
-  return { ...ending, methods: sent.map((transaction) => readCall(transaction).method), hashes: [...results.keys()] };
+  return { ...ending, called, methods: sent.map((transaction) => readCall(transaction).method), hashes: [...results.keys()] };
 }
 
 /** Checks that the demo stopped, for this reason, and listed what it had sent. */
@@ -125,6 +128,16 @@ test("ends well when each step happens, and links every transaction", async (t) 
   assert.deepEqual(methods, ["verify_npm_signature", "fund", "claim", "claim", "claim", "claim", "release"]);
   const [, summary = ""] = output.split("Everything happened as expected");
   for (const hash of hashes) assert.ok(summary.includes(transactionUrl(hash)), `${hash} is not linked`);
+});
+
+test("only asks the npm escrow for its key: whatever the fake key signs goes to the test contract", async (t) => {
+  const { called } = await run(t);
+  const test = [TEST_DEPLOYMENT.contractId];
+  assert.deepEqual(Object.fromEntries([...called].map(([method, contracts]) => [method, [...contracts]])), {
+    npm_key: [NPM_DEPLOYMENT.contractId],
+    verify_npm_signature: [SIGNATURE_CHECK.contractId],
+    ...{ fund: test, balance: test, get_claim: test, claim: test, release: test },
+  });
 });
 
 test("stops before it sends anything when the escrow does not trust npm's key", async (t) => {
