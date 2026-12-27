@@ -61,9 +61,11 @@ test("verify notes a key that the contract does not have, and a claim tagged `la
   assert.doesNotMatch(plain.output(), /note/);
 
   const rotated = setUp(registryWith(version(1, ALICE)));
-  rotated.context.mode.deployment = { ...TEST_DEPLOYMENT, registryPublicKey: "04" };
+  rotated.context.escrow.npmKey = async () => new Uint8Array(65);
   assert.equal(await verify(rotated.context, NAME), true);
-  assert.match(rotated.output(), /note {2}Key: it is not the one the Bumptip contract was deployed with/);
+  assert.match(rotated.output(), /note {2}Key: it is not the one the Bumptip contract uses now/);
+  assert.match(rotated.output(), /Result: valid claim, but the contract does not use the key that signed it/);
+  assert.doesNotMatch(rotated.output(), /can submit it/);
 
   const claimed = { name: NAME, version: version(2, ALICE), tag: "latest", tarball };
   const tagged = setUp(publish(registryWith(), claimed));
@@ -307,4 +309,13 @@ test("claim submits the signature that the contract's key made, among several", 
   const checked = setUp(both);
   assert.equal(await verify(checked.context, NAME), true);
   assert.doesNotMatch(checked.output(), /note {2}Key/);
+
+  // The contract took the other key after its deployment.
+  const rotated = setUp(both);
+  rotated.context.escrow.npmKey = async () =>
+    new Uint8Array(other.publicKey.export({ format: "der", type: "spki" }).subarray(-65));
+  assert.equal(await verify(rotated.context, NAME), true);
+  assert.match(rotated.output(), /ok {4}Signature: .*\(key SHA256:other\)/);
+  assert.doesNotMatch(rotated.output(), /note {2}Key/);
+  assert.match(rotated.output(), /Anyone can submit it/);
 });

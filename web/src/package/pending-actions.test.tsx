@@ -160,8 +160,10 @@ for (const [action, { key, section, button, otherToken, done, doneForOther, abou
       );
       const result = outcome === "passed" ? doneForOther : /did not pass: no money moved/;
       await waitFor(() => assert.equal(screen.getAllByText(result).length, 2));
-      assert.ok(screen.getByText(about));
-      assert.ok(screen.getByText(about.replace("5 XLM", "2 USDC")));
+      // Without a receipt, nobody knows how much was sent.
+      const [xlm, usdc] = outcome === "passed" ? ["XLM", "USDC"] : ["5 XLM", "2 USDC"];
+      assert.ok(screen.getByText(about.replace("5 XLM", xlm!)));
+      assert.ok(screen.getByText(about.replace("5 XLM", usdc!)));
       assert.ok(!screen.queryByText(/your account$/));
     });
   }

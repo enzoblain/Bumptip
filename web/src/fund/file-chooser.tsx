@@ -35,7 +35,15 @@ export function FileChooser({
       setError(TOO_LARGE);
       return;
     }
-    readFile(await file.text());
+    let content: string;
+    try {
+      content = await file.text();
+    } catch {
+      // Moved, deleted or protected since it was chosen, or a folder.
+      setError("This file could not be read. Choose it again or paste it.");
+      return;
+    }
+    readFile(content);
   };
 
   return (

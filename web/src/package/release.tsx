@@ -9,7 +9,7 @@ import type { Mode } from "../mode.ts";
 import { pendingRelease } from "../pending-actions.ts";
 import { isUnderWay } from "../use-transaction.ts";
 import { useWallet } from "../wallet-context.ts";
-import { useEscrowAction } from "./use-escrow-action.ts";
+import { nameMoney, useEscrowAction } from "./use-escrow-action.ts";
 import type { Balance } from "./use-package.ts";
 
 /** Offers to send what waits, except what is already on its way. Stays after the last payment to say that it passed. */
@@ -66,12 +66,15 @@ export function Release({
           ))}
         </div>
       )}
-      {releases.map(({ token, state, check, about }) => (
-        <Fragment key={token.contractId}>
-          {about && <p>{about.total} for the claimed address.</p>}
-          <TransactionResult state={state} check={check} done="The money was sent to the claimed address" />
-        </Fragment>
-      ))}
+      {releases.map(({ token, state, check, about }) => {
+        const money = nameMoney(state, about, token);
+        return (
+          <Fragment key={token.contractId}>
+            {money && <p>{money} for the claimed address.</p>}
+            <TransactionResult state={state} check={check} done="The money was sent to the claimed address" />
+          </Fragment>
+        );
+      })}
     </section>
   );
 }

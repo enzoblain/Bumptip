@@ -6,7 +6,7 @@ Run it from a clone, after `npm ci`. The `--no` option makes npx use this copy o
 
 | Command | What it does | Signs a transaction |
 |---|---|---|
-| `npx --no bumptip verify <package[@version]>` | Checks the npm signature, the file and the claim of a version. Says whether the contract accepts the claim's number now. Without a version: the largest claim it accepts, else the one that stands, or `latest` if there is no claim | no |
+| `npx --no bumptip verify <package[@version]>` | Checks the npm signature, the file and the claim of a version. Says whether the contract accepts the claim's number and npm's key now. Without a version: the largest claim it accepts, else the one that stands, or `latest` if there is no claim | no |
 | `npx --no bumptip claim <package> --to <G...>` | Prepares the claim version in a temporary folder and shows the command that publishes it. Always a new number, even if a published claim already pays this address | no |
 | `npx --no bumptip claim <package[@version]>` | Checks the published claim, submits it and shows the delay. If the contract already has it, only shows its state. Without a version, refuses to choose between claims that pay different addresses, and lists them | yes |
 | `npx --no bumptip release <package>` | Sends the waiting money to the author once the delay is over, or shows the time left. Looks for XLM and USDC only | yes |

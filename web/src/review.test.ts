@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { StandingClaim } from "bumptip/core/contract-values.ts";
 import { InsufficientBalance, UserError } from "bumptip/core/user-error.ts";
+import { busyOnce } from "../test/busy-once.ts";
 import { findChangedClaims, prepareReview, readClaims } from "./review.ts";
 import type { Wallet } from "./wallet.ts";
 
@@ -63,6 +64,19 @@ test("stops when the account cannot pay, or a claim cannot be read", async () =>
     tokenBalance: async () => Promise.reject(new UserError("refused", { cause })),
   });
   await assert.rejects(prepareReview(untrusted, { ...order, token: USDC }), /only has XLM/);
+});
+
+test("a server that is busy for a moment does not stop a review", async () => {
+  const { tokenBalance, ledgerTime, getClaim, fundFee } = contract();
+  const busy = contract({
+    tokenBalance: busyOnce(tokenBalance),
+    ledgerTime: busyOnce(ledgerTime),
+    getClaim: busyOnce(getClaim),
+    fundFee: busyOnce(fundFee),
+  });
+  const order = { wallet: wallet("A"), token: XLM, amount: 11n, packages: ["claimed"] };
+  const { balance, now, claims, fee } = await prepareReview(busy, order);
+  assert.deepEqual({ balance, now, claims, fee }, { balance: 1000n, now: 50, claims: [{ name: "claimed", claim }], fee: 3n });
 });
 
 test("sees what changed in the claims since the review", () => {

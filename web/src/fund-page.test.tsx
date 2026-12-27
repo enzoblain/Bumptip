@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { act, fireEvent, screen, waitFor } from "@testing-library/preact";
 import { XLM } from "bumptip/core/deployments.ts";
 import { InsufficientBalance, UserError } from "bumptip/core/user-error.ts";
+import { busyOnce } from "../test/busy-once.ts";
 import {
   button,
   heading,
@@ -92,6 +93,29 @@ test("a package that npm does not have, or that is left out, gets nothing", asyn
   fireEvent.click(button("Pay 10 XLM"));
   await heading("10 XLM set aside for a");
   assert.deepEqual(sent[0]!.payments, [{ package: "a", amount: 10_0000000n }]);
+});
+
+test("npm is asked again about a package when it is busy for a moment", async () => {
+  openFundPage({}, { findPackage: busyOnce(async () => ({ authorPage: null })) });
+  type("Your package.json", JSON.stringify({ dependencies: { a: "1" } }));
+  fireEvent.click(button("List packages"));
+  await screen.findByRole("heading", { name: "1 package to pay" }, { timeout: 4000 });
+});
+
+test("leaving out every package asks to keep one, and does not say that none can be paid", async () => {
+  const page = openFundPage();
+  await listPackages(JSON.stringify({ dependencies: { a: "1" } }));
+  fireEvent.click(screen.getByRole("checkbox", { name: "a" }));
+  await screen.findByText("Keep at least one package");
+  assert.ok(!screen.queryByText("No package here can be paid"));
+  fireEvent.click(screen.getByRole("checkbox", { name: "a" }));
+  await waitFor(() => assert.ok(!screen.queryByText("Keep at least one package")));
+  page.unmount();
+
+  openFundPage({}, { isPublic: async () => false });
+  await listPackages(JSON.stringify({ dependencies: { a: "1" } }));
+  await screen.findByText("No package here can be paid");
+  assert.ok(!screen.queryByText("Keep at least one package"));
 });
 
 test("the form says what stops a review", async () => {

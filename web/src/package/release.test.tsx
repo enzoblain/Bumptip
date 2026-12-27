@@ -130,6 +130,13 @@ test("without an account, the page asks for one before it offers to send", async
   assert.ok(screen.getByRole("button", { name: "Create a throwaway account" }));
 });
 
+test("the result says what the contract sent, not what the page had read", async () => {
+  openPackagePage({ getClaim, release: async () => ({ hash: HASH, value: 6_0000000n }) });
+  fireEvent.click(await screen.findByRole("button", SEND));
+  await screen.findByText("6 XLM for the claimed address.");
+  assert.ok(!screen.queryByText("5 XLM for the claimed address."));
+});
+
 test("each token that waits is sent on its own", async () => {
   const asked: string[] = [];
   openPackagePage({

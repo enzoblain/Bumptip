@@ -8,7 +8,8 @@ import { fromHex } from "bumptip/core/bytes.ts";
 import { TEST_DEPLOYMENT, XLM } from "bumptip/core/deployments.ts";
 import type { PackageEvent } from "bumptip/core/history.ts";
 import { UserError } from "bumptip/core/user-error.ts";
-import { AMOUNT, openPackagePage, RIPE_CLAIM } from "../test/package-page.tsx";
+import { busyOnce } from "../test/busy-once.ts";
+import { AMOUNT, openPackagePage, RIPE_CLAIM, SOON } from "../test/package-page.tsx";
 import { ALICE, BOB, deferred, HASH, LEDGER_TIME, renderPage, settle, stubEscrow, stubMode } from "../test/stubs.tsx";
 import { PackagePage } from "./package-page.tsx";
 
@@ -154,6 +155,24 @@ test("a claim that npm signed and nobody submitted comes with its command", asyn
   assert.ok(!within(claim).queryByText(/instead of the one above/));
   assert.ok(within(claim).getByText(/Check with the author that this address is theirs first\./));
   assert.ok(within(claim).getByText(/only reads the version that npm's/));
+});
+
+test("servers that are busy for a moment hide nothing of the page", async () => {
+  const { getClaim, ledgerTime, history } = stubEscrow();
+  openPackagePage(
+    {
+      getClaim: busyOnce(getClaim),
+      ledgerTime: busyOnce(ledgerTime),
+      history: busyOnce(history),
+      balance: busyOnce(async () => AMOUNT),
+      npmKey: busyOnce(async () => fromHex(npm.contract.publicKey)),
+    },
+    { findPackage: busyOnce(async () => ({ authorPage: null })), findClaim: busyOnce(findClaim) },
+  );
+  await screen.findByText("A newer claim is published and not submitted yet", {}, SOON);
+  await screen.findByText("Nothing happened to this package since then.", {}, SOON);
+  await screen.findByRole("link", { name: "Pay this package" }, SOON);
+  assert.ok(!screen.queryByRole("alert"));
 });
 
 test("a published claim for another address says that it would redirect the payments", async () => {

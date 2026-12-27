@@ -49,6 +49,14 @@ test("pays the package behind an alias", () => {
     "npm:^1.0.0": "lib",
     "npm:1.0.0": "lib",
     "npm:>=1 <2": "lib",
+    "npm:~1.2.3": "lib",
+    "npm:~1": "lib",
+    "npm:*": "lib",
+    // Real names that look like ranges.
+    "npm:-": "-",
+    "npm:--hiljson": "--hiljson",
+    "npm:JSONStream": "JSONStream",
+    "npm:2048-game": "2048-game",
     "catalog:": "lib",
     "": "lib",
   };
