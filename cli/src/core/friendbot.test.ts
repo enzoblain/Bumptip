@@ -70,3 +70,15 @@ test("gives friendbot 30 seconds for each answer", async (t) => {
   await createAccount(async () => true);
   assert.deepEqual(limits.calls.map((call) => call.arguments), [[30_000]]);
 });
+
+test("by default, asks friendbot again for 37 seconds", async (t) => {
+  const asked = stubFriendbot(t, refused);
+  const waits: number[] = [];
+  t.mock.method(globalThis, "setTimeout", (resume: () => void, delay: number) => {
+    waits.push(delay);
+    queueMicrotask(resume);
+  });
+  await assert.rejects(createAccount(async () => false), /did not fund the account/);
+  assert.deepEqual(waits, [2000, 5000, 10_000, 20_000]);
+  assert.equal(asked.length, 5);
+});

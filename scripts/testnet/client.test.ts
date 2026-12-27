@@ -84,6 +84,18 @@ test("says that a transaction was sent, with its hash, when its result does not 
   }
 });
 
+test("waits for a result until the transaction has expired", async (t) => {
+  const { testnet } = await serve(t, ["PENDING"]);
+  let attempts = 0;
+  // One attempt a second.
+  givePoll(t, async (_, options) => {
+    attempts = options!.attempts!;
+    return { status: "SUCCESS", resultXdr: {} } as never;
+  });
+  await testnet.submit(signer, transaction);
+  assert.ok(attempts > 120, `${attempts} attempts`);
+});
+
 test("stops after a refusal, and after its last attempt", async (t) => {
   const refused = await serve(t, ["ERROR", "PENDING"]);
   await assert.rejects(refused.testnet.submit(signer, transaction), /refused/);

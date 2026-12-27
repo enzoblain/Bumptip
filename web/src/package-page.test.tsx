@@ -50,6 +50,17 @@ test("a package without a claim shows its money, its history and how to pay it",
   assert.ok(await region("Are you the author?"));
 });
 
+test("a busy package lists its latest 20 events, and says how many there are", async () => {
+  const events = Array.from({ length: 23 }, (_, index) => ({
+    ...{ type: "funded" as const, hash: String(index).padStart(64, "0"), time: LEDGER_TIME - 60 - index },
+    ...{ payer: ALICE, token: XLM.contractId, amount: AMOUNT },
+  }));
+  openPackagePage({ history: async () => ({ since: LEDGER_TIME - 86_400, events }) });
+  const activity = await region("Recent activity");
+  await within(activity).findByText("The latest 20 of 23 events.");
+  assert.equal(within(activity).getAllByRole("row").length, 1 + 20);
+});
+
 test("a claim shows its whole address and the step it reached", async () => {
   openPackagePage({ getClaim: async () => ({ ...RIPE_CLAIM, releaseAt: LEDGER_TIME + 3600 }) });
   const claim = await region("Claim");

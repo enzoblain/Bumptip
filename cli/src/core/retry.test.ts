@@ -21,3 +21,13 @@ test("asks again after a lost connection, not after a refusal", async () => {
   await assert.rejects(retry(refuse, [0, 0]), /refused/);
   assert.equal(refusals, 1);
 });
+
+test("by default, waits longer each time, 6 seconds in all", async (t) => {
+  const waits: number[] = [];
+  t.mock.method(globalThis, "setTimeout", (resume: () => void, delay: number) => {
+    waits.push(delay);
+    queueMicrotask(resume);
+  });
+  await assert.rejects(retry(async () => Promise.reject(new ConnectionError("busy"))), /busy/);
+  assert.deepEqual(waits, [500, 1500, 4000]);
+});
