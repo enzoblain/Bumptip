@@ -81,7 +81,8 @@ export class Testnet {
    * - a failure on the network: an error there, a result here, since the demo
    *   sends claims that must fail;
    * - the wait: 40 seconds there, for someone who is watching; until the
-   *   transaction has expired here, so that a script always tells how it ended.
+   *   transaction has expired here. A result that is still missing then is
+   *   reported as unknown, never as a failure: it may have passed.
    */
   async submit(signer: Signer, transaction: Transaction): Promise<Outcome> {
     const { signed, hash } = await signTransaction(signer, transaction);
