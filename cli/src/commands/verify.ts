@@ -1,4 +1,4 @@
-import { toHex } from "../core/bytes.ts";
+import { fromHex, toHex } from "../core/bytes.ts";
 import {
   competingAddresses,
   describeAccepted,
@@ -48,7 +48,11 @@ export async function verify({ mode, escrow, print }: Context, argument: string)
   };
 
   try {
-    const { keyid, publicKey } = await proveVersion(published, await fetchRegistryKeys(mode.registry));
+    const { keyid, publicKey } = await proveVersion(
+      published,
+      await fetchRegistryKeys(mode.registry),
+      fromHex(mode.deployment.registryPublicKey),
+    );
     report(true, `Signature: ${mode.signedBy} signed this name, version and integrity (key ${keyid})`);
     if (toHex(publicKey) !== mode.deployment.registryPublicKey) {
       print("  note  Key: it is not the one the Bumptip contract was deployed with");
