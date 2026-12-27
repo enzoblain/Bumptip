@@ -5,7 +5,7 @@ import { test } from "node:test";
 import type { Answers } from "../../test-registry/registry.ts";
 import { ALICE, BOB, NAME, registryWith, setUp, version } from "../../test/command-context.ts";
 import type { StandingClaim } from "../core/contract-values.ts";
-import { ConnectionError } from "../core/user-error.ts";
+import { ConnectionError, UserError } from "../core/user-error.ts";
 import { claim } from "./claim.ts";
 import { verify } from "./verify.ts";
 
@@ -184,4 +184,13 @@ test("verify checks npm's part even when the contract cannot be read", async () 
   assert.equal(await verify(context, NAME), true);
   assert.match(output(), /ok {4}Signature/);
   assert.match(output(), /Result: valid claim\. The contract could not be read/);
+
+  const keyless = setUp(registryWith(version(1, ALICE)));
+  keyless.context.escrow.npmKey = async () => {
+    throw new UserError("Not a testnet server.");
+  };
+  assert.equal(await verify(keyless.context, NAME), true);
+  assert.match(keyless.output(), /ok {4}Signature/);
+  assert.match(keyless.output(), /Result: valid claim\. The contract's key could not be read/);
+  assert.doesNotMatch(keyless.output(), /note {2}Key|can submit it/);
 });

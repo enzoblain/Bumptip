@@ -1,4 +1,4 @@
-import { fromHex, toHex } from "../core/bytes.ts";
+import { toHex } from "../core/bytes.ts";
 import {
   competingAddresses,
   describeAccepted,
@@ -10,7 +10,7 @@ import { looksLikeClaim, parseClaimVersion, type Claim } from "../core/claim-ver
 import type { StandingClaim } from "../core/contract-values.ts";
 import { fetchRegistryKeys, fetchTarballIntegrity, listClaims, readVersion } from "../core/registry.ts";
 import { proveVersion } from "../core/signature.ts";
-import { ConnectionError, UserError } from "../core/user-error.ts";
+import { UserError } from "../core/user-error.ts";
 import { readSpec, requirePackage, type Context } from "./context.ts";
 
 /**
@@ -29,7 +29,10 @@ export async function verify({ mode, escrow, print }: Context, argument: string)
   const found = await requirePackage(mode, name);
   const claims = listClaims(found);
   // Undefined when the contract cannot be read: npm's part can be checked without it.
-  const standing = claims.length > 0 ? await readStanding(escrow, name) : null;
+  const [standing, contractKey] = await Promise.all([
+    claims.length > 0 ? readContract(() => escrow.getClaim(name)) : null,
+    readContract(async () => new Uint8Array(await escrow.npmKey())),
+  ]);
   const version = requested ?? pickClaim(claims, standing ?? null)?.version ?? found.distTags["latest"];
   const published = version === undefined ? null : readVersion(found, version);
   if (!version || !published) {
@@ -42,6 +45,8 @@ export async function verify({ mode, escrow, print }: Context, argument: string)
   print(`published ${published.publishedAt}`);
   print("");
   let authentic = true;
+  /** Whether the contract would accept the signature now. Undefined when it could not be read. */
+  let trusted: boolean | undefined;
   const report = (passed: boolean, line: string) => {
     authentic &&= passed;
     print(`${passed ? "  ok  " : "  FAIL"}  ${line}`);
@@ -51,12 +56,11 @@ export async function verify({ mode, escrow, print }: Context, argument: string)
     const { keyid, publicKey } = await proveVersion(
       published,
       await fetchRegistryKeys(mode.registry),
-      fromHex(mode.deployment.registryPublicKey),
+      contractKey,
     );
     report(true, `Signature: ${mode.signedBy} signed this name, version and integrity (key ${keyid})`);
-    if (toHex(publicKey) !== mode.deployment.registryPublicKey) {
-      print("  note  Key: it is not the one the Bumptip contract was deployed with");
-    }
+    trusted = contractKey && toHex(publicKey) === toHex(contractKey);
+    if (trusted === false) print("  note  Key: it is not the one the Bumptip contract uses now");
   } catch (error) {
     if (error instanceof UserError) throw error;
     report(false, `Signature: ${(error as Error).message}. Do not trust this version`);
@@ -87,20 +91,17 @@ export async function verify({ mode, escrow, print }: Context, argument: string)
 
   print("");
   if (!authentic) print("Result: at least one check failed.");
-  else if (claim) print(`Result: valid claim${describePlace(claim, standing, mode.command("claim", `${name}@${version}`))}.`);
+  else if (claim) print(`Result: valid claim${describePlace(claim, standing, trusted, mode.command("claim", `${name}@${version}`))}.`);
   else print("Result: authentic version, not a claim.");
   return authentic;
 }
 
-/** Reads the claim that stands; returns undefined when the contract gives no answer. */
-async function readStanding(
-  escrow: Context["escrow"],
-  name: string,
-): Promise<StandingClaim | null | undefined> {
+/** Reads something from the contract; returns undefined when it gives none, whatever the reason. */
+async function readContract<T>(read: () => Promise<T>): Promise<T | undefined> {
   try {
-    return await escrow.getClaim(name);
+    return await read();
   } catch (error) {
-    if (error instanceof ConnectionError) return undefined;
+    if (error instanceof UserError) return undefined;
     throw error;
   }
 }
@@ -109,6 +110,7 @@ async function readStanding(
 function describePlace(
   claim: Claim,
   standing: StandingClaim | null | undefined,
+  trusted: boolean | undefined,
   submit: string,
 ): string {
   if (standing === undefined) {
@@ -118,6 +120,10 @@ function describePlace(
   const accepted = `the contract only accepts numbers ${describeAccepted(standing)} now`;
   switch (placeNumber(claim.sequence, standing)) {
     case "accepted":
+      if (trusted === undefined) {
+        return ". The contract's key could not be read, so whether it accepts this signature now is not known";
+      }
+      if (!trusted) return ", but the contract does not use the key that signed it, so it would refuse it now";
       return `. Anyone can submit it with \`${submit}\``;
     case "stale":
       return `, but too old to be submitted: ${accepted}`;
