@@ -76,7 +76,7 @@ The contract, the command line tool, the web app and the scripts have tests, run
 ## Limits
 
 - Only one claim is real, of our own package, and its money can only be released after 2026-12-28 12:24 UTC. The others use test data. If npm refused such versions later, new claims would be impossible.
-- The Varial wallet (formerly Freighter) has only been tested with a stand-in.
+- The Varial wallet (formerly Freighter) was tried by one person, the author, only to connect and pay: https://stellar.expert/explorer/testnet/tx/1ea39297de7fe713bb21bdc4396a2eda03f38f6abab7ca2247d3cadeb75a40fd. Declining a payment in it is tested with a stand-in.
 - The app writes a message for the author, but a person still has to find them and send it.
 - The proof is the right to publish: any maintainer, or a stolen npm account or token, can claim. One address takes all, and later payments follow that claim until another one replaces it.
 - After a theft, the owner can take the claim back for good, because a claim's number can be at most 100 above the one that stands. It can take one publication for each version the thief kept, each within the public delay. Money already sent is lost.

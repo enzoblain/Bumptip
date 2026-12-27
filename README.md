@@ -34,6 +34,7 @@ It needs Node 22.18 or later: no key, account, Rust or wallet. It takes about 2 
 | The escrow accepts that claim, with npm's signature, for 10 XLM paid from the live app. Its release is to come, after 2026-12-28 12:24 UTC | Real claim, play money | [payment](https://stellar.expert/explorer/testnet/tx/d810c81362cb9bcb2af7df1b43b895c8af2de2e69f1035729ca2521edb5a575a), [claim](https://stellar.expert/explorer/testnet/tx/6860ce2db7e0415b3582b1b146ea800d05ba75068c3947c1f16287577c39550d) |
 | A Soroban contract accepts npm's real P-256 signature, on `express@5.3.0` (on a separate contract without money, with the same host function as the escrow) | Real | [transaction](https://stellar.expert/explorer/testnet/tx/759f6793a32e0499a086f95d07829ac04fb598cceaea861c53bb8ad838ceab3a), [that contract's source](https://github.com/enzoblain/Bumptip/blob/962be9bdfc9c53b458492ae8cba4d4935774cede/soroban/src/lib.rs), [`npm.rs`](soroban/src/npm.rs) in the escrow |
 | One transaction pays four packages from the web app | Real names, play money | [transaction](https://stellar.expert/explorer/testnet/tx/95ded9e6cd00dbc0d9ba1d026ac60b1d798594d2746b2b024472ff0ee9c81296), [`fund`](soroban/src/escrow.rs) |
+| A person pays four packages from the live app with the Varial extension 5.55.0, on 2026-12-27 | Real names, play money | two payments of 10 XLM: [first](https://stellar.expert/explorer/testnet/tx/1ea39297de7fe713bb21bdc4396a2eda03f38f6abab7ca2247d3cadeb75a40fd), [second](https://stellar.expert/explorer/testnet/tx/bb53f91cec3902e1d69dd14eff9b1f14eecdc29a2811636e373c102d3edaec47) |
 | A claim records the address in the version | Test data | [transaction](https://stellar.expert/explorer/testnet/tx/620bd28267ebbef61c440f4da5b9bcdb268eba7ff04f99848b88df4f43a151d4) |
 | After the delay, a transaction that anyone can send brings the money to an address that had no account before | Test data | [transaction](https://stellar.expert/explorer/testnet/tx/a18dde888994401ff31726336c13c6f17796d05c0b7e0e5dc80c8280214f0974), [the check](scripts/demo/run.ts) |
 | A claimed address receives testnet USDC | Test data | [transaction](https://stellar.expert/explorer/testnet/tx/258867e2a7ca4140c27b79945fee823ea2630f3cb90a6a4167535a0f91d57f7c) |
@@ -109,7 +110,7 @@ Both escrows run the code of this repository: [how to check it](docs/testnet.md#
 
 - **One claim is real, and it is ours.** Its money can only be released after 2026-12-28 12:24 UTC. Nobody else has tried, and npm could refuse such versions later: new claims would then be impossible.
 - **The other claims use test data**: a fake registry signed with a public fake key ([`registry.ts`](cli/test-registry/registry.ts)). The web app shows it under a permanent "TEST DATA" banner.
-- **The Varial extension has not been tried.** Its connection is tested with a stand-in ([`wallet.test.ts`](web/src/wallet.test.ts)); the live app has been tried with the throwaway account.
+- **The Varial extension was tried by one person, the author**, only to connect and pay. Declining a payment, or changing network or account in the extension, is tested with a stand-in ([`wallet.test.ts`](web/src/wallet.test.ts)).
 - All money is testnet play money. The contract has not been audited.
 
 ## Limits
@@ -174,7 +175,7 @@ docs/        Contract reference, CLI, testnet guide, npm spike, submission text
 
 ## Roadmap
 
-Publish [a small package and its claim](docs/npm-spike.md), try the Varial extension, and lengthen the claim delay before any mainnet use. Tasks: [docs/roadmap.md](docs/roadmap.md).
+Publish [a small package and its claim](docs/npm-spike.md), try more wallets, and lengthen the claim delay before any mainnet use. Tasks: [docs/roadmap.md](docs/roadmap.md).
 
 ## Team
 
