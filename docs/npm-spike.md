@@ -1,10 +1,31 @@
 # npm spike: does the registry sign a version that is a Stellar address?
 
-**Decision: PENDING.** The package below is ready but has not been published yet.
+**Decision: GO**, on 2026-12-27. npm accepted and signed the claim version of [`bumptip-claim-version`](https://www.npmjs.com/package/bumptip-claim-version), a package of our own, and the contract accepted the claim.
 
-Bumptip only works if the public npm registry accepts a version such as `0.0.0-stellar.1.<address>` and signs it like any other. If it does not, the project stops.
+Bumptip only works if the public npm registry accepts a version such as `0.0.0-stellar.1.<address>` and signs it like any other.
 
-## What is already known
+## What happened
+
+Times are UTC.
+
+| Step | When | Result |
+|---|---|---|
+| Publish A, the code | 2026-12-27 12:16:35 | `1.0.0`, tagged `latest` |
+| Publish B, the claim | 12:22:24 | `0.0.0-stellar.1.GDDY…JTPR`, tagged `stellar`. `latest` stayed on `1.0.0` |
+| Check the claim | after it | `npx --no bumptip verify bumptip-claim-version`: signed by npm's key `SHA256:DhQ8wR5APBvFHLF/+Tc+AYvPOdTpcIDqOhxsBHRwC7U`, contents intact, valid claim |
+| Pay the package | 12:23:50 | 10 XLM of play money, from the live site with a throwaway account: [transaction](https://stellar.expert/explorer/testnet/tx/d810c81362cb9bcb2af7df1b43b895c8af2de2e69f1035729ca2521edb5a575a) |
+| Claim | 12:24:20 | Accepted by the escrow that holds npm's key, `CCFZOC3T…OCST`: [transaction](https://stellar.expert/explorer/testnet/tx/6860ce2db7e0415b3582b1b146ea800d05ba75068c3947c1f16287577c39550d) |
+| Release | **to come**, after 2026-12-28 12:24:20 | The public delay of 1 day must end first |
+
+**Not proven yet:** the release of a real claim, and a claim of a package that is not ours. npm could also change its rules.
+
+What npm did that we had not read anywhere:
+
+- **A temporary version.** While it checked the new package, about 4 minutes, npm showed `0.0.0-stage`, first under `latest`. It is still in the list of versions. It is not a claim, and the command and the web app take it for an ordinary version.
+- **No new approval.** Once the package existed, the claim was published without another one.
+- **Two signatures.** npm lists two for `1.0.0` and two for the claim, all valid and by the same key.
+
+## What was checked
 
 | Question | Result | Evidence |
 |---|---|---|
@@ -12,8 +33,9 @@ Bumptip only works if the public npm registry accepts a version such as `0.0.0-s
 | Can the registry signature of a real package be checked off chain? | Yes | `npx --no bumptip verify express@5.3.0` |
 | Does a Soroban contract accept that signature on testnet? | Yes | [transaction](https://stellar.expert/explorer/testnet/tx/759f6793a32e0499a086f95d07829ac04fb598cceaea861c53bb8ad838ceab3a), contract `CAQJKLUPBB4PMKMALARDLO4EX2FXLNYTL4PIHLL7L7HA7IQW6PT256YQ` |
 | Does it refuse the same signature over altered text? | Yes | Simulation fails with `Error(Crypto, InvalidInput)`; unit tests in [`signatures.rs`](../soroban/src/test/signatures.rs) |
-| Does the npm registry accept the version format? | **Pending** | Needs step B below |
-| Does it sign that version? | **Pending** | Needs step B below |
+| Does the npm registry accept the version format? | Yes | [The package](https://www.npmjs.com/package/bumptip-claim-version?activeTab=versions) |
+| Does it sign that version? | Yes | `npx --no bumptip verify bumptip-claim-version` |
+| Does the escrow accept the claim? | Yes | [transaction](https://stellar.expert/explorer/testnet/tx/6860ce2db7e0415b3582b1b146ea800d05ba75068c3947c1f16287577c39550d) |
 
 ## The package
 
@@ -25,6 +47,8 @@ Bumptip only works if the public npm registry accepts a version such as `0.0.0-s
 | **B** | `0.0.0-stellar.1.GDDYGAQKTKCUXBC6JWHA3K3H7GA24ONDJEW4HVUCZGARO7A5LVORJTPR` | `stellar` | The claim: what `bumptip claim --to` prepares for any author, made by the same code |
 
 A comes first so that B is tried as an author would publish it, on a package whose `latest` version must not move. The address is a throwaway testnet account; its secret key is not in the repository.
+
+The rest of this page is the guide that was followed. Only [step 6](#6-release-one-day-later) is left.
 
 ## Before you start
 
@@ -103,7 +127,7 @@ It must print the address at the end of the version, `GDDYGAQKTKCUXBC6JWHA3K3H7G
 npm publish ./scripts/npm-spike/dist/claim --tag stellar
 ```
 
-This is the question of this page: does npm take this number? If it does, it prints `+ bumptip-claim-version@0.0.0-stellar.1.GDDY…`. Wait for the scan again, then check:
+This was the question of this page: does npm take this number? It does, and prints `+ bumptip-claim-version@0.0.0-stellar.1.GDDY…`. Wait for the scan again, then check:
 
 ```bash
 npm view bumptip-claim-version dist-tags
@@ -167,7 +191,7 @@ Read on 2026-12-26.
 
 | Subject | What the source says |
 |---|---|
-| Name | Unique, descriptive, no uppercase letters, not spelled like another package ([guidelines](https://docs.npmjs.com/package-name-guidelines)). The registry answered 404 for `bumptip-claim-version`: nobody has it |
+| Name | Unique, descriptive, no uppercase letters, not spelled like another package ([guidelines](https://docs.npmjs.com/package-name-guidelines)). The registry answered 404 for `bumptip-claim-version`: nobody had it |
 | Contents | The registry may not be used as "a general purpose database", nor may content exist only to reserve a name ([terms](https://docs.npmjs.com/policies/open-source-terms)). A name is squatted when the package "has no genuine function" ([disputes](https://docs.npmjs.com/policies/disputes)). This is why A has real code |
 | Authentication | Creating and publishing a package needs two-factor authentication, or a granular access token that bypasses it ([docs](https://docs.npmjs.com/requiring-2fa-for-package-publishing-and-settings-modification)). `npm login` gives a two-hour session in which publishing asks for the second factor ([changelog](https://github.blog/changelog/2025-12-09-npm-classic-tokens-revoked-session-based-auth-and-cli-token-management-now-available/)). No token is needed here |
 | `latest` | Publishing sets `latest`, unless `--tag` is used ([`npm dist-tag`](https://docs.npmjs.com/cli/v11/commands/npm-dist-tag)). npm 11 refuses a prerelease without a tag ([`publish.js`](https://github.com/npm/cli/blob/v11.21.3/lib/commands/publish.js)) |
@@ -180,7 +204,6 @@ One thing we measured, with npm 11.21.3 and a fake local registry: publishing a 
 
 Still unknown, because we found nothing about it:
 
-- whether the registry accepts and signs a version that holds an address: the purpose of this test;
-- whether npm sees a claim, which has a README and no code, as acceptable content. This is a risk, not a ban: the [terms](https://docs.npmjs.com/policies/open-source-terms) refuse packages "not functionally compatible with the npm command-line client", such as "a text document uploaded directly to the registry". A claim is a valid package that npm installs, but this is the closest rule;
+- whether npm will keep seeing a claim, which has a README and no code, as acceptable content. It published this one. This is a risk, not a ban: the [terms](https://docs.npmjs.com/policies/open-source-terms) refuse packages "not functionally compatible with the npm command-line client", such as "a text document uploaded directly to the registry". A claim is a valid package that npm installs, but this is the closest rule;
 - how long a manual review lasts, and whether a new account is checked more;
 - where `latest` goes when the **first** version of a package has another tag. Publishing A first avoids the question.

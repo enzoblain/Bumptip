@@ -37,7 +37,9 @@ The contract accepts a number at most [100 above the standing claim](contract.md
 
 `npx --no bumptip claim <package>` also works while every claim that counts pays the same address. As soon as two addresses compete, those of the standing claim and of older ones included, it sends nothing and lists them with the command for each: the largest number can be a thief's. A version out of reach is refused before anything is sent. If someone else claimed your package, see [take a claim back](contract.md#take-a-claim-back).
 
-**Not tested yet:** whether the npm registry accepts and signs such a version. See [npm-spike.md](npm-spike.md).
+npm accepted and signed such a version on 2026-12-27, for a package of our own: the only one tried so far. See [npm-spike.md](npm-spike.md), with each command and its result.
+
+While npm checks a new package, it lists a temporary version, `0.0.0-stage`, which stays in the list: it is not a claim. npm can also list several signatures for a version. The command takes one that verifies, made with the contract's key if there is one.
 
 ## Rehearse with test data
 

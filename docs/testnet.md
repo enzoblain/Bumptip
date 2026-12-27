@@ -19,7 +19,7 @@ It needs Node 22.18 or later and a connection, nothing else: no key, account, Ru
 | Refusal 3: same number replayed | Test data | `Error(Contract, #8808)`: a claim needs a larger number each time |
 | Send the money to its author | Test data | After the delay, the author's address receives everything, although its account did not exist; the other package keeps its money |
 
-"Test data" means that a **fake** registry key, which anyone can use, signs the claims, and that they go to the separate `test` contract. The transactions are real testnet transactions. The demo does not show that npm accepts or signs a claim: that has [not been tested](npm-spike.md). `express@5.3.0` is not a claim, so the escrow would refuse it whatever its signature: a separate contract without money, `signatureCheck`, makes the same check on it.
+"Test data" means that a **fake** registry key, which anyone can use, signs the claims, and that they go to the separate `test` contract. The transactions are real testnet transactions. The demo does not show a claim signed by npm: there is [a real one](npm-spike.md), of a package of our own. `express@5.3.0` is not a claim, so the escrow would refuse it whatever its signature: a separate contract without money, `signatureCheck`, makes the same check on it.
 
 ### How refusals are proven
 

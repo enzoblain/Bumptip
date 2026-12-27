@@ -7,7 +7,8 @@
 - **For whom:** teams that want to pay the packages in their `package.json` now, and the people who publish those packages.
 - **Why Stellar:** a Soroban contract keeps the money and checks npm's signature itself, with the network's built-in `secp256r1_verify`. No server of ours decides who is paid. One transaction pays up to 35 packages.
 - **What is new:** the proof. npm signs the versions it publishes, and the contract takes that signature as the right to collect. If nobody claims, the payer takes the money back. On 2026-12-26 we searched for another project that verifies an npm registry signature in a smart contract and found none; a search is not proof.
-- **Not tried yet:** publishing such a version on npm. We do not know whether npm accepts and signs it ([the test that remains](docs/npm-spike.md)). Every claim so far uses test data signed with a fake key.
+- **Proven for real:** on 2026-12-27, npm accepted and signed [such a version](https://www.npmjs.com/package/bumptip-claim-version) of a package of our own, and the contract [accepted the claim](https://stellar.expert/explorer/testnet/tx/6860ce2db7e0415b3582b1b146ea800d05ba75068c3947c1f16287577c39550d) ([every step](docs/npm-spike.md)).
+- **Not proven yet:** the release of that claim's money, to come after 2026-12-28 12:24 UTC, and a claim by anyone else than us. npm could also change its rules.
 
 ## Demo
 
@@ -29,6 +30,8 @@ It needs Node 22.18 or later: no key, account, Rust or wallet. It takes about 2 
 
 | Claim | Data | Proof |
 |---|---|---|
+| npm publishes and signs a version whose number holds a Stellar address, on a package of our own | Real | [`bumptip-claim-version`](https://www.npmjs.com/package/bumptip-claim-version); to check it: `npx --no bumptip verify bumptip-claim-version` |
+| The escrow accepts that claim, with npm's signature, for 10 XLM paid from the live app. Its release is to come, after 2026-12-28 12:24 UTC | Real claim, play money | [payment](https://stellar.expert/explorer/testnet/tx/d810c81362cb9bcb2af7df1b43b895c8af2de2e69f1035729ca2521edb5a575a), [claim](https://stellar.expert/explorer/testnet/tx/6860ce2db7e0415b3582b1b146ea800d05ba75068c3947c1f16287577c39550d) |
 | A Soroban contract accepts npm's real P-256 signature, on `express@5.3.0` (on a separate contract without money, with the same host function as the escrow) | Real | [transaction](https://stellar.expert/explorer/testnet/tx/759f6793a32e0499a086f95d07829ac04fb598cceaea861c53bb8ad838ceab3a), [that contract's source](https://github.com/enzoblain/Bumptip/blob/962be9bdfc9c53b458492ae8cba4d4935774cede/soroban/src/lib.rs), [`npm.rs`](soroban/src/npm.rs) in the escrow |
 | One transaction pays four packages from the web app | Real names, play money | [transaction](https://stellar.expert/explorer/testnet/tx/95ded9e6cd00dbc0d9ba1d026ac60b1d798594d2746b2b024472ff0ee9c81296), [`fund`](soroban/src/escrow.rs) |
 | A claim records the address in the version | Test data | [transaction](https://stellar.expert/explorer/testnet/tx/620bd28267ebbef61c440f4da5b9bcdb268eba7ff04f99848b88df4f43a151d4) |
@@ -70,7 +73,7 @@ sequenceDiagram
     participant npm
     participant Escrow as Escrow contract
     Payer->>Escrow: fund(package, amount)
-    Author->>npm: publish 0.0.0-stellar.n.address (not tried yet)
+    Author->>npm: publish 0.0.0-stellar.n.address
     npm-->>Author: signature over name@version:integrity
     Note over Author,Escrow: anyone can carry the signature
     Author->>Escrow: claim(package, version, integrity, signature)
@@ -102,10 +105,10 @@ On Stellar **testnet**, recorded in [`contracts/deployments.json`](contracts/dep
 
 Both escrows run the code of this repository: [how to check it](docs/testnet.md#the-code-on-testnet). The contracts are [kept by testnet until 2027-06-24](docs/testnet.md#until-when-the-contracts-last), unless testnet is reset.
 
-## What is simulated, and what has not been tried
+## What is simulated, and what is not proven yet
 
-- **npm has not been asked to publish a claim version.** `npm publish --dry-run` accepts the format, and nothing more is known. If the registry refuses it or does not sign it, the design does not work.
-- **Claims use test data**: a fake registry signed with a public fake key ([`registry.ts`](cli/test-registry/registry.ts)). The web app shows it under a permanent "TEST DATA" banner.
+- **One claim is real, and it is ours.** Its money can only be released after 2026-12-28 12:24 UTC. Nobody else has tried, and npm could refuse such versions later: new claims would then be impossible.
+- **The other claims use test data**: a fake registry signed with a public fake key ([`registry.ts`](cli/test-registry/registry.ts)). The web app shows it under a permanent "TEST DATA" banner.
 - **The Varial extension has not been tried.** Its connection is tested with a stand-in ([`wallet.test.ts`](web/src/wallet.test.ts)); the live app has been tried with the throwaway account.
 - All money is testnet play money. The contract has not been audited.
 
