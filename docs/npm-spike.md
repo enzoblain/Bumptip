@@ -15,9 +15,9 @@ Times are UTC.
 | Check the claim | after it | `npx --no bumptip verify bumptip-claim-version`: signed by npm's key `SHA256:DhQ8wR5APBvFHLF/+Tc+AYvPOdTpcIDqOhxsBHRwC7U`, contents intact, valid claim |
 | Pay the package | 12:23:50 | 10 XLM of play money, from the live site with a throwaway account: [transaction](https://stellar.expert/explorer/testnet/tx/d810c81362cb9bcb2af7df1b43b895c8af2de2e69f1035729ca2521edb5a575a) |
 | Claim | 12:24:20 | Accepted by the escrow that holds npm's key, `CCFZOC3T…OCST`: [transaction](https://stellar.expert/explorer/testnet/tx/6860ce2db7e0415b3582b1b146ea800d05ba75068c3947c1f16287577c39550d) |
-| Release | **to come**, after 2026-12-28 12:24:20 | The public delay of 1 day must end first |
+| Release | 2026-12-28 12:26:16 | After the public delay of 1 day, 10 XLM of play money sent to `GDDY…JTPR`, the address in the version: [transaction](https://stellar.expert/explorer/testnet/tx/f699578b74f73a2259a8236764771784f6676325af2f015d082d546566fef347) |
 
-**Not proven yet:** the release of a real claim, and a claim of a package that is not ours. npm could also change its rules.
+**Not proven yet:** a claim of a package that is not ours. npm could also change its rules.
 
 What npm did that we had not read anywhere:
 
@@ -48,7 +48,7 @@ What npm did that we had not read anywhere:
 
 A comes first so that B is tried as an author would publish it, on a package whose `latest` version must not move. The address is a throwaway testnet account; its secret key is not in the repository.
 
-The rest of this page is the guide that was followed. Only [step 6](#6-release-one-day-later) is left.
+The rest of this page is the guide that was followed, to the end.
 
 ## Before you start
 
