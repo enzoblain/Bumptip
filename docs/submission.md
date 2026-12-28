@@ -5,7 +5,7 @@ Pay any public npm package, even if its author never signed up. Whoever can publ
 - Live app, on testnet: https://enzoblain.github.io/Bumptip/
 - Code: https://github.com/enzoblain/Bumptip
 
-It worked for real once, on 2026-12-27, with a package of our own: npm accepted and signed such a version (https://www.npmjs.com/package/bumptip-claim-version), and the contract accepted the claim (https://stellar.expert/explorer/testnet/tx/6860ce2db7e0415b3582b1b146ea800d05ba75068c3947c1f16287577c39550d). Not proven yet: the release of its money, possible after 2026-12-28 12:24 UTC, and a claim by someone else.
+It worked for real once, on 2026-12-27, with a package of our own: npm accepted and signed such a version (https://www.npmjs.com/package/bumptip-claim-version), and the contract accepted the claim (https://stellar.expert/explorer/testnet/tx/6860ce2db7e0415b3582b1b146ea800d05ba75068c3947c1f16287577c39550d). On 2026-12-28, after the delay of 1 day, the 10 XLM of play money went to the address in the version (https://stellar.expert/explorer/testnet/tx/f699578b74f73a2259a8236764771784f6676325af2f015d082d546566fef347). Not proven yet: a claim by someone else.
 
 ## Problem
 
@@ -30,7 +30,7 @@ It runs on testnet: a real npm signature accepted by a contract, then, with test
 
 ## Working product
 
-Paying works from the live app, with real package names and testnet money. The contract accepted a real claim, signed by npm, of a package of our own. Releases and refunds work on testnet with test data. Each of these has a public transaction, and so do four refused claims: https://github.com/enzoblain/Bumptip/blob/main/README.md#what-works-with-proof
+Paying works from the live app, with real package names and testnet money. The contract accepted a real claim, signed by npm, of a package of our own, then sent its money after the delay. Refunds, and releases in USDC, work on testnet with test data. Each of these has a public transaction, and so do four refused claims: https://github.com/enzoblain/Bumptip/blob/main/README.md#what-works-with-proof
 
 ## Innovation
 
@@ -66,6 +66,7 @@ The contract, the command line tool, the web app and the scripts have tests, run
 - Signature check, no money: CAQJKLUPBB4PMKMALARDLO4EX2FXLNYTL4PIHLL7L7HA7IQW6PT256YQ (https://stellar.expert/explorer/testnet/contract/CAQJKLUPBB4PMKMALARDLO4EX2FXLNYTL4PIHLL7L7HA7IQW6PT256YQ)
 - Real claim of our own package, accepted: https://stellar.expert/explorer/testnet/tx/6860ce2db7e0415b3582b1b146ea800d05ba75068c3947c1f16287577c39550d
 - The 10 XLM paid to it from the live app: https://stellar.expert/explorer/testnet/tx/d810c81362cb9bcb2af7df1b43b895c8af2de2e69f1035729ca2521edb5a575a
+- Those 10 XLM released to the address in the version: https://stellar.expert/explorer/testnet/tx/f699578b74f73a2259a8236764771784f6676325af2f015d082d546566fef347
 - npm's real signature on express@5.3.0 accepted: https://stellar.expert/explorer/testnet/tx/759f6793a32e0499a086f95d07829ac04fb598cceaea861c53bb8ad838ceab3a
 - Test data, XLM released to a claimed address: https://stellar.expert/explorer/testnet/tx/a18dde888994401ff31726336c13c6f17796d05c0b7e0e5dc80c8280214f0974
 - Test data, testnet USDC released to a claimed address: https://stellar.expert/explorer/testnet/tx/258867e2a7ca4140c27b79945fee823ea2630f3cb90a6a4167535a0f91d57f7c
@@ -75,7 +76,7 @@ The contract, the command line tool, the web app and the scripts have tests, run
 
 ## Limits
 
-- Only one claim is real, of our own package, and its money can only be released after 2026-12-28 12:24 UTC. The others use test data. If npm refused such versions later, new claims would be impossible.
+- Only one claim is real, of our own package. The others use test data. If npm refused such versions later, new claims would be impossible.
 - The Varial wallet (formerly Freighter) was tried by one person, the author, only to connect and pay: https://stellar.expert/explorer/testnet/tx/1ea39297de7fe713bb21bdc4396a2eda03f38f6abab7ca2247d3cadeb75a40fd. Declining a payment in it is tested with a stand-in.
 - The app writes a message for the author, but a person still has to find them and send it.
 - The proof is the right to publish: any maintainer, or a stolen npm account or token, can claim. One address takes all, and later payments follow that claim until another one replaces it.
